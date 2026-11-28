@@ -23,7 +23,16 @@ public partial class Example : Node
         label.GrowVertical = Control.GrowDirection.Begin;
 
         // Speaker names and colors.
-        label.SpeakerColors = new Godot.Collections.Dictionary<StringName, Color> { { "Anna", Colors.Gold }, { "Ben", Colors.SkyBlue } };
+        var anna = new DialogueSpeaker();
+        anna.Id = "Anna";
+        anna.Color = Colors.Gold;
+        var ben = new DialogueSpeaker();
+        ben.Id = "Ben";
+        ben.Color = Colors.SkyBlue;
+        var speakers = new DialogueSpeakers();
+        speakers.AddSpeaker(anna);
+        speakers.AddSpeaker(ben);
+        SubtitleServer.Speakers = speakers;
         label.ShowSpeakerNames = false;
 
         // Following the accessibility settings.
@@ -37,6 +46,7 @@ public partial class Example : Node
 
         SubtitleServer.CaptionsEnabled = true;
         AccessibilitySettingsServer.SetCaptionsEnabled(true);
+        SubtitleServer.Speakers = null;
         GetTree().Quit();
     }
 }

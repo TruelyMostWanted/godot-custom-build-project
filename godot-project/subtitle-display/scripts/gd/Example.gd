@@ -18,7 +18,16 @@ func _ready() -> void:
 	label.grow_vertical = Control.GROW_DIRECTION_BEGIN
 
 	# Speaker names and colors.
-	label.speaker_colors = { &"Anna": Color.GOLD, &"Ben": Color.SKY_BLUE }
+	var anna := DialogueSpeaker.new()
+	anna.id = &"Anna"
+	anna.color = Color.GOLD
+	var ben := DialogueSpeaker.new()
+	ben.id = &"Ben"
+	ben.color = Color.SKY_BLUE
+	var speakers := DialogueSpeakers.new()
+	speakers.add_speaker(anna)
+	speakers.add_speaker(ben)
+	SubtitleServer.speakers = speakers
 	label.show_speaker_names = false
 
 	# Following the accessibility settings.
@@ -32,4 +41,5 @@ func _ready() -> void:
 
 	SubtitleServer.captions_enabled = true
 	AccessibilitySettingsServer.set_captions_enabled(true)
+	SubtitleServer.speakers = null
 	get_tree().quit()
