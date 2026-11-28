@@ -16,6 +16,9 @@ public partial class Test : FeatureTest
     private const string WavPath = "res://audio-track-information/resources/test/sample.wav";
     private const string Mp3Path = "res://audio-track-information/resources/test/sample.mp3";
     private const string ImportedPath = "res://audio-track-information/resources/night_drive.wav";
+    // A copy of sample.wav, imported with the overrides info/title and info/cover (#505).
+    private const string CoverOverridePath = "res://audio-track-information/resources/test/cover_override.wav";
+    private const string CoverPath = "res://audio-track-information/resources/night_drive.png";
     private const int WavSampleBytes = 1600;
     private const int WavBitrate = 128000; // 8000 Hz * 16 bit
     private const double Mp3Length = 40.0 * 1152.0 / 44100.0; // 40 frames of 1152 samples
@@ -26,6 +29,7 @@ public partial class Test : FeatureTest
         TestMp3Tags();
         TestLoadFromFile();
         TestImportedTags();
+        TestImportOverrides();
         TestDefaultsAndManualValues();
         TestWrapperStreams();
         TestReadFileTagsSetting();
@@ -90,6 +94,19 @@ public partial class Test : FeatureTest
         AudioStream stream = GD.Load<AudioStream>(ImportedPath);
         ExpectEqual(stream.Title, "Night Drive", "the importer stores the tags in the imported resource");
         ExpectEqual(stream.GetCodec(), "QOA", "an imported WAV reports the codec of the imported data");
+    }
+
+    private void TestImportOverrides()
+    {
+        AudioStream stream = GD.Load<AudioStream>(CoverOverridePath);
+        ExpectEqual(stream.Title, "Cover Override", "info/title overrides the tag of the file");
+        ExpectEqual(stream.Artist, "Wave Artist", "an empty info/artist keeps the tag of the file");
+        ExpectEqual(stream.TrackNumber, 7, "info/track_number 0 keeps the tag of the file");
+        byte[] png = FileAccess.GetFileAsBytes(CoverPath);
+        Expect(stream.CoverData.AsSpan().SequenceEqual(png), "info/cover stores the bytes of the PNG file as cover_data");
+        Texture2D cover = stream.Cover;
+        Texture2D image = GD.Load<Texture2D>(CoverPath);
+        ExpectEqual(cover.GetSize(), image.GetSize(), "info/cover: the cover has the size of the image");
     }
 
     private void TestDefaultsAndManualValues()

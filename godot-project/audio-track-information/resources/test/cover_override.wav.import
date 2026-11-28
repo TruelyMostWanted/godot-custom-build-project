@@ -1,0 +1,13 @@
+[remap]
+
+importer="wav"
+type="AudioStreamWAV"
+
+[params]
+
+compress/mode=0
+info/read_file_tags=true
+info/title="Cover Override"
+info/artist=""
+info/track_number=0
+info/cover="res://audio-track-information/resources/night_drive.png"
