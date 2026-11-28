@@ -95,9 +95,9 @@ public partial class Test : FeatureTest
         _finishedCount++;
     }
 
-    private void OnFailed(long error)
+    private void OnFailed(Error error)
     {
-        _failedErrors.Add(error);
+        _failedErrors.Add((long)error);
     }
 
     /// <summary>Waits for the request to leave the running state (with a frame limit).</summary>
@@ -436,9 +436,9 @@ public partial class Test : FeatureTest
         await Wait(group);
         Expect(group.IsFinished(), "the preloads group finished");
         ExpectCount(step.GetTotalCount(), 1, "each file of the paths is one unit");
-        Expect(ResourceDatabase.HasResource(CurvePath), "the ResourceDatabase has the preloaded path");
-        Expect(ResourceDatabase.HasResource("curve_key"), "the ResourceDatabase has the key");
-        ResourceDatabase.Clear();
+        Expect(Godot.ResourceDatabase.HasResource(CurvePath), "the ResourceDatabase has the preloaded path");
+        Expect(Godot.ResourceDatabase.HasResource("curve_key"), "the ResourceDatabase has the key");
+        Godot.ResourceDatabase.Clear();
         Unwatch();
     }
 

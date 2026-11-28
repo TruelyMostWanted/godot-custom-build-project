@@ -48,7 +48,7 @@ public partial class Test : FeatureTest
         Expect(table.GetSortedRows(0)[0] == 999, "DataTable.GetSortedRows gives the same order");
         grid.SortOrder = DataTable.SortOrder.Descending;
         Expect(grid.GetTableRow(0) == 0, "descending puts id 1000 first");
-        grid.SortColumn = DataGrid.SortColumnNone;
+        grid.SortColumn = (int)DataGrid.SortColumnNone;
 
         // Columns.
         grid.SetColumnWidth(1, 150);
