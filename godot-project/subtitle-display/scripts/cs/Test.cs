@@ -55,7 +55,7 @@ public partial class Test : FeatureTest
         ExpectEqual(label.FontSize, 32, "font_size is 32");
         Expect(label.ShowSpeakerNames, "show_speaker_names is on");
         Expect(label.FollowAccessibilitySettings, "follow_accessibility_settings is on");
-        ExpectEqual(label.SpeakerColors.Count, 0, "speaker_colors is empty");
+        ExpectEqual(SubtitleServer.Speakers.Speakers.Count, 0, "no project speakers: no colors");
         ExpectEqual(label.AutoTranslateMode, Node.AutoTranslateModeEnum.Disabled, "translated in the subtitles domain only");
         ExpectEqual(label.GetSubtitleText(), "", "no player: no text");
         label.Free();
@@ -68,11 +68,18 @@ public partial class Test : FeatureTest
         player.Play(0.5);
         ExpectEqual(label.Text, Sized(label, "Anna: Hello"), "shows the line with the speaker");
         Expect(label.Visible, "visible while a line is shown");
-        label.SpeakerColors = new Godot.Collections.Dictionary<StringName, Color> { { "Anna", new Color(1, 0, 0) } };
+        var previous = SubtitleServer.Speakers;
+        var anna = new DialogueSpeaker();
+        anna.Id = "Anna";
+        anna.Color = new Color(1, 0, 0);
+        var speakers = new DialogueSpeakers();
+        speakers.AddSpeaker(anna);
+        SubtitleServer.Speakers = speakers;
         ExpectEqual(label.Text, Sized(label, "[color=#ff0000ff]Anna: Hello[/color]"), "colors the speaker");
         label.ShowSpeakerNames = false;
         ExpectEqual(label.Text, Sized(label, "[color=#ff0000ff]Hello[/color]"), "without the speaker name");
         label.ShowSpeakerNames = true;
+        SubtitleServer.Speakers = previous;
         player.Seek(1.5);
         ExpectEqual(label.Text, "", "no line between segments");
         Expect(!label.Visible, "hidden while no line is shown");

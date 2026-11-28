@@ -51,7 +51,7 @@ func _test_defaults() -> void:
 	expect_equal(label.font_size, 32, "font_size is 32")
 	expect(label.show_speaker_names, "show_speaker_names is on")
 	expect(label.follow_accessibility_settings, "follow_accessibility_settings is on")
-	expect(label.speaker_colors.is_empty(), "speaker_colors is empty")
+	expect(SubtitleServer.speakers.speakers.is_empty(), "no project speakers: no colors")
 	expect_equal(label.auto_translate_mode, Node.AUTO_TRANSLATE_MODE_DISABLED, "translated in the subtitles domain only")
 	expect_equal(label.get_subtitle_text(), "", "no player: no text")
 	label.free()
@@ -65,11 +65,18 @@ func _test_player_and_speakers() -> void:
 	player.play(0.5)
 	expect_equal(label.text, _sized(label, "Anna: Hello"), "shows the line with the speaker")
 	expect(label.visible, "visible while a line is shown")
-	label.speaker_colors = {&"Anna": Color(1, 0, 0)}
+	var previous := SubtitleServer.speakers
+	var anna := DialogueSpeaker.new()
+	anna.id = &"Anna"
+	anna.color = Color(1, 0, 0)
+	var speakers := DialogueSpeakers.new()
+	speakers.add_speaker(anna)
+	SubtitleServer.speakers = speakers
 	expect_equal(label.text, _sized(label, "[color=#ff0000ff]Anna: Hello[/color]"), "colors the speaker")
 	label.show_speaker_names = false
 	expect_equal(label.text, _sized(label, "[color=#ff0000ff]Hello[/color]"), "without the speaker name")
 	label.show_speaker_names = true
+	SubtitleServer.speakers = previous
 	player.seek(1.5)
 	expect_equal(label.text, "", "no line between segments")
 	expect(not label.visible, "hidden while no line is shown")
