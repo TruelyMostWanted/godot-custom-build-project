@@ -40,7 +40,8 @@ func _run_tests() -> void:
 func _write_resources() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	var gradient := Gradient.new()
-	ResourceSaver.save(gradient, GRADIENT_PATH, ResourceSaver.FLAG_CHANGE_PATH)
+	ResourceSaver.save(gradient, GRADIENT_PATH)
+	gradient.take_over_path(GRADIENT_PATH)
 	var texture := GradientTexture1D.new()
 	texture.gradient = gradient
 	ResourceSaver.save(texture, TEXTURE_PATH)

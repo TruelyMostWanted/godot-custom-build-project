@@ -47,7 +47,8 @@ public partial class Test : FeatureTest
     {
         DirAccess.MakeDirRecursiveAbsolute(Dir);
         var gradient = new Gradient();
-        ResourceSaver.Save(gradient, GradientPath, ResourceSaver.SaverFlags.ChangePath);
+        ResourceSaver.Save(gradient, GradientPath);
+        gradient.TakeOverPath(GradientPath);
         var texture = new GradientTexture1D();
         texture.Gradient = gradient;
         ResourceSaver.Save(texture, TexturePath);
