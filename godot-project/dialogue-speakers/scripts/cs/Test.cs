@@ -188,7 +188,7 @@ public partial class Test : FeatureTest
         segment.Text = "Hello";
         segment.Speaker = "anna";
         subtitle.AddSegment(segment);
-        var player = new SubtitlePlayer();
+        var player = new Godot.SubtitlePlayer();
         player.Subtitle = subtitle;
         AddChild(player);
         var label = new SubtitleLabel();

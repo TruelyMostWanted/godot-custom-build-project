@@ -53,6 +53,7 @@ public partial class Example : Node
 
         SubtitleServer.Singleton.SpeakersChanged -= OnSpeakersChanged;
         SubtitleServer.Speakers = null;
+        GetTree().Quit();
     }
 
     private static void OnSpeakersChanged(DialogueSpeakers speakers)

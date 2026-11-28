@@ -33,8 +33,9 @@ func _make_units() -> DataTable:
 
 func _test_columns() -> void:
 	var table := DataTable.new()
-	expect(table.schema != null, "a new table has its own schema")
+	expect(table.schema == null, "a new table has no schema")
 	table.add_column(&"id", TYPE_INT)
+	expect(table.schema != null, "the first column creates the schema")
 	table.add_column(&"any")
 	table.add_column(&"name", TYPE_STRING, 1)
 	expect_equal(table.get_column_count(), 3, "add_column adds columns")
@@ -153,7 +154,7 @@ func _test_schema() -> void:
 	table.add_column(&"name", TYPE_STRING)
 	expect_equal(other.get_column_count(), 3, "tables with one schema share their columns")
 	table.schema = null
-	expect_equal(table.get_column_count(), 0, "a null schema gives an empty schema")
+	expect_equal(table.get_column_count(), 0, "a null schema removes all columns")
 
 
 func _test_find_and_sort() -> void:

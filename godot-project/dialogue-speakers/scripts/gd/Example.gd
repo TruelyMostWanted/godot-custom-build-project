@@ -47,6 +47,7 @@ func _ready() -> void:
 		TTSServer.speak_with_persona("Hello!", &"anna")
 
 	SubtitleServer.speakers = null
+	get_tree().quit()
 
 
 func _on_speakers_changed(speakers: DialogueSpeakers) -> void:

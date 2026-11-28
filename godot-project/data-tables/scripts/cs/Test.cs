@@ -45,8 +45,9 @@ public partial class Test : FeatureTest
     private void TestColumns()
     {
         var table = new DataTable();
-        Expect(table.Schema != null, "a new table has its own schema");
+        Expect(table.Schema == null, "a new table has no schema");
         table.AddColumn("id", Variant.Type.Int);
+        Expect(table.Schema != null, "the first column creates the schema");
         table.AddColumn("any");
         table.AddColumn("name", Variant.Type.String, 1);
         ExpectEqual(table.GetColumnCount(), 3, "AddColumn adds columns");
@@ -170,7 +171,7 @@ public partial class Test : FeatureTest
         table.AddColumn("name", Variant.Type.String);
         ExpectEqual(other.GetColumnCount(), 3, "tables with one schema share their columns");
         table.Schema = null;
-        ExpectEqual(table.GetColumnCount(), 0, "a null schema gives an empty schema");
+        ExpectEqual(table.GetColumnCount(), 0, "a null schema removes all columns");
     }
 
     private void TestFindAndSort()
