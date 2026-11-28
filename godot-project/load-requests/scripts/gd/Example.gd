@@ -1,0 +1,65 @@
+extends Node
+## Minimal example of Load Requests: the snippets of the wiki guide, in order.
+## Wiki: https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/Load-Requests
+
+
+func _ready() -> void:
+	# A bar and a label for the progress.
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size = Vector2(400.0, 24.0)
+	add_child(bar)
+	var label := Label.new()
+	label.position = Vector2(0.0, 40.0)
+	add_child(label)
+
+	# One request for everything that loads: a manifest, a resource and a custom step.
+	var request := LoadRequest.new()
+	var manifest := FilesManifest.new()
+	manifest.folder_paths = PackedStringArray(["res://load-requests/scenes"])
+	manifest.extensions = PackedStringArray(["tscn"])
+	var scenes := request.add_manifest(manifest, &"scenes")
+	scenes.status_text = "Loading scenes"
+	request.add_resource("res://icon.svg", "Texture2D", &"icon")
+	var server := request.add_custom(&"server")
+	server.status_text = "Asking the server"
+
+	# Give the server the largest part of the bar.
+	request.weight_mode = LoadRequest.WEIGHT_MODE_CUSTOM
+	server.weight = 2.0
+
+	# Update the bar and the label when something changed.
+	request.changed.connect(_on_changed.bind(request, bar, label))
+	request.failed.connect(_on_failed)
+
+	# Start, and complete the custom step when the server answered (here: after half a second).
+	request.start()
+	get_tree().create_timer(0.5).timeout.connect(server.complete_unit)
+
+	# Wait for the end and take the results.
+	await request.finished
+	print("State finished: ", request.is_finished())
+	print("Ratio: ", request.get_ratio())
+	print("Loaded files: ", request.get_resources().size())
+	var icon: Texture2D = request.get_resource("res://icon.svg")
+	print("Icon size: ", icon.get_size())
+
+	# Look at the steps.
+	for step: LoadRequest in request.get_steps():
+		print(step.get_name(), ": ", step.get_completed_count(), " / ", step.get_total_count())
+
+	# Cancel a request that is not needed anymore.
+	var unused := LoadRequest.new()
+	unused.add_custom(&"never", 10)
+	unused.start()
+	unused.cancel()
+	print("Canceled: ", unused.get_state() == LoadRequest.STATE_CANCELED)
+	get_tree().quit()
+
+
+func _on_changed(request: LoadRequest, bar: ProgressBar, label: Label) -> void:
+	bar.value = request.get_ratio() * 100.0
+	label.text = request.get_current_status_text()
+
+
+func _on_failed(error: int) -> void:
+	print("Loading failed: ", error_string(error))

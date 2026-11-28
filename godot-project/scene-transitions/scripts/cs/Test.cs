@@ -444,17 +444,7 @@ public partial class Test : FeatureTest
 
 
     private Preloads _watched;
-    private readonly List<double> _progressValues = new();
     private readonly List<string> _order = new();
-
-    private void OnPreloadProgress(Preloads source, LoadProgress progress)
-    {
-        if (source == _watched)
-        {
-            _progressValues.Add(progress.GetRatio());
-            _order.Add("progress");
-        }
-    }
 
     private void OnPreloadFinished(Preloads source, Error error)
     {
@@ -499,8 +489,8 @@ public partial class Test : FeatureTest
         TestDefaultsAnimationProgress();
         await TestAnimationFlow();
         await TestFallbacks();
-        await TestPreloadProgress();
-        await TestManifestProgress();
+        await TestPreloadFinished();
+        TestManifestLoad();
         await TestScreenProgress();
     }
 
@@ -517,8 +507,6 @@ public partial class Test : FeatureTest
         ExpectEqual(screen.IntroAnimation.ToString(), "intro", "intro_animation is stored");
         ExpectEqual(screen.OutroAnimation.ToString(), "outro", "outro_animation is stored");
         screen.Free();
-        Expect(ClassDB.ClassHasSignal("ResourceDatabase", "preload_progress"), "ResourceDatabase has preload_progress");
-        Expect(ClassDB.ClassHasMethod("ResourceDatabase", "get_preload_progress"), "ResourceDatabase has get_preload_progress");
     }
 
     /// <summary>The intro and outro animations replace the fade: the player plays them, their length is the duration.</summary>
@@ -554,49 +542,24 @@ public partial class Test : FeatureTest
         Expect(await WaitUntilAnimationProgress(() => !IsInstanceValid(noPlayer)), "animation names without a player fall back to the fade");
     }
 
-    /// <summary>Godot.ResourceDatabase.PreloadProgress: one emission per file, ending at 1.0 before PreloadFinished.</summary>
-    private async Task TestPreloadProgress()
+    /// <summary>Godot.ResourceDatabase.PreloadFinished: emitted once after the last file of a Preloads is loaded.</summary>
+    private async Task TestPreloadFinished()
     {
-        ExpectEqual((float)Godot.ResourceDatabase.GetPreloadProgress().GetRatio(), 1.0f, "no preload: progress is 1.0");
         _watched = new Preloads { Paths = [NextScene, "res://icon.svg"] };
-        _progressValues.Clear();
         _order.Clear();
-        Godot.ResourceDatabase.Singleton.PreloadProgress += OnPreloadProgress;
         Godot.ResourceDatabase.Singleton.PreloadFinished += OnPreloadFinished;
         ExpectEqual(Godot.ResourceDatabase.PreloadFrom(_watched, false), Error.Ok, "PreloadFrom returns Ok");
         Expect(await WaitUntilAnimationProgress(() => _order.Contains("finished")), "PreloadFinished follows");
-        Godot.ResourceDatabase.Singleton.PreloadProgress -= OnPreloadProgress;
         Godot.ResourceDatabase.Singleton.PreloadFinished -= OnPreloadFinished;
-        ExpectEqual(_progressValues.Count, 2, "one PreloadProgress per file");
-        Expect(_progressValues.Count == 2 && Mathf.IsEqualApprox(_progressValues[0], 0.5) && Mathf.IsEqualApprox(_progressValues[1], 1.0), "progress is 0.5, then 1.0");
-        ExpectEqual(_order[_order.Count - 1], "finished", "PreloadFinished comes after the last progress");
-        ExpectEqual((float)Godot.ResourceDatabase.GetPreloadProgress().GetRatio(), 1.0f, "finished: progress is 1.0");
+        ExpectEqual(_order.Count, 1, "one PreloadFinished per Preloads");
         Godot.ResourceDatabase.Clear();
     }
 
-    /// <summary>ResourceLoader.LoadThreadedGetManifestStatus(): n / X loaded for a FilesManifest, advancing every call.</summary>
-    private async Task TestManifestProgress()
+    /// <summary>ResourceLoader.LoadThreadedRequestManifest(): requests every file, LoadThreadedGetManifest() returns them by path.</summary>
+    private void TestManifestLoad()
     {
         var manifest = new FilesManifest { FilePaths = [NextScene, "res://icon.svg"] };
-        LoadProgress progress = ResourceLoader.LoadThreadedGetManifestStatus(manifest);
-        ExpectEqual((int)progress.GetLoadedCount(), 0, "the status is a query: nothing is loaded before the request");
-        ResourceLoader.LoadThreadedRequestManifest(manifest);
-        progress = ResourceLoader.LoadThreadedStepManifest(manifest);
-        ExpectEqual(progress.GetTotalCount(), 2, "the manifest has 2 files");
-        float lastRatio = progress.GetRatio();
-        bool ascending = true;
-        ulong start = Time.GetTicksMsec();
-        while (!progress.IsFinished() && Time.GetTicksMsec() - start < 8000)
-        {
-            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-            progress = ResourceLoader.LoadThreadedStepManifest(manifest);
-            ascending = ascending && progress.GetRatio() >= lastRatio;
-            lastRatio = progress.GetRatio();
-        }
-        Expect(progress.IsFinished(), "the manifest load finishes");
-        Expect(ascending, "the manifest progress never goes back");
-        ExpectEqual(progress.GetLoadedCount(), 2, "2 / 2 loaded");
-        Expect(Mathf.IsEqualApprox(progress.GetRatio(), 1.0f), "the ratio is 1.0");
+        ExpectEqual(ResourceLoader.LoadThreadedRequestManifest(manifest), Error.Ok, "LoadThreadedRequestManifest returns Ok");
         Godot.Collections.Dictionary resources = ResourceLoader.LoadThreadedGetManifest(manifest);
         ExpectEqual(resources.Count, 2, "LoadThreadedGetManifest returns both resources");
         Expect(resources.ContainsKey("res://icon.svg"), "the result is keyed by path");
