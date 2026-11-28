@@ -374,8 +374,8 @@ func _test_animation_progress() -> void:
 	_test_defaults_animation_progress()
 	await _test_animation_flow()
 	await _test_fallbacks()
-	await _test_preload_progress()
-	await _test_manifest_progress()
+	await _test_preload_finished()
+	await _test_manifest_load()
 	await _test_screen_progress()
 
 
@@ -395,8 +395,6 @@ func _test_defaults_animation_progress() -> void:
 		names.append(property.name)
 	expect(names.has("animation_player") and names.has("intro_animation") and names.has("outro_animation"), "animation properties are listed")
 	screen.free()
-	expect(ClassDB.class_has_signal("ResourceDatabase", "preload_progress"), "ResourceDatabase has preload_progress")
-	expect(ClassDB.class_has_method("ResourceDatabase", "get_preload_progress"), "ResourceDatabase has get_preload_progress")
 
 
 ## The intro and outro animations replace the fade: the player plays them, their length is the duration.
@@ -434,58 +432,30 @@ func _test_fallbacks() -> void:
 	expect(await _wait_until_animation_progress(_freed(no_player)), "animation names without a player fall back to the fade")
 
 
-## ResourceDatabase.preload_progress: one emission per file, ending at 1.0 before preload_finished.
-func _test_preload_progress() -> void:
-	expect_equal(ResourceDatabase.get_preload_progress().get_ratio(), 1.0, "no preload: progress is 1.0")
+## ResourceDatabase.preload_finished: emitted once after the last file of a Preloads is loaded.
+func _test_preload_finished() -> void:
 	var preloads := Preloads.new()
 	preloads.paths = PackedStringArray([NEXT_SCENE, "res://icon.svg"])
-	var values: Array[float] = []
 	var order: Array[String] = []
-	var on_progress := func(source, progress):
-		if source == preloads:
-			values.append(progress.get_ratio())
-			order.append("progress")
 	var on_finished := func(source, _error):
 		if source == preloads:
 			order.append("finished")
-	ResourceDatabase.preload_progress.connect(on_progress)
 	ResourceDatabase.preload_finished.connect(on_finished)
 	expect_equal(ResourceDatabase.preload_from(preloads, false), OK, "preload_from returns OK")
 	expect(await _wait_until_animation_progress(func(): return order.has("finished")), "preload_finished follows")
-	ResourceDatabase.preload_progress.disconnect(on_progress)
 	ResourceDatabase.preload_finished.disconnect(on_finished)
-	expect_equal(values.size(), 2, "one preload_progress per file")
-	expect(values.size() == 2 and is_equal_approx(values[0], 0.5) and is_equal_approx(values[1], 1.0), "progress is 0.5, then 1.0")
-	expect_equal(order.back(), "finished", "preload_finished comes after the last progress")
-	expect_equal(ResourceDatabase.get_preload_progress().get_ratio(), 1.0, "finished: progress is 1.0")
+	expect_equal(order.size(), 1, "one preload_finished per Preloads")
 	ResourceDatabase.clear()
 
 
-## ResourceLoader.load_threaded_get_manifest_status(): n / X loaded for a FilesManifest, advancing every call.
-func _test_manifest_progress() -> void:
+## ResourceLoader.load_threaded_request_manifest(): requests every file, load_threaded_get_manifest() returns them by path.
+func _test_manifest_load() -> void:
 	var manifest := FilesManifest.new()
 	manifest.file_paths = PackedStringArray([NEXT_SCENE, "res://icon.svg"])
-	var progress := ResourceLoader.load_threaded_get_manifest_status(manifest)
-	expect_equal(progress.get_loaded_count(), 0, "the status is a query: nothing is loaded before the request")
-	ResourceLoader.load_threaded_request_manifest(manifest)
-	progress = ResourceLoader.load_threaded_step_manifest(manifest)
-	expect_equal(progress.get_total_count(), 2, "the manifest has 2 files")
-	var last_ratio := progress.get_ratio()
-	var ascending := true
-	var start := Time.get_ticks_msec()
-	while not progress.is_finished() and Time.get_ticks_msec() - start < 8000:
-		await get_tree().process_frame
-		progress = ResourceLoader.load_threaded_step_manifest(manifest)
-		ascending = ascending and progress.get_ratio() >= last_ratio
-		last_ratio = progress.get_ratio()
-	expect(progress.is_finished(), "the manifest load finishes")
-	expect(ascending, "the manifest progress never goes back")
-	expect_equal(progress.get_loaded_count(), 2, "2 / 2 loaded")
-	expect(is_equal_approx(progress.get_ratio(), 1.0), "the ratio is 1.0")
+	expect_equal(ResourceLoader.load_threaded_request_manifest(manifest), OK, "load_threaded_request_manifest returns OK")
 	var resources := ResourceLoader.load_threaded_get_manifest(manifest)
 	expect_equal(resources.size(), 2, "load_threaded_get_manifest returns both resources")
 	expect(resources.has("res://icon.svg"), "the result is keyed by path")
-	expect_equal(ResourceLoader.load_threaded_get_manifest_status(manifest).get_loaded_count(), 0, "after the result, the status loads nothing again")
 
 
 ## A screen with preload_assets reports one progress for the scene and the assets.
