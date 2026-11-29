@@ -2,6 +2,8 @@ extends Node
 ## Minimal example of Load Requests: the snippets of the wiki guide, in order.
 ## Wiki: https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/Load-Requests
 
+const UNIT_PATH := "res://load-requests/resources/unit.tscn"
+
 
 func _ready() -> void:
 	# A bar and a label for the progress.
@@ -47,6 +49,19 @@ func _ready() -> void:
 	for step: LoadRequest in request.get_steps():
 		print(step.get_name(), ": ", step.get_completed_count(), " / ", step.get_total_count())
 
+	# Build a scene and spawn many instances of it in slices: the frames keep coming while the nodes are created.
+	var world := Node2D.new()
+	add_child(world)
+	var building := LoadRequest.new()
+	var unit_step := building.add_scene(UNIT_PATH, world, &"unit")
+	var units := building.add_spawn(load(UNIT_PATH), 500, world, _place_unit, &"units")
+	units.status_text = "Deploying units"
+	building.start()
+	await building.finished
+	print("Built: ", unit_step.get_node().name)
+	print("Spawned: ", units.get_completed_count(), " / ", units.get_total_count())
+	print("Children of the world: ", world.get_child_count())
+
 	# Cancel a request that is not needed anymore.
 	var unused := LoadRequest.new()
 	unused.add_custom(&"never", 10)
@@ -59,6 +74,10 @@ func _ready() -> void:
 func _on_changed(request: LoadRequest, bar: ProgressBar, label: Label) -> void:
 	bar.value = request.get_ratio() * 100.0
 	label.text = request.get_current_status_text()
+
+
+func _place_unit(node: Node2D, index: int) -> void:
+	node.position = Vector2(index % 25, floorf(index / 25.0)) * 16.0
 
 
 func _on_failed(error: int) -> void:
