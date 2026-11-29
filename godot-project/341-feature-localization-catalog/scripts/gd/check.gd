@@ -85,6 +85,10 @@ func _check_csv_rules() -> void:
 	small.remove_key("A")
 	expect_equal(small.get_key_count(), 2, "remove_key")
 	expect_equal(small.find_key("B"), 0, "rows move up")
+	small.move_key("C", 0)
+	expect_equal(small.find_key("C"), 0, "move_key moves the row (#481)")
+	expect_equal(small.find_key("B"), 1, "move_key shifts the rows between")
+	expect(small.get_text("C", "de") == "c" and small.get_text("B", "en") == "a much longer text", "move_key keeps the texts")
 	small.remove_locale("en")
 	expect_equal(small.get_locales(), PackedStringArray(["de"]), "remove_locale")
 	for i in 1000:

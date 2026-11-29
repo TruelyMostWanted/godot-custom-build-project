@@ -128,6 +128,10 @@ public partial class Issue341FeatureLocalizationCatalogCheck : FeatureCheckCs
         small.RemoveKey("A");
         ExpectEqual(small.GetKeyCount(), 2, "remove_key");
         ExpectEqual(small.FindKey("B"), 0, "rows move up");
+        small.MoveKey("C", 0);
+        ExpectEqual(small.FindKey("C"), 0, "move_key moves the row (#481)");
+        ExpectEqual(small.FindKey("B"), 1, "move_key shifts the rows between");
+        Expect(small.GetText("C", "de") == "c" && small.GetText("B", "en") == "a much longer text", "move_key keeps the texts");
         small.RemoveLocale("en");
         Expect(small.GetLocales().SequenceEqual(["de"]), "remove_locale");
         for (int i = 0; i < 1000; i++)
