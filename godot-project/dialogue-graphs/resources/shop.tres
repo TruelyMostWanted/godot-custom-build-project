@@ -10,7 +10,6 @@ default_value = 5
 [sub_resource type="DialogueLineNode" id="DialogueLineNode_hello"]
 editor_position = Vector2(220, 0)
 speaker = &"merchant"
-speaker_name = "Merchant"
 text = "Welcome, traveler!"
 
 [sub_resource type="DialogueOption" id="DialogueOption_buy"]

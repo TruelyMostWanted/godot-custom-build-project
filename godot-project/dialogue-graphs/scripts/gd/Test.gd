@@ -6,18 +6,26 @@ const SAMPLE_PATH := "res://dialogue-graphs/resources/shop.tres"
 const GRAPH_PATH := "user://dialogue_graphs_shop.tres"
 const STATE_PATH := "user://dialogue_graphs_state.tres"
 const NEWS_TEXT := "The king is coming, you have {gold} gold."
+const VOICE_PATH := "user://dialogue_graphs_voice.tres"
+
+var _previous_speakers: DialogueSpeakers
 
 
 func _run_tests() -> void:
+	_setup_speakers()
 	_test_line_node()
 	_test_option()
 	_test_choice_node()
 	_test_translation()
 	_test_conditions_and_once()
 	_test_translatable_strings()
+	_test_placeholders_and_plurals()
+	_test_auto_advance()
+	await _test_voice_player()
 	_test_save_and_restore()
 	_test_sample_graph()
 	await _test_dialogue_box()
+	SubtitleServer.speakers = _previous_speakers
 
 
 # Start(0) -> Line(1) -> Choice(2) [buy: gold >= 10 -> End "bought"(3), chat (once) -> MoodLineNode(4) -> Choice, bye -> End "bye"(5)].
@@ -31,7 +39,6 @@ func _make_shop_graph() -> FlowGraph:
 	var start: int = graph.add_node(FlowStartNode.new())
 	var hello := DialogueLineNode.new()
 	hello.speaker = &"merchant"
-	hello.speaker_name = "Merchant"
 	hello.text = "Welcome, traveler!"
 	var hello_id: int = graph.add_node(hello)
 	var buy := DialogueOption.new()
@@ -72,16 +79,144 @@ func _test_line_node() -> void:
 	expect_equal(line.get_title(), "Dialogue Line", "the line title")
 	expect_equal(line.get_inline_properties(), PackedStringArray(["speaker", "text"]), "speaker and text are inline properties")
 	line.speaker = &"hero"
-	expect_equal(line.get_translated_speaker_name(), "hero", "get_translated_speaker_name falls back to speaker")
-	line.speaker_name = "Hero"
-	expect_equal(line.get_translated_speaker_name(), "Hero", "get_translated_speaker_name returns speaker_name")
-	var voice := AudioStreamWAV.new()
-	line.voice = voice
-	expect(line.voice == voice, "voice keeps the audio stream")
-	var subtitle := Subtitle.new()
-	line.subtitle = subtitle
-	expect(line.subtitle == subtitle, "subtitle keeps the subtitle")
+	expect_equal(line.get_translated_speaker_name(), "hero", "get_translated_speaker_name falls back to the speaker id")
+	line.speaker = &"merchant"
+	expect_equal(line.get_translated_speaker_name(), "Merchant", "get_translated_speaker_name uses SubtitleServer.speakers")
+	expect_equal(line.advance_mode, DialogueLineNode.ADVANCE_MODE_INPUT, "advance_mode defaults to input")
+	line.advance_delay = -1.0
+	expect_equal(line.advance_delay, 0.0, "advance_delay is not negative")
+	line.portrait_path = "res://portraits/merchant_happy.png"
+	expect_equal(line.portrait_path, "res://portraits/merchant_happy.png", "portrait_path keeps the path")
+	expect_equal(line.get_voice_source(), DialogueLineNode.VOICE_SOURCE_NONE, "no voice and no persona: text only")
+	expect(line.load_voice() == null, "load_voice without voice_path is null")
+	line.speaker = &"robot"
+	expect_equal(line.get_voice_source(), DialogueLineNode.VOICE_SOURCE_TTS, "a speaker with a TTS persona: TTS")
+	line.voice_path = _save_voice()
+	expect_equal(line.get_voice_source(), DialogueLineNode.VOICE_SOURCE_STREAM, "recorded audio wins")
+	expect(line.load_voice() is AudioStream, "load_voice loads the stream when asked")
 
+
+func _test_placeholders_and_plurals() -> void:
+	var blackboard := FlowBlackboard.new()
+	blackboard.set_variable(&"coins", 3)
+	TextInsertionServer.set_value(&"hero", "Ann")
+	TextInsertionServer.set_value(&"coins", 99)
+	var line := DialogueLineNode.new()
+	line.text = "{hero} has {coins} coins."
+	expect_equal(line.get_translated_text(), "Ann has 99 coins.", "placeholders from TextInsertionServer")
+	expect_equal(line.get_translated_text(blackboard), "Ann has 3 coins.", "the blackboard comes first")
+	var catalog := TextLocalizationCatalog.new()
+	catalog.set_channel(&"subtitles")
+	var locale: String = TranslationServer.get_locale_for(&"subtitles")
+	catalog.set_plural_rule(locale, "nplurals=2; plural=(n != 1);")
+	catalog.set_plural_texts(&"DLG_COINS", locale, PackedStringArray(["You found {coins} coin.", "You found {coins} coins."]))
+	TextLocalizationServer.add_catalog(catalog, 100)
+	line.text = "DLG_COINS"
+	line.count_variable = &"coins"
+	expect_equal(line.get_translated_text(blackboard), "You found 3 coins.", "count_variable picks the plural form")
+	blackboard.set_variable(&"coins", 1)
+	expect_equal(line.get_translated_text(blackboard), "You found 1 coin.", "the singular form")
+	var subtitle: Subtitle = line.to_subtitle(2.5, blackboard)
+	expect_equal(subtitle.segments.size(), 1, "to_subtitle builds one segment")
+	expect_equal(subtitle.segments[0].text, "You found 1 coin.", "the segment has the translated text")
+	expect_equal(subtitle.segments[0].end_time, 2.5, "the segment lasts the duration")
+	expect(not subtitle.auto_translate, "the subtitle is already translated")
+	TextLocalizationServer.remove_catalog(catalog)
+	TextInsertionServer.remove_value(&"hero")
+	TextInsertionServer.remove_value(&"coins")
+	var option_graph := _make_shop_graph()
+	var choice: DialogueChoiceNode = option_graph.get_node(2)
+	choice.options[0].text = "Buy a sword ({gold} gold left)"
+	var playback := FlowGraphPlayback.new()
+	playback.start(option_graph)
+	playback.advance()
+	var exits: Array[FlowExit] = playback.get_available_exits()
+	expect_equal(exits[0].label, "Buy a sword (5 gold left)", "options get blackboard placeholders")
+
+
+func _test_auto_advance() -> void:
+	var graph := FlowGraph.new()
+	var start: int = graph.add_node(FlowStartNode.new())
+	var line := DialogueLineNode.new()
+	line.text = "Ready?"
+	line.advance_mode = DialogueLineNode.ADVANCE_MODE_AFTER_VOICE
+	line.advance_delay = 0.5
+	var line_id: int = graph.add_node(line)
+	var end: int = graph.add_node(FlowEndNode.new())
+	graph.connect_nodes(start, &"out", line_id, &"in")
+	graph.connect_nodes(line_id, &"out", end, &"in")
+	var playback := FlowGraphPlayback.new()
+	playback.start(graph)
+	expect(playback.is_processing_needed(), "an after-voice line is processed")
+	playback.process(0.3)
+	expect_equal(playback.get_current_node_id(), line_id, "the line waits for advance_delay")
+	playback.process(0.3)
+	expect(not playback.is_playing(), "the line continues after advance_delay")
+
+
+func _test_voice_player() -> void:
+	var graph := FlowGraph.new()
+	var start: int = graph.add_node(FlowStartNode.new())
+	var first := DialogueLineNode.new()
+	first.text = "Ready?"
+	first.voice_path = _save_voice()
+	first.advance_mode = DialogueLineNode.ADVANCE_MODE_AFTER_VOICE
+	var first_id: int = graph.add_node(first)
+	var second := DialogueLineNode.new()
+	second.text = "Let's go."
+	second.voice_path = first.voice_path
+	var second_id: int = graph.add_node(second)
+	var third := DialogueLineNode.new()
+	third.text = "Text only."
+	var third_id: int = graph.add_node(third)
+	graph.connect_nodes(start, &"out", first_id, &"in")
+	graph.connect_nodes(first_id, &"out", second_id, &"in")
+	graph.connect_nodes(second_id, &"out", third_id, &"in")
+	var player := FlowGraphPlayer.new()
+	var voice := AudioStreamPlayer.new()
+	voice.name = "Voice"
+	player.add_child(voice)
+	add_child(player)
+	player.graph = graph
+	player.voice_player = ^"Voice"
+	expect_equal(player.play(), OK, "play with a voice player")
+	expect(player.is_voicing(), "the waiting line is voiced")
+	expect(voice.stream is AudioStream, "the voice player got the stream of voice_path")
+	voice.finished.emit()
+	expect(not player.is_voicing(), "the voice ended")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	expect_equal(player.get_playback().get_current_node_id(), second_id, "after the voice the line continues by itself")
+	expect(player.is_voicing(), "the next line is voiced")
+	player.get_playback().advance()
+	expect(not player.is_voicing(), "advance stops the voice")
+	expect(not voice.playing, "the voice player stopped")
+	expect_equal(player.get_playback().get_current_node_id(), third_id, "the text-only line waits")
+	player.queue_free()
+
+
+func _save_voice() -> String:
+	var wav := AudioStreamWAV.new()
+	wav.format = AudioStreamWAV.FORMAT_16_BITS
+	var data := PackedByteArray()
+	data.resize(88200) # 1 s of silence
+	wav.data = data
+	ResourceSaver.save(wav, VOICE_PATH)
+	return VOICE_PATH
+
+
+func _setup_speakers() -> void:
+	_previous_speakers = SubtitleServer.speakers
+	var merchant := DialogueSpeaker.new()
+	merchant.id = &"merchant"
+	merchant.display_name = "Merchant"
+	var robot := DialogueSpeaker.new()
+	robot.id = &"robot"
+	robot.tts_persona = TTSPersona.new()
+	var speakers := DialogueSpeakers.new()
+	speakers.add_speaker(merchant)
+	speakers.add_speaker(robot)
+	SubtitleServer.speakers = speakers
 
 func _test_option() -> void:
 	var option := DialogueOption.new()
@@ -107,9 +242,12 @@ func _test_choice_node() -> void:
 func _test_translation() -> void:
 	var locale: String = TranslationServer.get_locale()
 	var catalog := TextLocalizationCatalog.new()
-	catalog.set_text(&"DLG_HELLO", locale, "Welcome!", &"shop")
 	catalog.set_text(&"DLG_BYE", locale, "Goodbye!", &"shop")
 	TextLocalizationServer.add_catalog(catalog, 100)
+	var lines := TextLocalizationCatalog.new()
+	lines.set_channel(&"subtitles") # Line texts follow the subtitles channel, options the interface.
+	lines.set_text(&"DLG_HELLO", TranslationServer.get_locale_for(&"subtitles"), "Welcome!", &"shop")
+	TextLocalizationServer.add_catalog(lines, 100)
 	var line := DialogueLineNode.new()
 	line.text = "DLG_HELLO"
 	expect_equal(line.get_translated_text(), "DLG_HELLO", "without context the key stays")
@@ -129,6 +267,7 @@ func _test_translation() -> void:
 	var exits: Array[FlowExit] = playback.get_available_exits()
 	expect_equal(exits[0].label, "Goodbye!", "option labels are translated with the choice context")
 	TextLocalizationServer.remove_catalog(catalog)
+	TextLocalizationServer.remove_catalog(lines)
 
 
 func _test_conditions_and_once() -> void:
@@ -161,8 +300,15 @@ func _test_translatable_strings() -> void:
 	var ids: Array[String] = []
 	for entry: PackedStringArray in _make_shop_graph().get_translatable_strings():
 		ids.append(entry[0])
-	for text: String in ["Welcome, traveler!", "Merchant", "Buy a sword", "Any news?", "Bye", NEWS_TEXT, "worried"]:
+	for text: String in ["Welcome, traveler!", "Buy a sword", "Any news?", "Bye", NEWS_TEXT, "worried"]:
 		expect(text in ids, "translatable string: %s" % text)
+	var line := DialogueLineNode.new()
+	line.text = "DLG_COINS"
+	line.speaker = &"merchant"
+	line.voice_path = "res://voice/coins.ogg"
+	line.count_variable = &"coins"
+	var entry: PackedStringArray = line.get_translatable_strings()[0]
+	expect_equal(entry[3], "Speaker: merchant\nVoice: res://voice/coins.ogg\nPlural by: coins", "the POT comment names speaker, voice and plural")
 
 
 func _test_save_and_restore() -> void:
