@@ -98,6 +98,10 @@ func _test_editing() -> void:
 	catalog.remove_key(&"A")
 	expect_equal(catalog.key_count, 2, "remove_key removes a key")
 	expect_equal(catalog.find_key(&"B"), 0, "remove_key: the rows below move up")
+	catalog.move_key(&"C", 0)
+	expect_equal(catalog.find_key(&"C"), 0, "move_key moves the row (#481)")
+	expect_equal(catalog.find_key(&"B"), 1, "move_key shifts the rows between")
+	expect(catalog.get_text(&"C", "de") == "c" and catalog.get_text(&"B", "en") == "a much longer text", "move_key keeps the texts")
 	catalog.remove_locale("en")
 	expect_equal(catalog.locales, PackedStringArray(["de"]), "remove_locale removes a column")
 	for i: int in 1000:

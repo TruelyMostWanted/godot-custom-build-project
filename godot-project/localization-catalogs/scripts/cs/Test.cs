@@ -118,6 +118,10 @@ public partial class Test : FeatureTest
         catalog.RemoveKey("A");
         ExpectEqual(catalog.KeyCount, 2, "RemoveKey removes a key");
         ExpectEqual(catalog.FindKey("B"), 0, "RemoveKey: the rows below move up");
+        catalog.MoveKey("C", 0);
+        ExpectEqual(catalog.FindKey("C"), 0, "MoveKey moves the row (#481)");
+        ExpectEqual(catalog.FindKey("B"), 1, "MoveKey shifts the rows between");
+        Expect(catalog.GetText("C", "de") == "c" && catalog.GetText("B", "en") == "a much longer text", "MoveKey keeps the texts");
         catalog.RemoveLocale("en");
         Expect(catalog.Locales.SequenceEqual(["de"]), "RemoveLocale removes a column");
         for (int i = 0; i < 1000; i++)

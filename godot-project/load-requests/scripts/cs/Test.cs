@@ -5,7 +5,7 @@ using TruelyInteractive.Checks;
 
 namespace TruelyInteractive.LoadRequests;
 
-/// <summary>Full API test of Load Requests (LoadRequest): every method, property, signal and enum value. Same tests as scripts/gd/Test.gd.</summary>
+/// <summary>Full API test of Load Requests (LoadRequest, LoadRequestObserver): every method, property, signal and enum value. Same tests as scripts/gd/Test.gd.</summary>
 public partial class Test : FeatureTest
 {
     private const string Dir = "user://load_requests";
@@ -14,6 +14,9 @@ public partial class Test : FeatureTest
     private const string CurvePath = "user://load_requests/curve.tres";
     private const string MissingPath = "user://load_requests/missing.tres";
     private const string TimingPath = "user://load_requests/timing.cfg";
+    private const string ScenePath = "user://load_requests/scene.tscn";
+    private const int SceneChildren = 40;
+    private const string BudgetSetting = "application/run/load_request_frame_budget_msec";
     private const int MaxFrames = 600;
 
     private LoadRequest _watched;
@@ -22,6 +25,8 @@ public partial class Test : FeatureTest
     private int _startedCount;
     private int _changedCount;
     private int _finishedCount;
+    private readonly List<int> _setupIndices = [];
+    private bool _setupOutsideTree = true;
 
     protected override async Task RunTests()
     {
@@ -41,6 +46,16 @@ public partial class Test : FeatureTest
         await TestAddRequest();
         await TestMissingFile();
         await TestEmptyGroup();
+        await TestSceneStep();
+        await TestSceneWithoutParentAndCancel();
+        await TestSpawnStep();
+        TestObserverConstants();
+        TestObserverDefaults();
+        await TestObserverBar();
+        await TestObserverText();
+        await TestObserverVisibility();
+        await TestObserverRoute();
+        await TestObserverSmoothing();
     }
 
     private static void WriteResources()
@@ -54,6 +69,22 @@ public partial class Test : FeatureTest
         ResourceSaver.Save(texture, TexturePath);
         var curve = new Curve();
         ResourceSaver.Save(curve, CurvePath);
+        // A scene of a root and SceneChildren children, every child in a group.
+        var sceneRoot = new Node();
+        sceneRoot.Name = "Root";
+        for (int index = 0; index < SceneChildren; index++)
+        {
+            var child = new Node();
+            child.Name = $"Child{index}";
+            child.AddToGroup("load_request_built", true);
+            sceneRoot.AddChild(child);
+            child.Owner = sceneRoot;
+        }
+        var packed = new PackedScene();
+        packed.Pack(sceneRoot);
+        ResourceSaver.Save(packed, ScenePath);
+        sceneRoot.Free();
+        packed.Dispose();
         // These wrappers are objects of this test (not returned by an engine getter): release them,
         // so nothing stays in the resource cache and the dependency counts as a file.
         texture.Dispose();
@@ -151,8 +182,10 @@ public partial class Test : FeatureTest
         ExpectCount((long)LoadRequest.Kind.Resource, 1, "Kind.Resource");
         ExpectCount((long)LoadRequest.Kind.Manifest, 2, "Kind.Manifest");
         ExpectCount((long)LoadRequest.Kind.Preloads, 3, "Kind.Preloads");
+        ExpectCount((long)LoadRequest.Kind.Scene, 5, "Kind.Scene");
+        ExpectCount((long)LoadRequest.Kind.Spawn, 6, "Kind.Spawn");
         ExpectCount((long)LoadRequest.Kind.Custom, 4, "Kind.Custom");
-        ExpectCount((long)LoadRequest.Kind.Max, 5, "Kind.Max");
+        ExpectCount((long)LoadRequest.Kind.Max, 7, "Kind.Max");
         ExpectCount((long)LoadRequest.State.Idle, 0, "State.Idle");
         ExpectCount((long)LoadRequest.State.Running, 1, "State.Running");
         ExpectCount((long)LoadRequest.State.Finished, 2, "State.Finished");
@@ -495,5 +528,360 @@ public partial class Test : FeatureTest
         ExpectCount(_finishedCount, 1, "Finished is emitted when there is nothing to load");
         Expect(Approx(group.GetRatio(), 1.0), "a finished group without units has ratio 1.0");
         Unwatch();
+    }
+
+    private void SetupUnit(Node node, int index)
+    {
+        _setupOutsideTree = _setupOutsideTree && !node.IsInsideTree();
+        node.Name = $"Unit{index}";
+        _setupIndices.Add(index);
+    }
+
+    private async Task TestSceneStep()
+    {
+        ExpectCount((long)ProjectSettings.GetSetting(BudgetSetting), 8, "the frame budget defaults to 8 ms");
+        ProjectSettings.SetSetting(BudgetSetting, 0);
+        var parent = new Node();
+        AddChild(parent);
+        var request = new LoadRequest();
+        LoadRequest arena = request.AddScene(ScenePath, parent, "arena");
+        ExpectEqual(arena.GetKind(), LoadRequest.Kind.Scene, "AddScene makes a scene step");
+        ExpectEqual(arena.GetName(), (StringName)"arena", "the scene step uses the given name");
+        Expect(arena.GetNode() == null, "GetNode is null before the scene is built");
+        Watch(request);
+        request.Start();
+        int slices = 0;
+        int previous = 0;
+        int frames = 0;
+        while (request.IsRunning() && frames < MaxFrames)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            int count = arena.GetCompletedCount();
+            if (count > previous)
+            {
+                slices++;
+            }
+            previous = count;
+            frames++;
+        }
+        Expect(request.IsFinished(), "the scene step finished");
+        ExpectCount(_finishedCount, 1, "Finished was emitted once");
+        Expect(slices >= SceneChildren + 1, "budget 0: one node per frame");
+        ExpectCount(arena.GetTotalCount(), 1 + SceneChildren + 1, "GetTotalCount: the file and the nodes");
+        ExpectCount(arena.GetCompletedCount(), 1 + SceneChildren + 1, "GetCompletedCount: the file and the nodes");
+        Expect(IsMonotonic(_ratios), "GetRatio is monotonic while the scene is built");
+        Expect(Approx(request.GetRatio(), 1.0), "the finished scene step has ratio 1.0");
+        Node built = arena.GetNode();
+        Expect(built != null, "GetNode returns the built root");
+        if (built != null)
+        {
+            Expect(built.GetParent() == parent, "the root was added to the parent");
+            ExpectCount(built.GetChildCount(), SceneChildren, "every child was built");
+            ExpectEqual(built.SceneFilePath, ScenePath, "the root has the scene file path");
+            Expect(built.GetNode("Child0").Owner == built, "the children are owned by the root");
+        }
+        ExpectCount(GetTree().GetNodesInGroup("load_request_built").Count, SceneChildren, "the groups of the scene are set");
+        Expect(request.GetResource(ScenePath) is PackedScene, "GetResource returns the PackedScene");
+        ProjectSettings.SetSetting(BudgetSetting, 8);
+        parent.Free();
+        Unwatch();
+    }
+
+    private async Task TestSceneWithoutParentAndCancel()
+    {
+        var orphan = new LoadRequest();
+        LoadRequest step = orphan.AddScene(ScenePath);
+        orphan.Start();
+        await Wait(orphan);
+        Expect(orphan.IsFinished(), "a scene step without a parent finished");
+        Node root = step.GetNode();
+        Expect(root != null && root.GetParent() == null, "without a parent the root stays outside the tree");
+        root?.Free();
+        Expect(step.GetNode() == null, "GetNode is null after the root was freed");
+
+        ProjectSettings.SetSetting(BudgetSetting, 0);
+        var parent = new Node();
+        AddChild(parent);
+        var canceled = new LoadRequest();
+        LoadRequest canceledStep = canceled.AddScene(ScenePath, parent);
+        canceled.Start();
+        int frames = 0;
+        while (canceledStep.GetCompletedCount() < 3 && frames < MaxFrames)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            frames++;
+        }
+        canceled.Cancel();
+        await Frames(3);
+        ExpectEqual(canceled.GetState(), LoadRequest.State.Canceled, "Cancel while building");
+        ExpectCount(parent.GetChildCount(), 0, "a canceled scene is not added");
+        Expect(canceledStep.GetNode() == null, "a canceled scene step has no node");
+        ProjectSettings.SetSetting(BudgetSetting, 8);
+        parent.Free();
+    }
+
+    private async Task TestSpawnStep()
+    {
+        ProjectSettings.SetSetting(BudgetSetting, 0);
+        var unit = new PackedScene();
+        var unitRoot = new Node();
+        unit.Pack(unitRoot);
+        unitRoot.Free();
+        var parent = new Node();
+        AddChild(parent);
+        _setupIndices.Clear();
+        _setupOutsideTree = true;
+        var request = new LoadRequest();
+        LoadRequest spawn = request.AddSpawn(unit, 20, parent, Callable.From<Node, int>(SetupUnit), "units");
+        ExpectEqual(spawn.GetKind(), LoadRequest.Kind.Spawn, "AddSpawn makes a spawn step");
+        ExpectCount(spawn.GetTotalCount(), 20, "GetTotalCount of a spawn step is the count");
+        Watch(request);
+        request.Start();
+        int frames = 0;
+        bool inStep = true;
+        while (spawn.IsRunning() && frames < MaxFrames)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            inStep = inStep && parent.GetChildCount() == spawn.GetCompletedCount();
+            frames++;
+        }
+        Expect(request.IsFinished(), "the spawn step finished");
+        Expect(inStep, "each instance is added as it is built");
+        Expect(frames >= 20, "budget 0: one instance per frame");
+        ExpectCount(spawn.GetCompletedCount(), 20, "GetCompletedCount counts the instances");
+        ExpectCount(_setupIndices.Count, 20, "setup was called for every instance");
+        Expect(_setupIndices.Count == 20 && _setupIndices[19] == 19, "setup gets the index");
+        Expect(_setupOutsideTree, "setup runs before AddChild");
+        Expect(parent.GetNodeOrNull("Unit19") != null, "setup can name the instance");
+        Expect(spawn.GetNode() == null, "GetNode is null for a spawn step");
+        Expect(IsMonotonic(_ratios), "GetRatio is monotonic while spawning");
+        Unwatch();
+
+        var canceled = new LoadRequest();
+        canceled.AddSpawn(unit, 1000, parent);
+        canceled.Start();
+        await Frames(3);
+        canceled.Cancel();
+        await Frames(1);
+        int after = parent.GetChildCount();
+        await Frames(3);
+        ExpectCount(parent.GetChildCount(), after, "Cancel stops the spawning");
+        Expect(after < 1020, "the canceled spawn stopped early");
+
+        var empty = new LoadRequest();
+        empty.AddSpawn(unit, 0, parent);
+        empty.Start();
+        await Wait(empty);
+        Expect(empty.IsFinished(), "a spawn of 0 instances finishes at once");
+        ProjectSettings.SetSetting(BudgetSetting, 8);
+        parent.Free();
+    }
+
+    // LoadRequestObserver
+
+    private void TestObserverConstants()
+    {
+        ExpectEqual((long)LoadRequestObserver.SourceEnum.Property, 0L, "SourceEnum.Property is 0");
+        ExpectEqual((long)LoadRequestObserver.SourceEnum.RunningTransition, 1L, "SourceEnum.RunningTransition is 1");
+        ExpectEqual((long)LoadRequestObserver.SourceEnum.Max, 2L, "SourceEnum.Max is 2");
+        ExpectEqual((long)LoadRequestObserver.DisplayEnum.Auto, 0L, "DisplayEnum.Auto is 0");
+        ExpectEqual((long)LoadRequestObserver.DisplayEnum.Ratio, 1L, "DisplayEnum.Ratio is 1");
+        ExpectEqual((long)LoadRequestObserver.DisplayEnum.Text, 2L, "DisplayEnum.Text is 2");
+        ExpectEqual((long)LoadRequestObserver.DisplayEnum.VisibleWhileRunning, 3L, "DisplayEnum.VisibleWhileRunning is 3");
+        ExpectEqual((long)LoadRequestObserver.DisplayEnum.Max, 4L, "DisplayEnum.Max is 4");
+    }
+
+    private void TestObserverDefaults()
+    {
+        var observer = new LoadRequestObserver();
+        ExpectEqual(observer.Source, LoadRequestObserver.SourceEnum.Property, "Source defaults to Property");
+        Expect(observer.Progress == null, "Progress defaults to null");
+        ExpectEqual(observer.Step.ToString(), "", "Step defaults to empty");
+        Expect(observer.Target.IsEmpty, "Target defaults to empty (the parent)");
+        ExpectEqual(observer.Display, LoadRequestObserver.DisplayEnum.Auto, "Display defaults to Auto");
+        ExpectEqual(observer.TextFormat, "{completed} / {total}", "TextFormat defaults to {completed} / {total}");
+        Expect(Approx(observer.Smoothing, 0.0), "Smoothing defaults to 0");
+        Expect(Approx(observer.PreviewRatio, 0.6), "PreviewRatio defaults to 0.6");
+        ExpectEqual(observer.PreviewStatusText, "Loading", "PreviewStatusText defaults to Loading");
+        observer.PreviewRatio = 2.0f;
+        Expect(Approx(observer.PreviewRatio, 1.0), "PreviewRatio is clamped to 1");
+        observer.Smoothing = -1.0;
+        Expect(Approx(observer.Smoothing, 0.0), "Smoothing is not negative");
+        observer.Free();
+    }
+
+    private async Task TestObserverBar()
+    {
+        var bar = new ProgressBar();
+        AddChild(bar);
+        bar.Value = 30.0;
+        var observer = new LoadRequestObserver();
+        bar.AddChild(observer);
+        var request = new LoadRequest();
+        LoadRequest server = request.AddCustom("server");
+        LoadRequest files = request.AddCustom("files", 3);
+        server.Indeterminate = true;
+        var updates = new List<LoadRequest>();
+        observer.Updated += shown => updates.Add(shown);
+        observer.Progress = request;
+        Expect(observer.Progress == request, "Progress is set");
+        Expect(Approx(bar.Value, 0.0), "an idle request shows an empty bar");
+        request.Start();
+        Expect(bar.Indeterminate, "the bar is indeterminate while the current step is");
+        server.CompleteUnit();
+        files.CompleteUnit();
+        Expect(Approx(bar.Value, 0.0), "nothing changes before the events arrive");
+        await Frames(2);
+        Expect(Approx(bar.Value, 50.0), "the bar shows the ratio after the event");
+        Expect(!bar.Indeterminate, "the bar is determinate once the server answered");
+        Expect(updates.Count >= 2, "Updated is emitted on started and changed");
+        Expect(updates.Count > 0 && updates[^1] == request, "Updated passes the shown request");
+        files.CompleteUnit(2);
+        await Wait(request);
+        Expect(Approx(bar.Value, 100.0), "a finished request fills the bar");
+        var other = new LoadRequest();
+        other.AddCustom("only", 2);
+        observer.Progress = other;
+        Expect(Approx(bar.Value, 0.0), "another request is shown at once");
+        await Frames(2);
+        int count = updates.Count;
+        request.StatusText = "Done";
+        await Frames(2);
+        ExpectEqual(updates.Count, count, "the previous request is not observed any more");
+        bar.Free();
+    }
+
+    private async Task TestObserverText()
+    {
+        var label = new Label();
+        AddChild(label);
+        var observer = new LoadRequestObserver();
+        AddChild(observer);
+        observer.Target = observer.GetPathTo(label);
+        Expect(observer.Target == observer.GetPathTo(label), "Target is set");
+        var request = new LoadRequest();
+        observer.Progress = request;
+        ExpectEqual(label.Text, "", "no 0 / 0 while the total is not known");
+        LoadRequest files = request.AddCustom("files", 4);
+        files.StatusText = "Streaming assets";
+        request.Start();
+        files.CompleteUnit();
+        await Frames(2);
+        ExpectEqual(label.Text, "1 / 4", "TextFormat shows the counts");
+        observer.TextFormat = "{status}: {percent} %";
+        ExpectEqual(label.Text, "Streaming assets: 25 %", "status and percent");
+        observer.Step = "world";
+        Expect(observer.Progress == request, "Step does not change Progress");
+        ExpectEqual(label.Text, "", "a step that does not exist yet shows as idle");
+        LoadRequest world = request.AddCustom("world", 2);
+        world.StatusText = "Building the world";
+        world.CompleteUnit();
+        await Frames(2);
+        ExpectEqual(label.Text, "Building the world: 50 %", "a step added later is found on the next change");
+        files.CompleteUnit(3);
+        world.CompleteUnit();
+        await Wait(request);
+        ExpectEqual(label.Text, "Building the world: 100 %", "100 % only when finished");
+        var queue = new LoadRequest();
+        queue.Indeterminate = true;
+        queue.StatusText = "Place in queue: 642";
+        observer.Step = "";
+        observer.TextFormat = "{status}";
+        observer.Progress = queue;
+        ExpectEqual(label.Text, "Place in queue: 642", "a status-only format shows without a total");
+        observer.Display = LoadRequestObserver.DisplayEnum.Text;
+        ExpectEqual(observer.Display, LoadRequestObserver.DisplayEnum.Text, "Display is set");
+        observer.Free();
+        label.Free();
+    }
+
+    private async Task TestObserverVisibility()
+    {
+        var spinner = new Control();
+        AddChild(spinner);
+        var observer = new LoadRequestObserver();
+        spinner.AddChild(observer);
+        var streaming = new LoadRequest();
+        streaming.KeepFinishedSteps = false;
+        observer.Progress = streaming;
+        Expect(!spinner.Visible, "an idle request hides the spinner");
+        LoadRequest chunk = streaming.AddCustom("chunk");
+        streaming.Start();
+        Expect(spinner.Visible, "started shows the spinner at once");
+        chunk.CompleteUnit();
+        await Wait(streaming);
+        Expect(!spinner.Visible, "finished hides the spinner");
+        LoadRequest next = streaming.AddCustom("chunk");
+        streaming.Start();
+        Expect(spinner.Visible, "the spinner shows again on the next start");
+        next.CompleteUnit();
+        await Wait(streaming);
+        Expect(!spinner.Visible, "and hides again");
+        spinner.Free();
+    }
+
+    private async Task TestObserverRoute()
+    {
+        var route = new Line2D();
+        route.Points = [new Vector2(0, 0), new Vector2(10, 0), new Vector2(10, 10)];
+        AddChild(route);
+        var path = new Path2D();
+        path.Curve = new Curve2D();
+        path.Curve.AddPoint(new Vector2(0, 0));
+        path.Curve.AddPoint(new Vector2(100, 0));
+        AddChild(path);
+        var ship = new PathFollow2D();
+        Expect(ship.Loop, "the ship loops by default");
+        path.AddChild(ship);
+        var request = new LoadRequest();
+        LoadRequest files = request.AddCustom("files", 4);
+        var lineObserver = new LoadRequestObserver();
+        lineObserver.Progress = request;
+        route.AddChild(lineObserver);
+        var shipObserver = new LoadRequestObserver();
+        shipObserver.Progress = request;
+        ship.AddChild(shipObserver);
+        ExpectEqual(route.GetPointCount(), 1, "nothing loaded: the route is only its start point");
+        request.Start();
+        files.CompleteUnit(3);
+        await Frames(2);
+        ExpectEqual(route.GetPointCount(), 3, "three quarters of the route");
+        Expect(route.GetPointCount() == 3 && route.GetPointPosition(2).IsEqualApprox(new Vector2(10, 5)), "the last point is interpolated");
+        Expect(Approx(ship.ProgressRatio, 0.75), "the ship follows the ratio");
+        lineObserver.Display = LoadRequestObserver.DisplayEnum.VisibleWhileRunning;
+        Expect(route.GetPointCount() == 3 && route.GetPointPosition(2) == new Vector2(10, 10), "another display gives the line its points back");
+        lineObserver.Display = LoadRequestObserver.DisplayEnum.Auto;
+        Expect(route.GetPointCount() == 3 && route.GetPointPosition(2).IsEqualApprox(new Vector2(10, 5)), "the ratio cuts the line again");
+        route.RemoveChild(lineObserver);
+        Expect(route.GetPointCount() == 3 && route.GetPointPosition(2) == new Vector2(10, 10), "the line gets its points back when the observer leaves");
+        lineObserver.Free();
+        files.CompleteUnit();
+        await Wait(request);
+        Expect(Approx(ship.ProgressRatio, 1.0), "the ship arrives when the request is finished");
+        Expect(Approx(ship.Progress, 100.0), "a looping ship stays at the end");
+        route.Free();
+        path.Free();
+    }
+
+    private async Task TestObserverSmoothing()
+    {
+        var bar = new ProgressBar();
+        AddChild(bar);
+        var observer = new LoadRequestObserver();
+        observer.Smoothing = 0.5;
+        bar.AddChild(observer);
+        var request = new LoadRequest();
+        LoadRequest files = request.AddCustom("files", 2);
+        observer.Progress = request;
+        request.Start();
+        files.CompleteUnit();
+        await Frames(2);
+        Expect(bar.Value < 50.0, "smoothing: the bar glides instead of jumping");
+        Expect(observer.IsProcessingInternal(), "smoothing processes while the bar moves");
+        await ToSignal(GetTree().CreateTimer(0.7), SceneTreeTimer.SignalName.Timeout);
+        Expect(Approx(bar.Value, 50.0), "smoothing reaches the ratio");
+        Expect(!observer.IsProcessingInternal(), "no processing once the ratio is reached");
+        request.Cancel();
+        bar.Free();
     }
 }

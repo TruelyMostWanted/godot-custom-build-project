@@ -95,6 +95,27 @@ public partial class Example : Node
         GD.Print("Overlapping: ", label.Text);
         scenePlayer.Stop();
 
+        // Subtitles from animation audio keys.
+        var cutscene = new Animation { Length = 4.0f };
+        int track = cutscene.AddTrack(Animation.TrackType.Audio);
+        cutscene.TrackSetPath(track, "Voice");
+        cutscene.AudioTrackInsertKey(track, 0.5, a); // line_a.srt shows from 0.5 s
+        cutscene.AudioTrackInsertKey(track, 2.0, b); // line_b.srt from 2.0 s
+        var library = new AnimationLibrary();
+        library.AddAnimation("cutscene", cutscene);
+        var animationPlayer = new AnimationPlayer();
+        animationPlayer.AddAnimationLibrary("", library);
+        AddChild(animationPlayer);
+        var cutsceneSubtitles = new SubtitlePlayer();
+        AddChild(cutsceneSubtitles);
+        cutsceneSubtitles.SyncNode = cutsceneSubtitles.GetPathTo(animationPlayer);
+        cutsceneSubtitles.SegmentChanged += segment => label.Text = segment?.Text ?? "";
+        animationPlayer.Play("cutscene");
+        await ToSignal(GetTree().CreateTimer(1.0), SceneTreeTimer.SignalName.Timeout);
+        GD.Print("Cutscene segments: ", cutsceneSubtitles.GetPlayback().GetSubtitle().GetSegmentCount());
+        animationPlayer.Seek(2.5, true); // seeking and SpeedScale just work
+        await ToSignal(animationPlayer, AnimationMixer.SignalName.AnimationFinished);
+
         GetTree().Quit();
     }
 

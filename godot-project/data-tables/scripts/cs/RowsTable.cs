@@ -56,4 +56,25 @@ public partial class RowsTable : DataTable
     public override void _RemoveColumn(int column)
     {
     }
+
+    public System.Collections.Generic.List<string> Renames { get; } = [];
+
+    public override void _RenameColumn(int column, StringName name)
+    {
+        Renames.Add($"{GetColumnName(column)}>{name}");
+    }
+
+    // In place: the cells are converted here and the column keeps its place.
+    public override bool _RetypeColumn(int column, int type)
+    {
+        foreach (Dictionary row in Cells)
+        {
+            if (row.ContainsKey(column))
+            {
+                // GD.Convert() builds the target type with a constructor, and String has none that takes an int.
+                row[column] = (Variant.Type)type == Variant.Type.String ? row[column].AsString() : GD.Convert(row[column], (Variant.Type)type);
+            }
+        }
+        return true;
+    }
 }

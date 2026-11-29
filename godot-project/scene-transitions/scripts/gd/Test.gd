@@ -75,7 +75,11 @@ func _test_defaults() -> void:
 	expect_equal(screen.layer, 100, "layer is 100")
 	expect_equal(screen.process_mode, Node.PROCESS_MODE_ALWAYS, "process_mode is ALWAYS")
 	expect_equal(screen.get_state(), TransitionScreen.STATE_IDLE, "state is idle")
-	expect_equal(screen.get_progress(), 0.0, "progress is 0")
+	var idle_progress := screen.get_load_progress()
+	expect(idle_progress != null, "get_load_progress() exists from construction")
+	expect(screen.get_load_progress() == idle_progress, "get_load_progress() is the same live object on every call")
+	expect_equal(idle_progress.get_state(), LoadRequest.STATE_IDLE, "the load progress is idle before the transition starts")
+	expect_equal(idle_progress.get_steps().size(), 0, "the load progress has no steps before the transition starts")
 	expect_equal(screen.get_fade(), 0.0, "fade is 0")
 
 	screen.next_scene = NEXT_SCENE
@@ -106,16 +110,13 @@ func _test_defaults() -> void:
 	screen.free()
 
 	var loading := LoadingScreen.new()
-	expect_equal(loading.progress_bar, NodePath(), "default progress_bar")
 	expect_equal(loading.tip_label, NodePath(), "default tip_label")
 	expect_equal(loading.tips.size(), 0, "default tips are empty")
 	expect(is_equal_approx(loading.tip_interval, 5.0), "default tip_interval")
 	expect_equal(loading.get_current_tip(), "", "no current tip")
-	loading.progress_bar = NodePath("Bar")
 	loading.tip_label = NodePath("Tip")
 	loading.tips = PackedStringArray(["a", "b"])
 	loading.tip_interval = 2.0
-	expect_equal(loading.progress_bar, NodePath("Bar"), "progress_bar override")
 	expect_equal(loading.tip_label, NodePath("Tip"), "tip_label override")
 	expect_equal(loading.tips, PackedStringArray(["a", "b"]), "tips override")
 	expect_equal(loading.tip_interval, 2.0, "tip_interval override")
@@ -140,12 +141,12 @@ func _test_overlay_flow() -> void:
 	screen.fade_in_duration = 0.2
 	screen.fade_out_duration = 0.2
 	screen.min_duration = 0.2
-	var rec := {"started": 0, "loaded": 0, "completed": 0, "progress": [], "started_state": -1, "started_fade": -1.0, "loaded_state": -1, "loaded_fade": -1.0, "completed_state": -1, "completed_fade": -1.0}
+	var rec := {"started": 0, "loaded": 0, "completed": 0, "started_state": -1, "started_fade": -1.0, "loaded_state": -1, "loaded_fade": -1.0, "completed_state": -1, "completed_fade": -1.0}
 	screen.started.connect(func():
 		rec.started += 1
 		rec.started_state = screen.get_state()
 		rec.started_fade = screen.get_fade())
-	screen.progress_changed.connect(func(progress: float): rec.progress.append(progress))
+	var request := screen.get_load_progress()
 	screen.loaded.connect(func():
 		rec.loaded += 1
 		rec.loaded_state = screen.get_state()
@@ -168,7 +169,7 @@ func _test_overlay_flow() -> void:
 	expect_equal(rec.loaded, 1, "loaded is emitted once")
 	expect_equal(rec.loaded_state, TransitionScreen.STATE_LOADED, "state is loaded at loaded")
 	expect_equal(rec.loaded_fade, 1.0, "fully visible at loaded")
-	expect(rec.progress.size() > 0 and is_equal_approx(rec.progress[-1], 1.0), "progress_changed ends at 1.0")
+	expect_equal(request.get_state(), LoadRequest.STATE_IDLE, "an overlay without a scene or assets has no steps and its load progress stays idle")
 	expect_equal(rec.completed, 1, "finished is emitted once")
 	expect_equal(rec.completed_state, TransitionScreen.STATE_COMPLETED, "state is completed at finished")
 	expect_equal(rec.completed_fade, 0.0, "fade is 0 at finished")
@@ -230,13 +231,32 @@ func _test_scene_change() -> void:
 	expect_equal(screen.get_class(), "TransitionScreen", "the built-in screen is a TransitionScreen")
 	expect_equal(screen.next_scene, NEXT_SCENE, "next_scene is set")
 	expect_equal(screen.get_child_count(), 1, "the built-in screen has a black ColorRect")
-	var info := {"loaded_fade": -1.0, "progress": 0.0}
+	var request := screen.get_load_progress()
+	var info := {"loaded_fade": -1.0, "ratio": 0.0, "completed": -1, "total": -2, "steps": [], "ascending": true, "last": 0.0, "below_one": true}
+	# The lambda captures the screen, not the request: a request captured by its own signal would never be freed.
+	request.changed.connect(func():
+		var ratio := screen.get_load_progress().get_ratio()
+		info.ascending = info.ascending and ratio >= info.last
+		info.last = ratio
+		if screen.get_load_progress().is_running():
+			info.below_one = info.below_one and ratio < 1.0)
 	screen.loaded.connect(func():
 		info.loaded_fade = screen.get_fade()
-		info.progress = screen.get_progress())
+		info.ratio = request.get_ratio()
+		info.completed = request.get_completed_count()
+		info.total = request.get_total_count()
+		for step in request.get_steps():
+			info.steps.append(step.get_name()))
 	expect(await _wait_until(_freed(screen)), "the transition completes")
 	expect_equal(info.loaded_fade, 1.0, "the scene changes while fully visible")
-	expect_equal(info.progress, 1.0, "progress is 1.0 when loaded")
+	expect_equal(info.ratio, 1.0, "the load progress ratio is 1.0 when loaded")
+	expect_equal(info.completed, info.total, "completed == total when loaded")
+	expect(info.total > 0, "the scene step has a total")
+	expect(info.steps.has(&"scene"), "the load progress has a scene step after start")
+	expect(not info.steps.has(&"assets"), "no assets step without preload_assets")
+	expect(info.ascending, "the ratio never goes back")
+	expect(info.below_one, "the ratio is below 1.0 while running")
+	expect_equal(request.get_state(), LoadRequest.STATE_FINISHED, "the load progress is finished after the transition")
 	expect(tree.current_scene != null and tree.current_scene.name == "NextScene", "current_scene is the next scene")
 	await _restore_current_scene()
 	expect(tree.current_scene == self, "the test node is the current scene again")
@@ -256,6 +276,9 @@ func _test_loading_screen_scene() -> void:
 		return
 	var bar := screen.get_node("ProgressBar") as ProgressBar
 	var label := screen.get_node("Tip") as Label
+	var observer := screen.get_node("ProgressBar/LoadRequestObserver") as LoadRequestObserver
+	expect_equal(observer.source, LoadRequestObserver.SOURCE_RUNNING_TRANSITION, "the bar observer shows the running transition")
+	expect(observer.progress == screen.get_load_progress(), "the bar observer shows the screen's load progress")
 	expect_equal(screen.next_scene, NEXT_SCENE, "next_scene is set on the loading screen")
 	expect_equal(screen.get_current_tip().is_empty(), false, "a tip is shown")
 	var seen := {}
@@ -264,12 +287,12 @@ func _test_loading_screen_scene() -> void:
 	while is_instance_valid(screen) and Time.get_ticks_msec() - start < 8000:
 		seen[label.text] = true
 		if at_loaded.is_empty() and screen.get_state() == TransitionScreen.STATE_LOADED:
-			at_loaded = {"value": bar.value, "max": bar.max_value, "progress": screen.get_progress(), "fade": screen.get_fade(), "tip": screen.get_current_tip(), "text": label.text}
+			at_loaded = {"value": bar.value, "max": bar.max_value, "progress": screen.get_load_progress().get_ratio(), "fade": screen.get_fade(), "tip": screen.get_current_tip(), "text": label.text}
 		await tree.process_frame
 	expect(not at_loaded.is_empty(), "the loading screen reached loaded")
 	if not at_loaded.is_empty():
 		expect_equal(at_loaded.value, at_loaded.max, "the progress bar is at max when loaded")
-		expect_equal(at_loaded.progress, 1.0, "get_progress() is 1.0 when loaded")
+		expect_equal(at_loaded.progress, 1.0, "get_load_progress().get_ratio() is 1.0 when loaded")
 		expect_equal(at_loaded.fade, 1.0, "the loading screen is fully visible when loaded")
 		expect_equal(at_loaded.text, at_loaded.tip, "the tip label shows get_current_tip()")
 	expect(seen.has("Tip one") and seen.has("Tip two"), "the tips rotate every tip_interval")
@@ -317,6 +340,7 @@ func _test_errors() -> void:
 	failing.fade_in_duration = 0.0
 	failing.fade_out_duration = 0.0
 	var rec := {"loaded": 0, "failed": 0, "error": OK, "finished": 0}
+	var failing_request := failing.get_load_progress()
 	failing.loaded.connect(func(): rec.loaded += 1)
 	failing.load_failed.connect(func(error: int):
 		rec.failed += 1
@@ -328,7 +352,26 @@ func _test_errors() -> void:
 	expect_equal(rec.failed, 1, "load_failed is emitted once")
 	expect(rec.error != OK, "load_failed carries the error")
 	expect_equal(rec.finished, 1, "finished follows load_failed")
+	expect_equal(failing_request.get_state(), LoadRequest.STATE_FAILED, "the load progress is failed when the next scene is missing")
 	expect(tree.current_scene == self, "the current scene stays when loading fails")
+
+	# A missing preload asset fails only its step: loaded is still emitted and the screen finishes.
+	var asset_screen := TransitionScreen.new()
+	asset_screen.fade_in_duration = 0.0
+	asset_screen.fade_out_duration = 0.0
+	var asset_preloads := Preloads.new()
+	asset_preloads.paths = PackedStringArray([missing])
+	asset_screen.preload_assets = asset_preloads
+	var asset_rec := {"loaded": 0, "failed": 0}
+	var asset_request := asset_screen.get_load_progress()
+	asset_screen.loaded.connect(func(): asset_rec.loaded += 1)
+	asset_screen.load_failed.connect(func(_error: int): asset_rec.failed += 1)
+	tree.root.add_child(asset_screen)
+	expect(await _wait_until(_freed(asset_screen)), "a screen with a missing preload asset finishes")
+	expect_equal(asset_rec.loaded, 1, "loaded is emitted when only an asset fails")
+	expect_equal(asset_rec.failed, 0, "load_failed is not emitted when only an asset fails")
+	expect_equal(asset_request.get_step(&"assets").get_state(), LoadRequest.STATE_FAILED, "the assets step is failed")
+	ResourceDatabase.clear()
 
 	# One transition at a time.
 	var overlay := TransitionScreen.new()
@@ -458,32 +501,62 @@ func _test_manifest_load() -> void:
 	expect(resources.has("res://icon.svg"), "the result is keyed by path")
 
 
-## A screen with preload_assets reports one progress for the scene and the assets.
+## A screen with preload_assets and a custom step reports one progress; loaded waits for the custom step.
 func _test_screen_progress() -> void:
 	var screen := LoadingScreen.new()
 	var counter := Label.new()
 	counter.name = "Count"
 	screen.add_child(counter)
-	screen.count_label = ^"Count"
+	var observer := LoadRequestObserver.new()
+	observer.source = LoadRequestObserver.SOURCE_RUNNING_TRANSITION
+	counter.add_child(observer)
 	var preloads := Preloads.new()
 	preloads.paths = PackedStringArray(["res://icon.svg"])
 	screen.preload_assets = preloads
 	screen.fade_in_duration = 0.0
 	screen.fade_out_duration = 0.0
-	var values: Array[float] = []
-	var counts: Array[String] = []
-	screen.progress_changed.connect(func(progress):
-		values.append(progress)
-		counts.append(counter.text))
+	screen.auto_finish = false
+	var request := screen.get_load_progress()
+	var server := request.add_custom(&"server")
+	var rec := {"ascending": true, "last": 0.0, "below_one": true, "loaded": 0}
+	# The lambda captures the screen, not the request: a request captured by its own signal would never be freed.
+	request.changed.connect(func():
+		var ratio := screen.get_load_progress().get_ratio()
+		rec.ascending = rec.ascending and ratio >= rec.last
+		rec.last = ratio
+		if screen.get_load_progress().is_running():
+			rec.below_one = rec.below_one and ratio < 1.0)
+	screen.loaded.connect(func(): rec.loaded += 1)
 	get_tree().root.add_child(screen)
-	expect(await _wait_until_animation_progress(_freed(screen)), "a screen with preload_assets completes")
-	var ascending := true
-	for idx in range(1, values.size()):
-		ascending = ascending and values[idx] >= values[idx - 1]
-	expect(ascending, "the progress never goes back")
-	expect(values.size() > 0 and values.back() == 1.0, "the progress ends at 1.0")
-	expect_equal(counts.back(), "1 / 1", "the count label shows 1 / 1 at the end")
+	expect_equal(counter.text, "0 / 1", "the count label shows the custom step before the transition starts (the total is 1, not 0)")
+	expect(observer.progress == request, "the count observer shows the screen's load progress")
+	var assets_step: LoadRequest = null
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 8000:
+		assets_step = request.get_step(&"assets")
+		if assets_step != null and assets_step.is_finished():
+			break
+		await get_tree().process_frame
+	expect(assets_step != null, "the load progress has an assets step after start")
+	expect(request.get_step(&"server") == server, "the custom step is part of the load progress")
+	expect(request.get_step(&"scene") == null, "no scene step without next_scene")
+	for i in 5:
+		await get_tree().process_frame
+	expect_equal(rec.loaded, 0, "loaded waits for the custom step")
+	expect_equal(screen.get_state(), TransitionScreen.STATE_LOADING, "the screen keeps loading while the custom step is open")
+	expect(request.get_ratio() < 1.0, "the ratio is below 1.0 while the custom step is open")
+	server.complete_unit()
+	expect(await _wait_until(func(): return screen.get_state() == TransitionScreen.STATE_LOADED), "loaded follows complete_unit()")
+	await get_tree().process_frame
+	expect_equal(rec.loaded, 1, "loaded is emitted once")
+	expect(rec.ascending, "the ratio never goes back")
+	expect(rec.below_one, "the ratio is below 1.0 while running")
+	expect_equal(request.get_ratio(), 1.0, "the ratio is 1.0 when loaded")
+	expect_equal(request.get_completed_count(), request.get_total_count(), "completed == total when loaded")
+	expect_equal(counter.text, "%d / %d" % [request.get_completed_count(), request.get_total_count()], "the count label shows completed / total at the end")
 	expect(ResourceDatabase.has_resource("res://icon.svg"), "the preload assets are loaded")
+	screen.finish()
+	expect(await _wait_until(_freed(screen)), "the screen finishes")
 	ResourceDatabase.clear()
 
 
@@ -491,7 +564,7 @@ func _test_templates() -> void:
 	_test_splash_template()
 	_test_loading_template()
 	await _test_save_and_run()
-	_test_count_label_empty_until_total()
+	await _test_count_label_empty_until_total()
 
 
 func _test_splash_template() -> void:
@@ -512,9 +585,17 @@ func _test_loading_template() -> void:
 	var scene := TransitionScreen.create_template(TransitionScreen.TEMPLATE_LOADING)
 	var screen := scene.instantiate() as LoadingScreen
 	expect(screen != null, "loading template root is a LoadingScreen")
-	expect(screen.get_node(screen.progress_bar) is ProgressBar, "progress_bar points to a ProgressBar")
+	var bar_observer := screen.get_node_or_null("Content/Column/ProgressBar/LoadRequestObserver") as LoadRequestObserver
+	expect(screen.get_node_or_null("Content/Column/ProgressBar") is ProgressBar, "the template has a ProgressBar")
+	expect(bar_observer != null, "the ProgressBar has a LoadRequestObserver")
+	if bar_observer != null:
+		expect_equal(bar_observer.source, LoadRequestObserver.SOURCE_RUNNING_TRANSITION, "the bar observer shows the running transition")
 	expect(screen.get_node(screen.tip_label) is Label, "tip_label points to a Label")
-	expect(screen.get_node(screen.count_label) is Label, "count_label points to a Label")
+	var count_observer := screen.get_node_or_null("Content/Column/Count/LoadRequestObserver") as LoadRequestObserver
+	expect(screen.get_node_or_null("Content/Column/Count") is Label, "the template has a Count label")
+	expect(count_observer != null, "the Count label has a LoadRequestObserver")
+	if count_observer != null:
+		expect_equal(count_observer.source, LoadRequestObserver.SOURCE_RUNNING_TRANSITION, "the count observer shows the running transition")
 	expect(screen.tips.size() > 0, "the loading template has tips")
 	screen.free()
 
@@ -538,12 +619,24 @@ func _test_save_and_run() -> void:
 	DirAccess.remove_absolute(path)
 
 
-## The count label stays empty until the total is known (no "0 / 0").
+## The count label stays empty until the total is known (no "0 / 0"), then shows "completed / total".
 func _test_count_label_empty_until_total() -> void:
 	var screen := LoadingScreen.new()
+	screen.fade_in_duration = 0.0
+	screen.fade_out_duration = 0.0
 	var label := Label.new()
-	label.name = "Count"
 	screen.add_child(label)
-	screen.count_label = ^"Count"
+	var observer := LoadRequestObserver.new()
+	observer.source = LoadRequestObserver.SOURCE_RUNNING_TRANSITION
+	label.add_child(observer)
+	var step := screen.get_load_progress().add_custom(&"server", 0)
+	get_tree().root.add_child(screen)
+	await get_tree().process_frame
+	await get_tree().process_frame
 	expect_equal(label.text, "", "the count label is empty before the total is known")
-	screen.free()
+	step.set_total_count(2)
+	step.complete_unit()
+	await get_tree().process_frame
+	expect_equal(label.text, "1 / 2", "the count label shows completed / total once the total is known")
+	step.complete_unit()
+	expect(await _wait_until(_freed(screen)), "the screen finishes when the custom step is done")

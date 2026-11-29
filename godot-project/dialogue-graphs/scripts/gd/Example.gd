@@ -14,12 +14,25 @@ func _ready() -> void:
 	player.get_playback().set_variable(&"gold", 20) # "Buy a sword" is available now
 	print(box.speaker_label.text, ": ", box.text_label.text)
 
-	# Lines (voice needs an audio file: left out)
+	# Lines: speaker id, text, voice (a path, loaded when shown), auto-advance
 	var line := DialogueLineNode.new()
 	line.speaker = &"merchant"
-	line.speaker_name = "Merchant"
-	line.text = "Welcome, traveler!"
+	line.text = "Welcome, {hero}! You have {gold} gold."
+	line.voice_path = "res://voice/merchant_welcome.ogg"
+	line.advance_mode = DialogueLineNode.ADVANCE_MODE_AFTER_VOICE
+	line.advance_delay = 0.5
 	print("Line speaker: ", line.get_translated_speaker_name())
+	print("Voice source: ", line.get_voice_source())
+
+	# Placeholders and plurals
+	TextInsertionServer.set_value(&"hero", "Ann")
+	print("Text: ", line.get_translated_text(player.get_playback().get_blackboard()))
+	line.count_variable = &"gold"
+	var subtitle: Subtitle = line.to_subtitle(3.0)
+	print("Subtitle: ", subtitle.segments[0].text)
+
+	# Voices: FlowGraphPlayer.voice_player voices waiting lines by itself
+	player.voice_player = ^"Voice"
 
 	# Choices and options
 	var buy := DialogueOption.new()
@@ -40,7 +53,7 @@ func _ready() -> void:
 	# Localization (MoodLineNode: scripts/gd/MoodLineNode.gd)
 	TranslationServer.set_locale("de")
 	var playback: FlowGraphPlayback = player.get_playback()
-	box.text_label.text = line.get_translated_text().format(playback.get_blackboard().get_variables())
+	box.text_label.text = line.get_translated_text(playback.get_blackboard())
 	print("Translated: ", box.text_label.text)
 
 	get_tree().quit()
@@ -58,7 +71,6 @@ func make_shop_graph() -> FlowGraph:
 
 	var hello := DialogueLineNode.new()
 	hello.speaker = &"merchant"
-	hello.speaker_name = "Merchant"
 	hello.text = "Welcome, traveler!"
 	var hello_id: int = graph.add_node(hello)
 
