@@ -175,9 +175,9 @@ public partial class Test : FeatureTest
         ExpectCount((long)LoadRequest.Kind.Resource, 1, "Kind.Resource");
         ExpectCount((long)LoadRequest.Kind.Manifest, 2, "Kind.Manifest");
         ExpectCount((long)LoadRequest.Kind.Preloads, 3, "Kind.Preloads");
-        ExpectCount((long)LoadRequest.Kind.Scene, 4, "Kind.Scene");
-        ExpectCount((long)LoadRequest.Kind.Spawn, 5, "Kind.Spawn");
-        ExpectCount((long)LoadRequest.Kind.Custom, 6, "Kind.Custom");
+        ExpectCount((long)LoadRequest.Kind.Scene, 5, "Kind.Scene");
+        ExpectCount((long)LoadRequest.Kind.Spawn, 6, "Kind.Spawn");
+        ExpectCount((long)LoadRequest.Kind.Custom, 4, "Kind.Custom");
         ExpectCount((long)LoadRequest.Kind.Max, 7, "Kind.Max");
         ExpectCount((long)LoadRequest.State.Idle, 0, "State.Idle");
         ExpectCount((long)LoadRequest.State.Running, 1, "State.Running");
