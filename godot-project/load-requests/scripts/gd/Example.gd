@@ -85,5 +85,9 @@ func _place_unit(node: Node2D, index: int) -> void:
 	node.position = Vector2(index % 25, floorf(index / 25.0)) * 16.0
 
 
+func _place_unit(node: Node2D, index: int) -> void:
+	node.position = Vector2(index % 25, floorf(index / 25.0)) * 16.0
+
+
 func _on_failed(error: int) -> void:
 	print("Loading failed: ", error_string(error))
