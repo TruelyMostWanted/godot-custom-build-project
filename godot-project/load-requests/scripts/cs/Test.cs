@@ -830,7 +830,7 @@ public partial class Test : FeatureTest
         path.Curve.AddPoint(new Vector2(100, 0));
         AddChild(path);
         var ship = new PathFollow2D();
-        ship.Loop = false;
+        Expect(ship.Loop, "the ship loops by default");
         path.AddChild(ship);
         var request = new LoadRequest();
         LoadRequest files = request.AddCustom("files", 4);
@@ -847,12 +847,17 @@ public partial class Test : FeatureTest
         ExpectEqual(route.GetPointCount(), 3, "three quarters of the route");
         Expect(route.GetPointCount() == 3 && route.GetPointPosition(2).IsEqualApprox(new Vector2(10, 5)), "the last point is interpolated");
         Expect(Approx(ship.ProgressRatio, 0.75), "the ship follows the ratio");
+        lineObserver.Display = LoadRequestObserver.DisplayEnum.VisibleWhileRunning;
+        Expect(route.GetPointCount() == 3 && route.GetPointPosition(2) == new Vector2(10, 10), "another display gives the line its points back");
+        lineObserver.Display = LoadRequestObserver.DisplayEnum.Auto;
+        Expect(route.GetPointCount() == 3 && route.GetPointPosition(2).IsEqualApprox(new Vector2(10, 5)), "the ratio cuts the line again");
         route.RemoveChild(lineObserver);
         Expect(route.GetPointCount() == 3 && route.GetPointPosition(2) == new Vector2(10, 10), "the line gets its points back when the observer leaves");
         lineObserver.Free();
         files.CompleteUnit();
         await Wait(request);
         Expect(Approx(ship.ProgressRatio, 1.0), "the ship arrives when the request is finished");
+        Expect(Approx(ship.Progress, 100.0), "a looping ship stays at the end");
         route.Free();
         path.Free();
     }

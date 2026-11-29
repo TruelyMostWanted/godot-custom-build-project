@@ -759,7 +759,7 @@ func _test_observer_route() -> void:
 	path.curve.add_point(Vector2(100, 0))
 	add_child(path)
 	var ship := PathFollow2D.new()
-	ship.loop = false
+	expect(ship.loop, "the ship loops by default")
 	path.add_child(ship)
 	var request := LoadRequest.new()
 	var files := request.add_custom(&"files", 4)
@@ -776,12 +776,17 @@ func _test_observer_route() -> void:
 	expect_equal(route.get_point_count(), 3, "three quarters of the route")
 	expect(route.get_point_count() == 3 and route.get_point_position(2).is_equal_approx(Vector2(10, 5)), "the last point is interpolated")
 	expect(is_equal_approx(ship.progress_ratio, 0.75), "the ship follows the ratio")
+	line_observer.display = LoadRequestObserver.DISPLAY_VISIBLE_WHILE_RUNNING
+	expect(route.get_point_count() == 3 and route.get_point_position(2) == Vector2(10, 10), "another display gives the line its points back")
+	line_observer.display = LoadRequestObserver.DISPLAY_AUTO
+	expect(route.get_point_count() == 3 and route.get_point_position(2).is_equal_approx(Vector2(10, 5)), "the ratio cuts the line again")
 	route.remove_child(line_observer)
 	expect(route.get_point_count() == 3 and route.get_point_position(2) == Vector2(10, 10), "the line gets its points back when the observer leaves")
 	line_observer.free()
 	files.complete_unit()
 	await _wait(request)
 	expect(is_equal_approx(ship.progress_ratio, 1.0), "the ship arrives when the request is finished")
+	expect(is_equal_approx(ship.progress, 100.0), "a looping ship stays at the end")
 	route.free()
 	path.free()
 
