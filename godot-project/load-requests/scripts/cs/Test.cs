@@ -5,7 +5,7 @@ using TruelyInteractive.Checks;
 
 namespace TruelyInteractive.LoadRequests;
 
-/// <summary>Full API test of Load Requests (LoadRequest, LoadRequestObserver): every method, property, signal and enum value. Same tests as scripts/gd/Test.gd.</summary>
+/// <summary>Full API test of Load Requests (LoadRequest, LoadRequestObserver): every method, property, signal and enum value, and the loading cases of the guide. Same tests as scripts/gd/Test.gd.</summary>
 public partial class Test : FeatureTest
 {
     private const string Dir = "user://load_requests";
@@ -18,6 +18,13 @@ public partial class Test : FeatureTest
     private const int SceneChildren = 40;
     private const string BudgetSetting = "application/run/load_request_frame_budget_msec";
     private const int MaxFrames = 600;
+    private const string UnitPath = "res://load-requests/resources/unit.tscn";
+    private const string MenuPath = "res://load-requests/resources/menu.tscn";
+    private const string ChunkPath = "res://load-requests/resources/chunk.tscn";
+    private const string ArenaPath = "res://load-requests/resources/arena.tscn";
+    private const string BootManifestPath = "res://load-requests/resources/boot.manifest.tres";
+    private const string BattlePreloadsPath = "res://load-requests/resources/battle.preloads.tres";
+    private const string BattleTimingPath = "user://load_requests/battle.timing";
 
     private LoadRequest _watched;
     private readonly List<double> _ratios = [];
@@ -56,6 +63,11 @@ public partial class Test : FeatureTest
         await TestObserverVisibility();
         await TestObserverRoute();
         await TestObserverSmoothing();
+        // The loading cases of the guide as a whole. The level change is checked in res://scene-transitions/
+        // (live request, custom steps, observers of the template); the Web case needs a build without threads.
+        await TestCaseBoot();
+        await TestCaseStreaming();
+        await TestCaseCombined();
     }
 
     private static void WriteResources()
@@ -883,5 +895,108 @@ public partial class Test : FeatureTest
         Expect(!observer.IsProcessingInternal(), "no processing once the ratio is reached");
         request.Cancel();
         bar.Free();
+    }
+
+    // Loading cases
+
+    /// <summary>Boot: a manifest and the main menu in one request; the menu is built outside the tree for ChangeSceneToNode().</summary>
+    private async Task TestCaseBoot()
+    {
+        var bar = new ProgressBar();
+        AddChild(bar);
+        var observer = new LoadRequestObserver();
+        bar.AddChild(observer);
+        var boot = new LoadRequest();
+        LoadRequest assets = boot.AddManifest(GD.Load<FilesManifest>(BootManifestPath), "assets");
+        LoadRequest menuStep = boot.AddScene(MenuPath, null, "menu");
+        observer.Progress = boot;
+        Watch(boot);
+        boot.Start();
+        await Wait(boot);
+        Expect(boot.IsFinished(), "boot: the request finished");
+        ExpectCount(assets.GetCompletedCount(), 2, "boot: both files of the manifest are loaded");
+        Node menu = menuStep.GetNode();
+        Expect(menu != null && !menu.IsInsideTree(), "boot: the menu is built outside the tree");
+        Expect(menu != null && menu.GetNodeOrNull("Title") != null, "boot: the menu is built with its children");
+        Expect(boot.GetStep("menu") == menuStep, "boot: GetStep() finds the menu step by name");
+        Expect(IsMonotonic(_ratios), "boot: the ratio never goes back");
+        Expect(Approx(bar.Value, 100.0), "boot: the observer filled the bar");
+        Unwatch();
+        menu?.Free();
+        bar.Free();
+    }
+
+    /// <summary>Background streaming: chunk scenes are built into their parent and leave the request; a corner indicator follows the bursts.</summary>
+    private async Task TestCaseStreaming()
+    {
+        var corner = new Control();
+        AddChild(corner);
+        var observer = new LoadRequestObserver();
+        corner.AddChild(observer);
+        var chunks = new Node2D();
+        AddChild(chunks);
+        var streaming = new LoadRequest();
+        streaming.KeepFinishedSteps = false;
+        observer.Progress = streaming;
+        streaming.AddScene(ChunkPath, chunks, "chunk_0_0");
+        streaming.AddScene(ChunkPath, chunks, "chunk_1_0");
+        streaming.Start();
+        Expect(corner.Visible, "streaming: the indicator is visible while chunks load");
+        await Wait(streaming);
+        Expect(streaming.IsFinished(), "streaming: the first burst finished");
+        ExpectEqual(chunks.GetChildCount(), 2, "streaming: both chunks are in their parent");
+        ExpectEqual(streaming.GetSteps().Count, 0, "streaming: finished chunks left the request");
+        Expect(!corner.Visible, "streaming: the indicator hides when the burst finished");
+        streaming.AddScene(ChunkPath, chunks, "chunk_0_1");
+        streaming.Start();
+        Expect(corner.Visible, "streaming: the indicator shows again for the next chunk");
+        await Wait(streaming);
+        ExpectEqual(chunks.GetChildCount(), 3, "streaming: the next chunk is in its parent");
+        Expect(!corner.Visible, "streaming: the indicator hides again");
+        corner.Free();
+        chunks.Free();
+    }
+
+    /// <summary>Combined: preloads, a scene, 5000 spawns and a custom step completed by the scene step, weighted by a timing profile.</summary>
+    private async Task TestCaseCombined()
+    {
+        DirAccess.RemoveAbsolute(BattleTimingPath);
+        var world = new Node2D();
+        AddChild(world);
+        var units = new Node2D();
+        world.AddChild(units);
+        var unit = GD.Load<PackedScene>(UnitPath);
+        for (int run = 0; run < 2; run++)
+        {
+            var battle = new LoadRequest();
+            battle.TimingProfile = BattleTimingPath;
+            battle.WeightMode = LoadRequest.WeightModeEnum.Profile;
+            battle.AddPreloads(GD.Load<Preloads>(BattlePreloadsPath), "assets");
+            LoadRequest arena = battle.AddScene(ArenaPath, world, "arena");
+            LoadRequest soldiers = battle.AddSpawn(unit, 5000, units, new Callable(), "soldiers");
+            LoadRequest navigation = battle.AddCustom("navigation");
+            arena.Finished += () => navigation.CompleteUnit();
+            Watch(battle);
+            battle.Start();
+            int frames = 0;
+            while (battle.IsRunning() && frames < MaxFrames)
+            {
+                await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+                frames++;
+            }
+            string label = $"combined run {run + 1}: ";
+            Expect(battle.IsFinished(), label + "the request finished");
+            Expect(frames > 1, label + "the request ran over several frames");
+            Expect(arena.GetNode() != null && arena.GetNode().GetParent() == world, label + "the arena is in its parent");
+            ExpectCount(soldiers.GetCompletedCount(), 5000, label + "every soldier is spawned");
+            ExpectEqual(units.GetChildCount(), 5000 * (run + 1), label + "the soldiers are in their parent");
+            Expect(navigation.IsFinished(), label + "the custom step finished after the arena");
+            Expect(FileAccess.FileExists(BattleTimingPath), label + "the timing profile is saved");
+            Expect(IsMonotonic(_ratios), label + "the ratio never goes back");
+            Expect(Approx(battle.GetRatio(), 1.0), label + "the ratio is 1.0 when finished");
+            Unwatch();
+        }
+        world.Free();
+        DirAccess.RemoveAbsolute(BattleTimingPath);
     }
 }

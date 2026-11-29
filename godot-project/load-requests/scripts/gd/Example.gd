@@ -3,6 +3,16 @@ extends Node
 ## Wiki: https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/Load-Requests
 
 const UNIT_PATH := "res://load-requests/resources/unit.tscn"
+const MENU_PATH := "res://load-requests/resources/menu.tscn"
+const LEVEL_PATH := "res://load-requests/resources/level.tscn"
+const CHUNK_PATH := "res://load-requests/resources/chunk.tscn"
+const ARENA_PATH := "res://load-requests/resources/arena.tscn"
+const BOOT_MANIFEST := preload("res://load-requests/resources/boot.manifest.tres")
+const BATTLE_PRELOADS := preload("res://load-requests/resources/battle.preloads.tres")
+const TIMING_PROFILE := "user://load-requests/battle.timing"
+
+var _streaming: LoadRequest
+var _chunks: Node2D
 
 
 func _ready() -> void:
@@ -78,7 +88,94 @@ func _ready() -> void:
 	unused.start()
 	unused.cancel()
 	print("Canceled: ", unused.get_state() == LoadRequest.STATE_CANCELED)
+
+	# Only for this example: a scene change frees the current scene, which would end the example.
+	get_tree().current_scene = null
+
+	# Boot: load the assets and the main menu, then show the menu.
+	var boot := LoadRequest.new()
+	var assets := boot.add_manifest(BOOT_MANIFEST, &"assets")
+	assets.status_text = "Loading assets"
+	var menu_step := boot.add_scene(MENU_PATH, null, &"menu")
+	menu_step.status_text = "Building the menu"
+	bar_observer.progress = boot
+	label_observer.progress = boot
+	boot.start()
+	await boot.finished
+	var menu := boot.get_step(&"menu").get_node()
+	print("Menu built outside the tree: ", not menu.is_inside_tree())
+	get_tree().change_scene_to_node(menu)
+
+	# Level change: a loading screen loads the level behind it.
+	var loading_screen := TransitionScreen.create_template(TransitionScreen.TEMPLATE_LOADING)
+	get_tree().change_scene_with_transition(LEVEL_PATH, loading_screen)
+	await get_tree().create_timer(1.5).timeout
+
+	# Level change with a step of your own: the scene changes when the server answered.
+	var screen: TransitionScreen = loading_screen.instantiate()
+	screen.next_scene = LEVEL_PATH
+	var server_step := screen.get_load_progress().add_custom(&"server")
+	server_step.status_text = "Connecting"
+	get_tree().root.add_child(screen)
+	await server_step.started
+	await get_tree().create_timer(0.3).timeout
+	server_step.complete_unit()
+	await screen.finished
+	print("Level: ", get_tree().current_scene.name)
+
+	# Background streaming: a corner indicator is visible while chunks load.
+	var corner := Control.new()
+	corner.position = Vector2(1000.0, 8.0)
+	add_child(corner)
+	var spinner := ProgressBar.new()
+	spinner.indeterminate = true
+	spinner.custom_minimum_size = Vector2(120.0, 12.0)
+	corner.add_child(spinner)
+	var corner_observer := LoadRequestObserver.new()
+	corner.add_child(corner_observer)
+	_streaming = LoadRequest.new()
+	_streaming.keep_finished_steps = false
+	corner_observer.progress = _streaming
+	_chunks = Node2D.new()
+	add_child(_chunks)
+	_on_chunk_needed(Vector2i(0, 0))
+	_on_chunk_needed(Vector2i(1, 0))
+	await _streaming.finished
+	print("Chunks: ", _chunks.get_child_count())
+	print("Steps left in the request: ", _streaming.get_steps().size())
+	print("Indicator visible: ", corner.visible)
+
+	# Combined: assets, a scene, 5000 spawns and a step of your own, weighted by the last run.
+	var battle_world := Node2D.new()
+	add_child(battle_world)
+	var units_node := Node2D.new()
+	battle_world.add_child(units_node)
+	var battle := LoadRequest.new()
+	battle.timing_profile = TIMING_PROFILE
+	battle.weight_mode = LoadRequest.WEIGHT_MODE_PROFILE
+	battle.add_preloads(BATTLE_PRELOADS, &"assets")
+	var arena := battle.add_scene(ARENA_PATH, battle_world, &"arena")
+	var soldiers := battle.add_spawn(load(UNIT_PATH), 5000, units_node, _place_unit, &"soldiers")
+	soldiers.status_text = "Deploying units"
+	var navigation := battle.add_custom(&"navigation")
+	navigation.status_text = "Generating navigation"
+	arena.finished.connect(navigation.complete_unit)
+	bar_observer.progress = battle
+	label_observer.progress = battle
+	battle.start()
+	await battle.finished
+	print("Soldiers: ", soldiers.get_completed_count(), " / ", soldiers.get_total_count())
+	print("Timing profile saved: ", FileAccess.file_exists(TIMING_PROFILE))
+
+	# Web: the same code. Without threads the request loads one file per frame.
+	print("Threads: ", OS.has_feature("threads"))
 	get_tree().quit()
+
+
+func _on_chunk_needed(coord: Vector2i) -> void:
+	var step_name := StringName("chunk_%d_%d" % [coord.x, coord.y])
+	_streaming.add_scene(CHUNK_PATH, _chunks, step_name)
+	_streaming.start()
 
 
 func _place_unit(node: Node2D, index: int) -> void:
