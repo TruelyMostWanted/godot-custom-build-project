@@ -642,7 +642,7 @@ public partial class Test : FeatureTest
         };
         screen.Loaded += () => loaded++;
         GetTree().Root.AddChild(screen);
-        ExpectEqual(counter.Text, "", "the count label is empty before the total is known");
+        ExpectEqual(counter.Text, "0 / 1", "the count label shows the custom step before the transition starts (the total is 1, not 0)");
         Expect(observer.Progress == request, "the count observer shows the screen's load progress");
         LoadRequest assetsStep = null;
         ulong start = Time.GetTicksMsec();

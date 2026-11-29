@@ -36,8 +36,8 @@ func _ready() -> void:
 	# Start a screen yourself and react to the progress.
 	var screen: TransitionScreen = LOADING_SCREEN.instantiate()
 	screen.next_scene = NEXT_SCENE
-	var request := screen.get_load_progress()
-	request.changed.connect(func() -> void: print("loaded ", request.get_ratio() * 100.0, " %"))
+	# The lambda captures the screen, not the request: a request captured by its own signal would never be freed.
+	screen.get_load_progress().changed.connect(func() -> void: print("loaded ", screen.get_load_progress().get_ratio() * 100.0, " %"))
 	get_tree().root.add_child(screen)
 	await screen.finished
 

@@ -526,7 +526,7 @@ func _test_screen_progress() -> void:
 			rec.below_one = rec.below_one and ratio < 1.0)
 	screen.loaded.connect(func(): rec.loaded += 1)
 	get_tree().root.add_child(screen)
-	expect_equal(counter.text, "", "the count label is empty before the total is known")
+	expect_equal(counter.text, "0 / 1", "the count label shows the custom step before the transition starts (the total is 1, not 0)")
 	expect(observer.progress == request, "the count observer shows the screen's load progress")
 	var assets_step: LoadRequest = null
 	var start := Time.get_ticks_msec()
