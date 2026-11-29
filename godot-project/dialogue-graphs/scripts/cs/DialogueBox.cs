@@ -38,7 +38,7 @@ public partial class DialogueBox : VBoxContainer
         if (node is DialogueLineNode line)
         {
             SpeakerLabel.Text = line.GetTranslatedSpeakerName();
-            TextLabel.Text = FormatVariables(line.GetTranslatedText(), _player.GetPlayback().GetBlackboard().Variables);
+            TextLabel.Text = line.GetTranslatedText(_player.GetPlayback().GetBlackboard());
         }
         else if (node is DialogueChoiceNode)
         {
@@ -55,15 +55,5 @@ public partial class DialogueBox : VBoxContainer
                 ChoiceBox.AddChild(button);
             }
         }
-    }
-
-    /// <summary>Replaces "{name}" with the variable values. C# strings have no Format(Dictionary) like GDScript's String.format().</summary>
-    public static string FormatVariables(string text, Godot.Collections.Dictionary variables)
-    {
-        foreach ((Variant name, Variant value) in variables)
-        {
-            text = text.Replace("{" + name + "}", value.ToString());
-        }
-        return text;
     }
 }

@@ -26,7 +26,7 @@ func _on_node_waiting(_node_id: int, node: FlowNode) -> void:
 	if node is DialogueLineNode:
 		var line: DialogueLineNode = node
 		speaker_label.text = line.get_translated_speaker_name()
-		text_label.text = line.get_translated_text().format(player.get_playback().get_blackboard().get_variables())
+		text_label.text = line.get_translated_text(player.get_playback().get_blackboard())
 	elif node is DialogueChoiceNode:
 		var exits: Array[FlowExit] = player.get_playback().get_available_exits()
 		for i: int in exits.size():
