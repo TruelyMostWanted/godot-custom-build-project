@@ -7,6 +7,9 @@ extends FeatureTest
 const WAV_PATH := "res://audio-track-information/resources/test/sample.wav"
 const MP3_PATH := "res://audio-track-information/resources/test/sample.mp3"
 const IMPORTED_PATH := "res://audio-track-information/resources/night_drive.wav"
+## A copy of sample.wav, imported with the overrides info/title and info/cover (#505).
+const COVER_OVERRIDE_PATH := "res://audio-track-information/resources/test/cover_override.wav"
+const COVER_PATH := "res://audio-track-information/resources/night_drive.png"
 const WAV_SAMPLE_BYTES := 1600
 const WAV_BITRATE := 128000 # 8000 Hz * 16 bit
 const MP3_LENGTH := 40.0 * 1152.0 / 44100.0 # 40 frames of 1152 samples
@@ -17,6 +20,7 @@ func _run_tests() -> void:
 	_test_mp3_tags()
 	_test_load_from_file()
 	_test_imported_tags()
+	_test_import_overrides()
 	_test_defaults_and_manual_values()
 	_test_wrapper_streams()
 	_test_read_file_tags_setting()
@@ -76,6 +80,18 @@ func _test_imported_tags() -> void:
 	var stream: AudioStream = load(IMPORTED_PATH)
 	expect_equal(stream.title, "Night Drive", "the importer stores the tags in the imported resource")
 	expect_equal(stream.get_codec(), "QOA", "an imported WAV reports the codec of the imported data")
+
+
+func _test_import_overrides() -> void:
+	var stream: AudioStream = load(COVER_OVERRIDE_PATH)
+	expect_equal(stream.title, "Cover Override", "info/title overrides the tag of the file")
+	expect_equal(stream.artist, "Wave Artist", "an empty info/artist keeps the tag of the file")
+	expect_equal(stream.track_number, 7, "info/track_number 0 keeps the tag of the file")
+	var png: PackedByteArray = FileAccess.get_file_as_bytes(COVER_PATH)
+	expect_equal(stream.cover_data, png, "info/cover stores the bytes of the PNG file as cover_data")
+	var cover: Texture2D = stream.cover
+	var image: Texture2D = load(COVER_PATH)
+	expect_equal(cover.get_size(), image.get_size(), "info/cover: the cover has the size of the image")
 
 
 func _test_defaults_and_manual_values() -> void:
