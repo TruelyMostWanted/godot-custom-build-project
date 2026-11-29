@@ -18,14 +18,27 @@ public partial class Example : Control
         player.GetPlayback().SetVariable("gold", 20);
         GD.Print(box.SpeakerLabel.Text, ": ", box.TextLabel.Text);
 
-        // Lines (Voice needs an audio file: left out)
+        // Lines: speaker id, text, voice (a path, loaded when shown), auto-advance
         var line = new DialogueLineNode
         {
             Speaker = "merchant",
-            SpeakerName = "Merchant",
-            Text = "Welcome, traveler!",
+            Text = "Welcome, {hero}! You have {gold} gold.",
+            VoicePath = "res://voice/merchant_welcome.ogg",
+            AdvanceMode = DialogueLineNode.AdvanceModeEnum.AfterVoice,
+            AdvanceDelay = 0.5,
         };
         GD.Print("Line speaker: ", line.GetTranslatedSpeakerName());
+        GD.Print("Voice source: ", line.GetVoiceSource());
+
+        // Placeholders and plurals
+        TextInsertionServer.SetValue("hero", "Ann");
+        GD.Print("Text: ", line.GetTranslatedText(player.GetPlayback().GetBlackboard()));
+        line.CountVariable = "gold";
+        Subtitle subtitle = line.ToSubtitle(3.0);
+        GD.Print("Subtitle: ", subtitle.Segments[0].Text);
+
+        // Voices: FlowGraphPlayer.VoicePlayer voices waiting lines by itself
+        player.VoicePlayer = "Voice";
 
         // Choices and options
         var choice = new DialogueChoiceNode
@@ -46,7 +59,7 @@ public partial class Example : Control
         // Localization (MoodLineNodeCs: scripts/cs/MoodLineNodeCs.cs)
         TranslationServer.SetLocale("de");
         FlowGraphPlayback playback = player.GetPlayback();
-        box.TextLabel.Text = DialogueBox.FormatVariables(line.GetTranslatedText(), playback.GetBlackboard().Variables);
+        box.TextLabel.Text = line.GetTranslatedText(playback.GetBlackboard());
         GD.Print("Translated: ", box.TextLabel.Text);
 
         GetTree().Quit();
@@ -62,7 +75,6 @@ public partial class Example : Control
         int hello = graph.AddNode(new DialogueLineNode
         {
             Speaker = "merchant",
-            SpeakerName = "Merchant",
             Text = "Welcome, traveler!",
         });
         var choice = new DialogueChoiceNode

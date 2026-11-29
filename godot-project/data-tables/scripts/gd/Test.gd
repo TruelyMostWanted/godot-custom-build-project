@@ -18,6 +18,7 @@ func _run_tests() -> void:
 	_test_csv()
 	_test_save_and_load()
 	_test_storage_virtuals()
+	_test_rename_and_retype_virtuals()
 
 
 func _make_units() -> DataTable:
@@ -232,6 +233,18 @@ func _test_storage_virtuals() -> void:
 	expect_equal(table.get_row_count(), 2, "rows are removed through _remove_rows")
 
 
+func _test_rename_and_retype_virtuals() -> void:
+	var table := RowsTable.new()
+	table.add_column(&"hp", TYPE_INT)
+	table.add_row({ "hp": 40 })
+	table.rename_column(0, &"health")
+	expect_equal(table.renames, PackedStringArray(["hp>health"]), "rename_column calls _rename_column while the old name is still set")
+	expect_equal(table.get_column_name(0), &"health", "the column is renamed after _rename_column")
+	table.set_column_type(0, TYPE_STRING)
+	expect_equal(table.get_column_type(0), TYPE_STRING, "set_column_type changes the type when _retype_column returns true")
+	expect_equal(table.get_cell(0, 0), "40", "_retype_column converted the cells in place")
+
+
 # A table whose cells live in a script: one Dictionary per row, column index -> value.
 class RowsTable extends DataTable:
 	var cells: Array[Dictionary] = []
@@ -264,3 +277,15 @@ class RowsTable extends DataTable:
 
 	func _remove_column(_column: int) -> void:
 		pass
+
+	var renames: PackedStringArray = []
+
+	func _rename_column(column: int, new_name: StringName) -> void:
+		renames.append("%s>%s" % [get_column_name(column), new_name])
+
+	# In place: the cells are converted here and the column keeps its place.
+	func _retype_column(column: int, new_type: int) -> bool:
+		for row: Dictionary in cells:
+			if row.has(column):
+				row[column] = type_convert(row[column], new_type)
+		return true
