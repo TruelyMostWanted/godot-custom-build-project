@@ -28,7 +28,7 @@ func _ready() -> void:
 	TextInsertionServer.set_value(&"hero", "Ann")
 	print("Text: ", line.get_translated_text(player.get_playback().get_blackboard()))
 	line.count_variable = &"gold"
-	var subtitle: Subtitle = line.to_subtitle(3.0, player.get_playback().get_blackboard())
+	var subtitle: Subtitle = line.to_subtitle(3.0)
 	print("Subtitle: ", subtitle.segments[0].text)
 
 	# Voices: FlowGraphPlayer.voice_player voices waiting lines by itself

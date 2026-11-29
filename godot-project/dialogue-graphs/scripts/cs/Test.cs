@@ -111,11 +111,12 @@ public partial class Test : FeatureTest
         ExpectEqual(line.GetTranslatedText(blackboard), "You found 3 coins.", "CountVariable picks the plural form");
         blackboard.SetVariable("coins", 1);
         ExpectEqual(line.GetTranslatedText(blackboard), "You found 1 coin.", "the singular form");
-        Subtitle subtitle = line.ToSubtitle(2.5, blackboard);
+        Subtitle subtitle = line.ToSubtitle(2.5);
         ExpectEqual(subtitle.Segments.Count, 1, "ToSubtitle builds one segment");
-        ExpectEqual(subtitle.Segments[0].Text, "You found 1 coin.", "the segment has the translated text");
+        ExpectEqual(subtitle.Segments[0].Text, "DLG_COINS", "the segment keeps the raw key");
         ExpectEqual(subtitle.Segments[0].EndTime, 2.5, "the segment lasts the duration");
-        Expect(!subtitle.AutoTranslate, "the subtitle is already translated");
+        Expect(subtitle.AutoTranslate, "the subtitle is translated when shown");
+        ExpectEqual(line.ToSubtitle().Segments[0].EndTime, 0.0, "no voice: a negative duration is 0");
         TextLocalizationServer.Singleton.RemoveCatalog(catalog);
         TextInsertionServer.RemoveValue("hero");
         TextInsertionServer.RemoveValue("coins");
@@ -175,6 +176,14 @@ public partial class Test : FeatureTest
         Expect(!player.IsVoicing(), "Advance stops the voice");
         Expect(!voice.Playing, "the voice player stopped");
         ExpectEqual(player.GetPlayback().GetCurrentNodeId(), thirdId, "the text-only line waits");
+        Expect(voice.Stream == null, "the voice stream is released when the line is left");
+        player.CallbackModeProcess = FlowGraphPlayer.CallbackModeProcessEnum.Manual;
+        player.Play();
+        player.Process(5.0);
+        ExpectEqual(player.GetPlayback().GetCurrentNodeId(), firstId, "manual process waits for the voice");
+        voice.EmitSignal(AudioStreamPlayer.SignalName.Finished);
+        player.Process(0.0);
+        ExpectEqual(player.GetPlayback().GetCurrentNodeId(), secondId, "manual process continues after the voice");
         player.QueueFree();
     }
 

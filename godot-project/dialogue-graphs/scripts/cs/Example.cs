@@ -34,7 +34,7 @@ public partial class Example : Control
         TextInsertionServer.SetValue("hero", "Ann");
         GD.Print("Text: ", line.GetTranslatedText(player.GetPlayback().GetBlackboard()));
         line.CountVariable = "gold";
-        Subtitle subtitle = line.ToSubtitle(3.0, player.GetPlayback().GetBlackboard());
+        Subtitle subtitle = line.ToSubtitle(3.0);
         GD.Print("Subtitle: ", subtitle.Segments[0].Text);
 
         // Voices: FlowGraphPlayer.VoicePlayer voices waiting lines by itself
