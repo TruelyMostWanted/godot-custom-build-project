@@ -111,11 +111,15 @@ public partial class Example : Node
         Node menu = boot.GetStep("menu").GetNode();
         GD.Print("Menu built outside the tree: ", !menu.IsInsideTree());
         GetTree().ChangeSceneToNode(menu);
+        await ToSignal(GetTree(), SceneTree.SignalName.SceneChanged);
 
         // Level change: a loading screen loads the level behind it.
         PackedScene loadingScreen = TransitionScreen.CreateTemplate(TransitionScreen.Template.Loading);
         GetTree().ChangeSceneWithTransition(LevelPath, loadingScreen);
-        await ToSignal(GetTree().CreateTimer(1.5), SceneTreeTimer.SignalName.Timeout);
+        // Only for this example: wait until the screen is gone, as only one transition runs at a time.
+        await ToSignal(GetTree(), SceneTree.SignalName.SceneChanged);
+        var firstScreen = (TransitionScreen)GetTree().Root.FindChildren("*", "TransitionScreen", false, false)[0];
+        await ToSignal(firstScreen, TransitionScreen.SignalName.Finished);
 
         // Level change with a step of your own: the scene changes when the server answered.
         var screen = loadingScreen.Instantiate<TransitionScreen>();

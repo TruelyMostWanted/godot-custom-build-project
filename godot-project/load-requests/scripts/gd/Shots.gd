@@ -48,7 +48,6 @@ func _ready() -> void:
 	var chunks := Node2D.new()
 	add_child(chunks)
 	var corner := HBoxContainer.new()
-	corner.set_anchors_preset(Control.PRESET_TOP_RIGHT)
 	corner.position = Vector2(get_viewport_rect().size.x - 220.0, 16.0)
 	add_child(corner)
 	var spinner := ProgressBar.new()

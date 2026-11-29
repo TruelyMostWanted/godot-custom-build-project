@@ -105,11 +105,15 @@ func _ready() -> void:
 	var menu := boot.get_step(&"menu").get_node()
 	print("Menu built outside the tree: ", not menu.is_inside_tree())
 	get_tree().change_scene_to_node(menu)
+	await get_tree().scene_changed
 
 	# Level change: a loading screen loads the level behind it.
 	var loading_screen := TransitionScreen.create_template(TransitionScreen.TEMPLATE_LOADING)
 	get_tree().change_scene_with_transition(LEVEL_PATH, loading_screen)
-	await get_tree().create_timer(1.5).timeout
+	# Only for this example: wait until the screen is gone, as only one transition runs at a time.
+	await get_tree().scene_changed
+	var first_screen := get_tree().root.find_children("*", "TransitionScreen", false, false)[0] as TransitionScreen
+	await first_screen.finished
 
 	# Level change with a step of your own: the scene changes when the server answered.
 	var screen: TransitionScreen = loading_screen.instantiate()
