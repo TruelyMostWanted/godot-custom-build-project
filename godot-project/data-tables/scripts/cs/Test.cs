@@ -27,6 +27,7 @@ public partial class Test : FeatureTest
         TestCsv();
         TestSaveAndLoad();
         TestStorageVirtuals();
+        TestRenameAndRetypeVirtuals();
         return Task.CompletedTask;
     }
 
@@ -259,5 +260,18 @@ public partial class Test : FeatureTest
         Expect(table.GetColumn(0).AsInt64Array().SequenceEqual([1L, 2L, 0L]), "GetColumn and SortRows work over the virtuals");
         table.RemoveRows(0);
         ExpectEqual(table.GetRowCount(), 2, "rows are removed through _RemoveRows");
+    }
+
+    private void TestRenameAndRetypeVirtuals()
+    {
+        var table = new RowsTable();
+        table.AddColumn("hp", Variant.Type.Int);
+        table.AddRow(new Dictionary { { "hp", 40 } });
+        table.RenameColumn(0, "health");
+        ExpectEqual(string.Join(",", table.Renames), "hp>health", "RenameColumn calls _RenameColumn while the old name is still set");
+        ExpectEqual(table.GetColumnName(0).ToString(), "health", "the column is renamed after _RenameColumn");
+        table.SetColumnType(0, Variant.Type.String);
+        ExpectEqual(table.GetColumnType(0), Variant.Type.String, "SetColumnType changes the type when _RetypeColumn returns true");
+        ExpectEqual(table.GetCell(0, 0).AsString(), "40", "_RetypeColumn converted the cells in place");
     }
 }
