@@ -37,6 +37,7 @@ public partial class Test : FeatureTest
         await TestSubtitleSources();
         await TestStreamSwitch();
         await TestHiddenWhenStopped();
+        await TestAudioKeys();
     }
 
     private void TestDefaults()
@@ -316,6 +317,90 @@ public partial class Test : FeatureTest
         var audio = new AudioStreamPlayer { Stream = Silence(subtitlePath) };
         AddChild(audio);
         return audio;
+    }
+
+    // Subtitles from the audio keys of the current animation (#485).
+    private async Task TestAudioKeys()
+    {
+        // A at 1 s (0-5 "Track A"); B at 4 s, playing stream time 1-4 (start_offset 1, end_offset 6 of 10 s).
+        var animation = new Animation { Length = 20.0f };
+        int trackA = animation.AddTrack(Animation.TrackType.Audio);
+        animation.TrackSetPath(trackA, "VoiceA");
+        animation.AudioTrackInsertKey(trackA, 1.0, Silence(LineA));
+        int trackB = animation.AddTrack(Animation.TrackType.Audio);
+        animation.TrackSetPath(trackB, "VoiceB");
+        animation.AudioTrackInsertKey(trackB, 4.0, Silence(LineB), 1.0f, 6.0f);
+        var library = new AnimationLibrary();
+        library.AddAnimation("cutscene", animation);
+        library.AddAnimation("silent", new Animation());
+        var voiceA = new AudioStreamPlayer { Name = "VoiceA" };
+        AddChild(voiceA);
+        var voiceB = new AudioStreamPlayer { Name = "VoiceB" };
+        AddChild(voiceB);
+        var animationPlayer = new AnimationPlayer();
+        animationPlayer.AddAnimationLibrary("", library);
+        AddChild(animationPlayer);
+        SubtitlePlayer player = SyncedPlayer(animationPlayer);
+        await Frames(1);
+
+        animationPlayer.Play("cutscene");
+        Subtitle built = player.GetPlayback().GetSubtitle();
+        Expect(built != null, "audio keys: a subtitle is built when the animation starts");
+        ExpectEqual(built.GetSegmentCount(), 2, "audio keys: one segment per key");
+        ExpectEqual(built.GetSegment(0).Text, "Track A", "audio keys: sorted by time");
+        ExpectEqual(built.GetSegment(0).StartTime, 1.0, "audio keys: shifted to the key time");
+        ExpectEqual(built.GetSegment(0).EndTime, 6.0, "audio keys: A ends with its segment");
+        ExpectEqual(built.GetSegment(1).StartTime, 4.0, "audio keys: start_offset cuts the start");
+        ExpectEqual(built.GetSegment(1).EndTime, 7.0, "audio keys: end_offset cuts the end");
+        Expect(player.Subtitle == null, "audio keys: the subtitle property stays empty");
+
+        animationPlayer.Seek(5.0, true);
+        await Frames(2);
+        ExpectEqual(Take(), "+Track A +Track B =Track B", "audio keys: overlapping keys after a seek");
+        animationPlayer.Seek(2.0, true);
+        await Frames(2);
+        ExpectEqual(Take(), "-Track B =Track A", "audio keys: seeking backwards");
+
+        animationPlayer.SpeedScale = 2.0f;
+        double before = player.GetPlaybackPosition();
+        await Frames(5);
+        Expect(player.GetPlaybackPosition() > before, "audio keys: the position follows speed_scale");
+        animationPlayer.SpeedScale = 1.0f;
+
+        animation.TrackSetEnabled(trackB, false);
+        await Frames(2);
+        ExpectEqual(player.GetPlayback().GetSubtitle().GetSegmentCount(), 1, "audio keys: rebuilt after an animation edit, disabled tracks skipped");
+
+        animationPlayer.Play("silent");
+        Expect(player.GetPlayback().GetSubtitle() == null, "audio keys: no subtitle without subtitled audio keys");
+
+        Subtitle explicitSubtitle = ThreeSegments();
+        player.Subtitle = explicitSubtitle;
+        animationPlayer.Play("cutscene");
+        Expect(player.GetPlayback().GetSubtitle() == explicitSubtitle, "audio keys: an explicit subtitle wins");
+
+        // Measurement: building the subtitle of an animation with 50 audio keys.
+        var many = new Animation { Length = 100.0f };
+        int manyTrack = many.AddTrack(Animation.TrackType.Audio);
+        many.TrackSetPath(manyTrack, "VoiceA");
+        for (int key = 0; key < 50; key++)
+        {
+            many.AudioTrackInsertKey(manyTrack, key * 2.0, Silence(key % 2 == 0 ? LineA : LineB));
+        }
+        library.AddAnimation("many", many);
+        player.Subtitle = null;
+        ulong startUsec = Time.GetTicksUsec();
+        animationPlayer.Play("many");
+        ulong elapsedUsec = Time.GetTicksUsec() - startUsec;
+        ExpectEqual(player.GetPlayback().GetSubtitle().GetSegmentCount(), 50, "audio keys: 50 keys, 50 segments");
+        GD.Print($"Measurement: subtitle of 50 audio keys built in {elapsedUsec} us");
+
+        animationPlayer.Stop();
+        Take();
+        player.QueueFree();
+        animationPlayer.QueueFree();
+        voiceA.QueueFree();
+        voiceB.QueueFree();
     }
 
     /// <summary>A logged SubtitlePlayer in the tree that follows sync.</summary>

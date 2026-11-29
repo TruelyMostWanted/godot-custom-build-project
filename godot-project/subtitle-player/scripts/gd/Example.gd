@@ -76,6 +76,28 @@ func _ready() -> void:
 	print("Overlapping: ", $SubtitleLabel.text)
 	$SubtitlePlayer.stop()
 
+	# Subtitles from animation audio keys.
+	var cutscene := Animation.new()
+	cutscene.length = 4.0
+	var track: int = cutscene.add_track(Animation.TYPE_AUDIO)
+	cutscene.track_set_path(track, "Voice")
+	cutscene.audio_track_insert_key(track, 0.5, a) # line_a.srt shows from 0.5 s
+	cutscene.audio_track_insert_key(track, 2.0, b) # line_b.srt from 2.0 s
+	var library := AnimationLibrary.new()
+	library.add_animation(&"cutscene", cutscene)
+	var animation_player := AnimationPlayer.new()
+	animation_player.add_animation_library(&"", library)
+	add_child(animation_player)
+	var cutscene_subtitles := SubtitlePlayer.new()
+	add_child(cutscene_subtitles)
+	cutscene_subtitles.sync_node = cutscene_subtitles.get_path_to(animation_player)
+	cutscene_subtitles.segment_changed.connect(_on_voice_segment_changed)
+	animation_player.play(&"cutscene")
+	await get_tree().create_timer(1.0).timeout
+	print("Cutscene segments: ", cutscene_subtitles.get_playback().get_subtitle().get_segment_count())
+	animation_player.seek(2.5, true) # seeking and speed_scale just work
+	await animation_player.animation_finished
+
 	get_tree().quit()
 
 
