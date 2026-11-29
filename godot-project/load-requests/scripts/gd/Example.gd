@@ -14,6 +14,14 @@ func _ready() -> void:
 	label.position = Vector2(0.0, 40.0)
 	add_child(label)
 
+	# Observers show a request on the bar and the label; they update them on every change.
+	var bar_observer := LoadRequestObserver.new()
+	bar_observer.smoothing = 0.3
+	bar.add_child(bar_observer)
+	var label_observer := LoadRequestObserver.new()
+	label_observer.text_format = "{status} ({percent} %)"
+	label.add_child(label_observer)
+
 	# One request for everything that loads: a manifest, a resource and a custom step.
 	var request := LoadRequest.new()
 	var manifest := FilesManifest.new()
@@ -29,8 +37,9 @@ func _ready() -> void:
 	request.weight_mode = LoadRequest.WEIGHT_MODE_CUSTOM
 	server.weight = 2.0
 
-	# Update the bar and the label when something changed.
-	request.changed.connect(_on_changed.bind(request, bar, label))
+	# Show the request on the bar and the label.
+	bar_observer.progress = request
+	label_observer.progress = request
 	request.failed.connect(_on_failed)
 
 	# Start, and complete the custom step when the server answered (here: after half a second).
@@ -41,6 +50,7 @@ func _ready() -> void:
 	await request.finished
 	print("State finished: ", request.is_finished())
 	print("Ratio: ", request.get_ratio())
+	print("Label: ", label.text)
 	print("Loaded files: ", request.get_resources().size())
 	var icon: Texture2D = request.get_resource("res://icon.svg")
 	print("Icon size: ", icon.get_size())
@@ -69,11 +79,6 @@ func _ready() -> void:
 	unused.cancel()
 	print("Canceled: ", unused.get_state() == LoadRequest.STATE_CANCELED)
 	get_tree().quit()
-
-
-func _on_changed(request: LoadRequest, bar: ProgressBar, label: Label) -> void:
-	bar.value = request.get_ratio() * 100.0
-	label.text = request.get_current_status_text()
 
 
 func _place_unit(node: Node2D, index: int) -> void:
