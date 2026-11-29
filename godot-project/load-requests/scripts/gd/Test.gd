@@ -675,6 +675,7 @@ func _test_observer_bar() -> void:
 	other.add_custom(&"only", 2)
 	observer.progress = other
 	expect(is_equal_approx(bar.value, 0.0), "another request is shown at once")
+	await _frames(2)
 	var count: int = updates.size()
 	request.status_text = "Done"
 	await _frames(2)

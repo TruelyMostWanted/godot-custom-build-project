@@ -743,6 +743,7 @@ public partial class Test : FeatureTest
         other.AddCustom("only", 2);
         observer.Progress = other;
         Expect(Approx(bar.Value, 0.0), "another request is shown at once");
+        await Frames(2);
         int count = updates.Count;
         request.StatusText = "Done";
         await Frames(2);
