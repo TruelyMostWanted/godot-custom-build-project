@@ -71,7 +71,8 @@ public partial class RowsTable : DataTable
         {
             if (row.ContainsKey(column))
             {
-                row[column] = GD.Convert(row[column], (Variant.Type)type);
+                // GD.Convert() builds the target type with a constructor, and String has none that takes an int.
+                row[column] = (Variant.Type)type == Variant.Type.String ? row[column].AsString() : GD.Convert(row[column], (Variant.Type)type);
             }
         }
         return true;
