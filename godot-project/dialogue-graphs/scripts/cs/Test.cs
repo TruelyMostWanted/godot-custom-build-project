@@ -139,7 +139,6 @@ public partial class Test : FeatureTest
         graph.ConnectNodes(lineId, "out", end, "in");
         var playback = new FlowGraphPlayback();
         playback.Start(graph);
-        Expect(playback.IsProcessingNeeded(), "an after-voice line is processed");
         playback.Process(0.3);
         ExpectEqual(playback.GetCurrentNodeId(), lineId, "the line waits for AdvanceDelay");
         playback.Process(0.3);

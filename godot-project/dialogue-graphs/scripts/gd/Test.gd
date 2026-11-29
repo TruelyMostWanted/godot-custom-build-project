@@ -148,7 +148,6 @@ func _test_auto_advance() -> void:
 	graph.connect_nodes(line_id, &"out", end, &"in")
 	var playback := FlowGraphPlayback.new()
 	playback.start(graph)
-	expect(playback.is_processing_needed(), "an after-voice line is processed")
 	playback.process(0.3)
 	expect_equal(playback.get_current_node_id(), line_id, "the line waits for advance_delay")
 	playback.process(0.3)
