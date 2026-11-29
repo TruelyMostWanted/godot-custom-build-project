@@ -25,6 +25,7 @@ func _run_tests() -> void:
 	await _test_subtitle_sources()
 	await _test_stream_switch()
 	await _test_hidden_when_stopped()
+	await _test_audio_keys()
 
 
 func _test_defaults() -> void:
@@ -288,6 +289,91 @@ func _test_hidden_when_stopped() -> void:
 	audio.queue_free()
 	player.queue_free()
 	_events.clear()
+
+
+## Subtitles from the audio keys of the current animation (#485).
+func _test_audio_keys() -> void:
+	# A at 1 s (0-5 "Track A"); B at 4 s, playing stream time 1-4 (start_offset 1, end_offset 6 of 10 s).
+	var animation := Animation.new()
+	animation.length = 20.0
+	var track_a: int = animation.add_track(Animation.TYPE_AUDIO)
+	animation.track_set_path(track_a, "VoiceA")
+	animation.audio_track_insert_key(track_a, 1.0, _silence(LINE_A))
+	var track_b: int = animation.add_track(Animation.TYPE_AUDIO)
+	animation.track_set_path(track_b, "VoiceB")
+	animation.audio_track_insert_key(track_b, 4.0, _silence(LINE_B), 1.0, 6.0)
+	var library := AnimationLibrary.new()
+	library.add_animation(&"cutscene", animation)
+	library.add_animation(&"silent", Animation.new())
+	var voice_a := AudioStreamPlayer.new()
+	voice_a.name = "VoiceA"
+	add_child(voice_a)
+	var voice_b := AudioStreamPlayer.new()
+	voice_b.name = "VoiceB"
+	add_child(voice_b)
+	var animation_player := AnimationPlayer.new()
+	animation_player.add_animation_library(&"", library)
+	add_child(animation_player)
+	var player: SubtitlePlayer = _synced_player(animation_player)
+	await _frames(1)
+
+	animation_player.play(&"cutscene")
+	var built: Subtitle = player.get_playback().get_subtitle()
+	expect(built != null, "audio keys: a subtitle is built when the animation starts")
+	expect_equal(built.get_segment_count(), 2, "audio keys: one segment per key")
+	expect_equal(built.get_segment(0).text, "Track A", "audio keys: sorted by time")
+	expect_equal(built.get_segment(0).start_time, 1.0, "audio keys: shifted to the key time")
+	expect_equal(built.get_segment(0).end_time, 6.0, "audio keys: A ends with its segment")
+	expect_equal(built.get_segment(1).start_time, 4.0, "audio keys: start_offset cuts the start")
+	expect_equal(built.get_segment(1).end_time, 7.0, "audio keys: end_offset cuts the end")
+	expect(player.subtitle == null, "audio keys: the subtitle property stays empty")
+
+	animation_player.seek(5.0, true)
+	await _frames(2)
+	expect_equal(_take(), "+Track A +Track B =Track B", "audio keys: overlapping keys after a seek")
+	animation_player.seek(2.0, true)
+	await _frames(2)
+	expect_equal(_take(), "-Track B =Track A", "audio keys: seeking backwards")
+
+	animation_player.speed_scale = 2.0
+	var before: float = player.get_playback_position()
+	await _frames(5)
+	expect(player.get_playback_position() > before, "audio keys: the position follows speed_scale")
+	animation_player.speed_scale = 1.0
+
+	animation.track_set_enabled(track_b, false)
+	await _frames(2)
+	expect_equal(player.get_playback().get_subtitle().get_segment_count(), 1, "audio keys: rebuilt after an animation edit, disabled tracks skipped")
+
+	animation_player.play(&"silent")
+	expect(player.get_playback().get_subtitle() == null, "audio keys: no subtitle without subtitled audio keys")
+
+	var explicit_subtitle: Subtitle = _three_segments()
+	player.subtitle = explicit_subtitle
+	animation_player.play(&"cutscene")
+	expect(player.get_playback().get_subtitle() == explicit_subtitle, "audio keys: an explicit subtitle wins")
+
+	# Measurement: building the subtitle of an animation with 50 audio keys.
+	var many := Animation.new()
+	many.length = 100.0
+	var many_track: int = many.add_track(Animation.TYPE_AUDIO)
+	many.track_set_path(many_track, "VoiceA")
+	for key: int in 50:
+		many.audio_track_insert_key(many_track, key * 2.0, _silence(LINE_A if key % 2 == 0 else LINE_B))
+	library.add_animation(&"many", many)
+	player.subtitle = null
+	var start_usec: int = Time.get_ticks_usec()
+	animation_player.play(&"many")
+	var elapsed_usec: int = Time.get_ticks_usec() - start_usec
+	expect_equal(player.get_playback().get_subtitle().get_segment_count(), 50, "audio keys: 50 keys, 50 segments")
+	print("Measurement: subtitle of 50 audio keys built in %d us" % elapsed_usec)
+
+	animation_player.stop()
+	_take()
+	player.queue_free()
+	animation_player.queue_free()
+	voice_a.queue_free()
+	voice_b.queue_free()
 
 
 ## An AudioStreamPlayer in the tree with 10 seconds of silence that has the given subtitle_path.
