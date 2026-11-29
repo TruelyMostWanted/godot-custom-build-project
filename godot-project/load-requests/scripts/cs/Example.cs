@@ -17,6 +17,14 @@ public partial class Example : Node
         label.Position = new Vector2(0.0f, 40.0f);
         AddChild(label);
 
+        // Observers show a request on the bar and the label; they update them on every change.
+        var barObserver = new LoadRequestObserver();
+        barObserver.Smoothing = 0.3;
+        bar.AddChild(barObserver);
+        var labelObserver = new LoadRequestObserver();
+        labelObserver.TextFormat = "{status} ({percent} %)";
+        label.AddChild(labelObserver);
+
         // One request for everything that loads: a manifest, a resource and a custom step.
         var request = new LoadRequest();
         var manifest = new FilesManifest();
@@ -32,12 +40,9 @@ public partial class Example : Node
         request.WeightMode = LoadRequest.WeightModeEnum.Custom;
         server.Weight = 2.0f;
 
-        // Update the bar and the label when something changed.
-        request.Changed += () =>
-        {
-            bar.Value = request.GetRatio() * 100.0;
-            label.Text = request.GetCurrentStatusText();
-        };
+        // Show the request on the bar and the label.
+        barObserver.Progress = request;
+        labelObserver.Progress = request;
         request.Failed += error => GD.Print("Loading failed: ", error);
 
         // Start, and complete the custom step when the server answered (here: after half a second).
@@ -48,6 +53,7 @@ public partial class Example : Node
         await ToSignal(request, LoadRequest.SignalName.Finished);
         GD.Print("State finished: ", request.IsFinished());
         GD.Print("Ratio: ", request.GetRatio());
+        GD.Print("Label: ", label.Text);
         GD.Print("Loaded files: ", request.GetResources().Count);
         var icon = (Texture2D)request.GetResource("res://icon.svg");
         GD.Print("Icon size: ", icon.GetSize());

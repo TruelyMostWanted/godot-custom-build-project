@@ -1,5 +1,5 @@
 extends FeatureTest
-## Full API test of Load Requests (LoadRequest): every method, property, signal and enum value. Same tests as scripts/cs/Test.cs.
+## Full API test of Load Requests (LoadRequest, LoadRequestObserver): every method, property, signal and enum value. Same tests as scripts/cs/Test.cs.
 ## Signals are emitted on the main thread after the message queue flushed, so the tests wait for frames.
 
 const DIR := "user://load_requests"
@@ -43,6 +43,13 @@ func _run_tests() -> void:
 	await _test_scene_step()
 	await _test_scene_without_parent_and_cancel()
 	await _test_spawn_step()
+	_test_observer_constants()
+	_test_observer_defaults()
+	await _test_observer_bar()
+	await _test_observer_text()
+	await _test_observer_visibility()
+	await _test_observer_route()
+	await _test_observer_smoothing()
 
 
 func _write_resources() -> void:
@@ -602,3 +609,205 @@ func _test_spawn_step() -> void:
 	expect(empty.is_finished(), "a spawn of 0 instances finishes at once")
 	ProjectSettings.set_setting(BUDGET_SETTING, 8)
 	parent.free()
+
+
+# LoadRequestObserver
+
+
+func _test_observer_constants() -> void:
+	expect_equal(LoadRequestObserver.SOURCE_PROPERTY, 0, "SOURCE_PROPERTY is 0")
+	expect_equal(LoadRequestObserver.SOURCE_RUNNING_TRANSITION, 1, "SOURCE_RUNNING_TRANSITION is 1")
+	expect_equal(LoadRequestObserver.SOURCE_MAX, 2, "SOURCE_MAX is 2")
+	expect_equal(LoadRequestObserver.DISPLAY_AUTO, 0, "DISPLAY_AUTO is 0")
+	expect_equal(LoadRequestObserver.DISPLAY_RATIO, 1, "DISPLAY_RATIO is 1")
+	expect_equal(LoadRequestObserver.DISPLAY_TEXT, 2, "DISPLAY_TEXT is 2")
+	expect_equal(LoadRequestObserver.DISPLAY_VISIBLE_WHILE_RUNNING, 3, "DISPLAY_VISIBLE_WHILE_RUNNING is 3")
+	expect_equal(LoadRequestObserver.DISPLAY_MAX, 4, "DISPLAY_MAX is 4")
+
+
+func _test_observer_defaults() -> void:
+	var observer := LoadRequestObserver.new()
+	expect_equal(observer.source, LoadRequestObserver.SOURCE_PROPERTY, "source defaults to SOURCE_PROPERTY")
+	expect(observer.progress == null, "progress defaults to null")
+	expect_equal(observer.step, &"", "step defaults to empty")
+	expect(observer.target.is_empty(), "target defaults to empty (the parent)")
+	expect_equal(observer.display, LoadRequestObserver.DISPLAY_AUTO, "display defaults to DISPLAY_AUTO")
+	expect_equal(observer.text_format, "{completed} / {total}", "text_format defaults to {completed} / {total}")
+	expect_equal(observer.smoothing, 0.0, "smoothing defaults to 0")
+	expect(is_equal_approx(observer.preview_ratio, 0.6), "preview_ratio defaults to 0.6")
+	expect_equal(observer.preview_status_text, "Loading", "preview_status_text defaults to Loading")
+	observer.preview_ratio = 2.0
+	expect_equal(observer.preview_ratio, 1.0, "preview_ratio is clamped to 1")
+	observer.smoothing = -1.0
+	expect_equal(observer.smoothing, 0.0, "smoothing is not negative")
+	observer.free()
+
+
+func _test_observer_bar() -> void:
+	var bar := ProgressBar.new()
+	add_child(bar)
+	bar.value = 30.0
+	var observer := LoadRequestObserver.new()
+	bar.add_child(observer)
+	var request := LoadRequest.new()
+	var server := request.add_custom(&"server")
+	var files := request.add_custom(&"files", 3)
+	server.indeterminate = true
+	var updates: Array[LoadRequest] = []
+	observer.updated.connect(func(shown: LoadRequest) -> void: updates.append(shown))
+	observer.progress = request
+	expect(observer.progress == request, "progress is set")
+	expect(is_equal_approx(bar.value, 0.0), "an idle request shows an empty bar")
+	request.start()
+	expect(bar.indeterminate, "the bar is indeterminate while the current step is")
+	server.complete_unit()
+	files.complete_unit()
+	expect(is_equal_approx(bar.value, 0.0), "nothing changes before the events arrive")
+	await _frames(2)
+	expect(is_equal_approx(bar.value, 50.0), "the bar shows the ratio after the event")
+	expect(not bar.indeterminate, "the bar is determinate once the server answered")
+	expect(updates.size() >= 2, "updated is emitted on started and changed")
+	expect(not updates.is_empty() and updates.back() == request, "updated passes the shown request")
+	files.complete_unit(2)
+	await _wait(request)
+	expect(is_equal_approx(bar.value, 100.0), "a finished request fills the bar")
+	var other := LoadRequest.new()
+	other.add_custom(&"only", 2)
+	observer.progress = other
+	expect(is_equal_approx(bar.value, 0.0), "another request is shown at once")
+	await _frames(2)
+	var count: int = updates.size()
+	request.status_text = "Done"
+	await _frames(2)
+	expect_equal(updates.size(), count, "the previous request is not observed any more")
+	bar.free()
+
+
+func _test_observer_text() -> void:
+	var label := Label.new()
+	add_child(label)
+	var observer := LoadRequestObserver.new()
+	add_child(observer)
+	observer.target = observer.get_path_to(label)
+	expect(observer.target == observer.get_path_to(label), "target is set")
+	var request := LoadRequest.new()
+	observer.progress = request
+	expect_equal(label.text, "", "no 0 / 0 while the total is not known")
+	var files := request.add_custom(&"files", 4)
+	files.status_text = "Streaming assets"
+	request.start()
+	files.complete_unit()
+	await _frames(2)
+	expect_equal(label.text, "1 / 4", "text_format shows the counts")
+	observer.text_format = "{status}: {percent} %"
+	expect_equal(label.text, "Streaming assets: 25 %", "status and percent")
+	observer.step = &"world"
+	expect(observer.progress == request, "step does not change progress")
+	expect_equal(label.text, "", "a step that does not exist yet shows as idle")
+	var world := request.add_custom(&"world", 2)
+	world.status_text = "Building the world"
+	world.complete_unit()
+	await _frames(2)
+	expect_equal(label.text, "Building the world: 50 %", "a step added later is found on the next change")
+	files.complete_unit(3)
+	world.complete_unit()
+	await _wait(request)
+	expect_equal(label.text, "Building the world: 100 %", "100 % only when finished")
+	var queue := LoadRequest.new()
+	queue.indeterminate = true
+	queue.status_text = "Place in queue: 642"
+	observer.step = &""
+	observer.text_format = "{status}"
+	observer.progress = queue
+	expect_equal(label.text, "Place in queue: 642", "a status-only format shows without a total")
+	observer.display = LoadRequestObserver.DISPLAY_TEXT
+	expect_equal(observer.display, LoadRequestObserver.DISPLAY_TEXT, "display is set")
+	observer.free()
+	label.free()
+
+
+func _test_observer_visibility() -> void:
+	var spinner := Control.new()
+	add_child(spinner)
+	var observer := LoadRequestObserver.new()
+	spinner.add_child(observer)
+	var streaming := LoadRequest.new()
+	streaming.keep_finished_steps = false
+	observer.progress = streaming
+	expect(not spinner.visible, "an idle request hides the spinner")
+	var chunk := streaming.add_custom(&"chunk")
+	streaming.start()
+	expect(spinner.visible, "started shows the spinner at once")
+	chunk.complete_unit()
+	await _wait(streaming)
+	expect(not spinner.visible, "finished hides the spinner")
+	var next := streaming.add_custom(&"chunk")
+	streaming.start()
+	expect(spinner.visible, "the spinner shows again on the next start")
+	next.complete_unit()
+	await _wait(streaming)
+	expect(not spinner.visible, "and hides again")
+	spinner.free()
+
+
+func _test_observer_route() -> void:
+	var route := Line2D.new()
+	route.points = PackedVector2Array([Vector2(0, 0), Vector2(10, 0), Vector2(10, 10)])
+	add_child(route)
+	var path := Path2D.new()
+	path.curve = Curve2D.new()
+	path.curve.add_point(Vector2(0, 0))
+	path.curve.add_point(Vector2(100, 0))
+	add_child(path)
+	var ship := PathFollow2D.new()
+	expect(ship.loop, "the ship loops by default")
+	path.add_child(ship)
+	var request := LoadRequest.new()
+	var files := request.add_custom(&"files", 4)
+	var line_observer := LoadRequestObserver.new()
+	line_observer.progress = request
+	route.add_child(line_observer)
+	var ship_observer := LoadRequestObserver.new()
+	ship_observer.progress = request
+	ship.add_child(ship_observer)
+	expect_equal(route.get_point_count(), 1, "nothing loaded: the route is only its start point")
+	request.start()
+	files.complete_unit(3)
+	await _frames(2)
+	expect_equal(route.get_point_count(), 3, "three quarters of the route")
+	expect(route.get_point_count() == 3 and route.get_point_position(2).is_equal_approx(Vector2(10, 5)), "the last point is interpolated")
+	expect(is_equal_approx(ship.progress_ratio, 0.75), "the ship follows the ratio")
+	line_observer.display = LoadRequestObserver.DISPLAY_VISIBLE_WHILE_RUNNING
+	expect(route.get_point_count() == 3 and route.get_point_position(2) == Vector2(10, 10), "another display gives the line its points back")
+	line_observer.display = LoadRequestObserver.DISPLAY_AUTO
+	expect(route.get_point_count() == 3 and route.get_point_position(2).is_equal_approx(Vector2(10, 5)), "the ratio cuts the line again")
+	route.remove_child(line_observer)
+	expect(route.get_point_count() == 3 and route.get_point_position(2) == Vector2(10, 10), "the line gets its points back when the observer leaves")
+	line_observer.free()
+	files.complete_unit()
+	await _wait(request)
+	expect(is_equal_approx(ship.progress_ratio, 1.0), "the ship arrives when the request is finished")
+	expect(is_equal_approx(ship.progress, 100.0), "a looping ship stays at the end")
+	route.free()
+	path.free()
+
+
+func _test_observer_smoothing() -> void:
+	var bar := ProgressBar.new()
+	add_child(bar)
+	var observer := LoadRequestObserver.new()
+	observer.smoothing = 0.5
+	bar.add_child(observer)
+	var request := LoadRequest.new()
+	var files := request.add_custom(&"files", 2)
+	observer.progress = request
+	request.start()
+	files.complete_unit()
+	await _frames(2)
+	expect(bar.value < 50.0, "smoothing: the bar glides instead of jumping")
+	expect(observer.is_processing_internal(), "smoothing processes while the bar moves")
+	await get_tree().create_timer(0.7).timeout
+	expect(is_equal_approx(bar.value, 50.0), "smoothing reaches the ratio")
+	expect(not observer.is_processing_internal(), "no processing once the ratio is reached")
+	request.cancel()
+	bar.free()
