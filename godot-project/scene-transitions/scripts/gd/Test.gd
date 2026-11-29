@@ -233,11 +233,12 @@ func _test_scene_change() -> void:
 	expect_equal(screen.get_child_count(), 1, "the built-in screen has a black ColorRect")
 	var request := screen.get_load_progress()
 	var info := {"loaded_fade": -1.0, "ratio": 0.0, "completed": -1, "total": -2, "steps": [], "ascending": true, "last": 0.0, "below_one": true}
+	# The lambda captures the screen, not the request: a request captured by its own signal would never be freed.
 	request.changed.connect(func():
-		var ratio := request.get_ratio()
+		var ratio := screen.get_load_progress().get_ratio()
 		info.ascending = info.ascending and ratio >= info.last
 		info.last = ratio
-		if request.is_running():
+		if screen.get_load_progress().is_running():
 			info.below_one = info.below_one and ratio < 1.0)
 	screen.loaded.connect(func():
 		info.loaded_fade = screen.get_fade()
@@ -518,11 +519,12 @@ func _test_screen_progress() -> void:
 	var request := screen.get_load_progress()
 	var server := request.add_custom(&"server")
 	var rec := {"ascending": true, "last": 0.0, "below_one": true, "loaded": 0}
+	# The lambda captures the screen, not the request: a request captured by its own signal would never be freed.
 	request.changed.connect(func():
-		var ratio := request.get_ratio()
+		var ratio := screen.get_load_progress().get_ratio()
 		rec.ascending = rec.ascending and ratio >= rec.last
 		rec.last = ratio
-		if request.is_running():
+		if screen.get_load_progress().is_running():
 			rec.below_one = rec.below_one and ratio < 1.0)
 	screen.loaded.connect(func(): rec.loaded += 1)
 	get_tree().root.add_child(screen)
