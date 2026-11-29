@@ -108,7 +108,11 @@ public partial class Test : FeatureTest
         ExpectEqual(screen.Layer, 100, "layer is 100");
         ExpectEqual(screen.ProcessMode, Node.ProcessModeEnum.Always, "process_mode is ALWAYS");
         ExpectEqual(StateOf(screen), Idle, "state is idle");
-        ExpectEqual(screen.GetProgress(), 0.0f, "progress is 0");
+        LoadRequest idleProgress = screen.GetLoadProgress();
+        Expect(idleProgress != null, "get_load_progress() exists from construction");
+        Expect(screen.GetLoadProgress() == idleProgress, "get_load_progress() is the same live object on every call");
+        ExpectEqual((int)idleProgress.GetState(), (int)LoadRequest.State.Idle, "the load progress is idle before the transition starts");
+        ExpectEqual(idleProgress.GetSteps().Count, 0, "the load progress has no steps before the transition starts");
         ExpectEqual(screen.GetFade(), 0.0f, "fade is 0");
 
         screen.NextScene = NextScene;
@@ -139,16 +143,13 @@ public partial class Test : FeatureTest
         screen.Free();
 
         var loading = new LoadingScreen();
-        ExpectEqual(loading.ProgressBar, new NodePath(), "default progress_bar");
         ExpectEqual(loading.TipLabel, new NodePath(), "default tip_label");
         ExpectEqual(loading.Tips.Length, 0, "default tips are empty");
         Expect(Mathf.IsEqualApprox((float)loading.TipInterval, 5.0f), "default tip_interval");
         ExpectEqual(loading.GetCurrentTip(), "", "no current tip");
-        loading.ProgressBar = new NodePath("Bar");
         loading.TipLabel = new NodePath("Tip");
         loading.Tips = new[] { "a", "b" };
         loading.TipInterval = 2.0;
-        ExpectEqual(loading.ProgressBar, new NodePath("Bar"), "progress_bar override");
         ExpectEqual(loading.TipLabel, new NodePath("Tip"), "tip_label override");
         Expect(loading.Tips.Length == 2 && loading.Tips[0] == "a" && loading.Tips[1] == "b", "tips override");
         ExpectEqual(loading.TipInterval, 2.0, "tip_interval override");
@@ -185,14 +186,13 @@ public partial class Test : FeatureTest
         float startedFade = -1.0f;
         float loadedFade = -1.0f;
         float completedFade = -1.0f;
-        float lastProgress = -1.0f;
+        LoadRequest request = screen.GetLoadProgress();
         screen.Started += () =>
         {
             started++;
             startedState = StateOf(screen);
             startedFade = screen.GetFade();
         };
-        screen.ProgressChanged += progress => lastProgress = (float)progress;
         screen.Loaded += () =>
         {
             loaded++;
@@ -221,7 +221,7 @@ public partial class Test : FeatureTest
         ExpectEqual(loaded, 1, "loaded is emitted once");
         ExpectEqual(loadedState, Loaded, "state is loaded at loaded");
         ExpectEqual(loadedFade, 1.0f, "fully visible at loaded");
-        Expect(Mathf.IsEqualApprox(lastProgress, 1.0f), "progress_changed ends at 1.0");
+        ExpectEqual((int)request.GetState(), (int)LoadRequest.State.Idle, "an overlay without a scene or assets has no steps and its load progress stays idle");
         ExpectEqual(completed, 1, "finished is emitted once");
         ExpectEqual(completedState, Completed, "state is completed at finished");
         ExpectEqual(completedFade, 0.0f, "fade is 0 at finished");
@@ -301,16 +301,46 @@ public partial class Test : FeatureTest
         ExpectEqual(screen.GetClass(), "TransitionScreen", "the built-in screen is a TransitionScreen");
         ExpectEqual(screen.NextScene, NextScene, "next_scene is set");
         ExpectEqual(screen.GetChildCount(), 1, "the built-in screen has a black ColorRect");
+        LoadRequest request = screen.GetLoadProgress();
         float loadedFade = -1.0f;
-        float progress = 0.0f;
+        float ratio = 0.0f;
+        long completed = -1;
+        long total = -2;
+        var stepNames = new List<string>();
+        bool ascending = true;
+        bool belowOne = true;
+        float last = 0.0f;
+        request.Changed += () =>
+        {
+            float current = request.GetRatio();
+            ascending = ascending && current >= last;
+            last = current;
+            if (request.IsRunning())
+            {
+                belowOne = belowOne && current < 1.0f;
+            }
+        };
         screen.Loaded += () =>
         {
             loadedFade = screen.GetFade();
-            progress = screen.GetProgress();
+            ratio = request.GetRatio();
+            completed = request.GetCompletedCount();
+            total = request.GetTotalCount();
+            foreach (LoadRequest step in request.GetSteps())
+            {
+                stepNames.Add(step.GetName());
+            }
         };
         Expect(await WaitUntil(() => !GodotObject.IsInstanceValid(screen)), "the transition completes");
         ExpectEqual(loadedFade, 1.0f, "the scene changes while fully visible");
-        ExpectEqual(progress, 1.0f, "progress is 1.0 when loaded");
+        ExpectEqual(ratio, 1.0f, "the load progress ratio is 1.0 when loaded");
+        ExpectEqual(completed, total, "completed == total when loaded");
+        Expect(total > 0, "the scene step has a total");
+        Expect(stepNames.Contains("scene"), "the load progress has a scene step after start");
+        Expect(!stepNames.Contains("assets"), "no assets step without preload_assets");
+        Expect(ascending, "the ratio never goes back");
+        Expect(belowOne, "the ratio is below 1.0 while running");
+        ExpectEqual((int)request.GetState(), (int)LoadRequest.State.Finished, "the load progress is finished after the transition");
         Expect(tree.CurrentScene != null && tree.CurrentScene.Name == "NextScene", "current_scene is the next scene");
         await RestoreCurrentScene();
         Expect(tree.CurrentScene == this, "the test node is the current scene again");
@@ -332,6 +362,9 @@ public partial class Test : FeatureTest
         }
         var bar = screen.GetNode<Godot.ProgressBar>("ProgressBar");
         var label = screen.GetNode<Label>("Tip");
+        var barObserver = screen.GetNode<LoadRequestObserver>("ProgressBar/LoadRequestObserver");
+        ExpectEqual((int)barObserver.Source, (int)LoadRequestObserver.SourceEnum.RunningTransition, "the bar observer shows the running transition");
+        Expect(barObserver.Progress == screen.GetLoadProgress(), "the bar observer shows the screen's load progress");
         ExpectEqual(screen.NextScene, NextScene, "next_scene is set on the loading screen");
         ExpectEqual(screen.GetCurrentTip().Length == 0, false, "a tip is shown");
         var seen = new HashSet<string>();
@@ -351,7 +384,7 @@ public partial class Test : FeatureTest
                 reached = true;
                 barValue = bar.Value;
                 barMax = bar.MaxValue;
-                progress = screen.GetProgress();
+                progress = screen.GetLoadProgress().GetRatio();
                 fade = screen.GetFade();
                 tip = screen.GetCurrentTip();
                 text = label.Text;
@@ -362,7 +395,7 @@ public partial class Test : FeatureTest
         if (reached)
         {
             ExpectEqual(barValue, barMax, "the progress bar is at max when loaded");
-            ExpectEqual(progress, 1.0f, "GetProgress() is 1.0 when loaded");
+            ExpectEqual(progress, 1.0f, "GetLoadProgress().GetRatio() is 1.0 when loaded");
             ExpectEqual(fade, 1.0f, "the loading screen is fully visible when loaded");
             ExpectEqual(text, tip, "the tip label shows GetCurrentTip()");
         }
@@ -416,6 +449,7 @@ public partial class Test : FeatureTest
         int failed = 0;
         long error = 0;
         int finished = 0;
+        LoadRequest failingRequest = failing.GetLoadProgress();
         failing.Loaded += () => loaded++;
         failing.LoadFailed += e =>
         {
@@ -429,6 +463,7 @@ public partial class Test : FeatureTest
         ExpectEqual(failed, 1, "load_failed is emitted once");
         Expect(error != 0, "load_failed carries the error");
         ExpectEqual(finished, 1, "finished follows load_failed");
+        ExpectEqual((int)failingRequest.GetState(), (int)LoadRequest.State.Failed, "the load progress is failed when the next scene is missing");
         Expect(tree.CurrentScene == this, "the current scene stays when loading fails");
 
         // One transition at a time.
@@ -565,32 +600,65 @@ public partial class Test : FeatureTest
         Expect(resources.ContainsKey("res://icon.svg"), "the result is keyed by path");
     }
 
-    /// <summary>A screen with PreloadAssets reports one progress for the scene and the assets.</summary>
+    /// <summary>A screen with PreloadAssets and a custom step reports one progress; Loaded waits for the custom step.</summary>
     private async Task TestScreenProgress()
     {
-        var screen = new LoadingScreen { FadeInDuration = 0.0, FadeOutDuration = 0.0 };
+        var screen = new LoadingScreen { FadeInDuration = 0.0, FadeOutDuration = 0.0, AutoFinish = false };
         var counter = new Label { Name = "Count" };
         screen.AddChild(counter);
-        screen.CountLabel = "Count";
-        string lastCount = "";
+        var observer = new LoadRequestObserver { Source = LoadRequestObserver.SourceEnum.RunningTransition };
+        counter.AddChild(observer);
         screen.PreloadAssets = new Preloads { Paths = ["res://icon.svg"] };
-        var values = new List<double>();
-        screen.ProgressChanged += progress =>
-        {
-            values.Add(progress);
-            lastCount = counter.Text;
-        };
-        GetTree().Root.AddChild(screen);
-        Expect(await WaitUntilAnimationProgress(() => !IsInstanceValid(screen)), "a screen with PreloadAssets completes");
+        LoadRequest request = screen.GetLoadProgress();
+        LoadRequest server = request.AddCustom("server");
         bool ascending = true;
-        for (int idx = 1; idx < values.Count; idx++)
+        bool belowOne = true;
+        float last = 0.0f;
+        int loaded = 0;
+        request.Changed += () =>
         {
-            ascending = ascending && values[idx] >= values[idx - 1];
+            float ratio = request.GetRatio();
+            ascending = ascending && ratio >= last;
+            last = ratio;
+            belowOne = belowOne && ratio < 1.0f;
+        };
+        screen.Loaded += () => loaded++;
+        GetTree().Root.AddChild(screen);
+        ExpectEqual(counter.Text, "", "the count label is empty before the total is known");
+        Expect(observer.Progress == request, "the count observer shows the screen's load progress");
+        LoadRequest assetsStep = null;
+        ulong start = Time.GetTicksMsec();
+        while (Time.GetTicksMsec() - start < 8000)
+        {
+            assetsStep = request.GetStep("assets");
+            if (assetsStep != null && assetsStep.IsFinished())
+            {
+                break;
+            }
+            await NextFrame();
         }
-        Expect(ascending, "the progress never goes back");
-        Expect(values.Count > 0 && Mathf.IsEqualApprox(values[values.Count - 1], 1.0), "the progress ends at 1.0");
-        ExpectEqual(lastCount, "1 / 1", "the count label shows 1 / 1 at the end");
+        Expect(assetsStep != null, "the load progress has an assets step after start");
+        Expect(request.GetStep("server") == server, "the custom step is part of the load progress");
+        Expect(request.GetStep("scene") == null, "no scene step without next_scene");
+        for (int frame = 0; frame < 5; frame++)
+        {
+            await NextFrame();
+        }
+        ExpectEqual(loaded, 0, "loaded waits for the custom step");
+        ExpectEqual(StateOf(screen), Loading, "the screen keeps loading while the custom step is open");
+        Expect(request.GetRatio() < 1.0f, "the ratio is below 1.0 while the custom step is open");
+        server.CompleteUnit();
+        Expect(await WaitUntil(() => StateOf(screen) == Loaded), "loaded follows CompleteUnit()");
+        await NextFrame();
+        ExpectEqual(loaded, 1, "loaded is emitted once");
+        Expect(ascending, "the ratio never goes back");
+        Expect(belowOne, "the ratio is below 1.0 while running");
+        ExpectEqual(request.GetRatio(), 1.0f, "the ratio is 1.0 when loaded");
+        ExpectEqual(request.GetCompletedCount(), request.GetTotalCount(), "completed == total when loaded");
+        ExpectEqual(counter.Text, request.GetCompletedCount() + " / " + request.GetTotalCount(), "the count label shows completed / total at the end");
         Expect(Godot.ResourceDatabase.HasResource("res://icon.svg"), "the preload assets are loaded");
+        screen.Finish();
+        Expect(await WaitUntilAnimationProgress(() => !IsInstanceValid(screen)), "the screen finishes");
         Godot.ResourceDatabase.Clear();
     }
 
@@ -600,7 +668,7 @@ public partial class Test : FeatureTest
         TestLoadingTemplate();
         await NextFrame();
         await TestSaveAndRun();
-        TestCountLabelEmptyUntilTotal();
+        await TestCountLabelEmptyUntilTotal();
     }
 
     private void TestSplashTemplate()
@@ -624,9 +692,21 @@ public partial class Test : FeatureTest
         PackedScene scene = TransitionScreen.CreateTemplate(TransitionScreen.Template.Loading);
         var screen = scene.Instantiate() as LoadingScreen;
         Expect(screen != null, "loading template root is a LoadingScreen");
-        Expect(screen.GetNode(screen.ProgressBar) is ProgressBar, "progress_bar points to a ProgressBar");
+        var barObserver = screen.GetNodeOrNull<LoadRequestObserver>("Content/Column/ProgressBar/LoadRequestObserver");
+        Expect(screen.GetNodeOrNull("Content/Column/ProgressBar") is ProgressBar, "the template has a ProgressBar");
+        Expect(barObserver != null, "the ProgressBar has a LoadRequestObserver");
+        if (barObserver != null)
+        {
+            ExpectEqual((int)barObserver.Source, (int)LoadRequestObserver.SourceEnum.RunningTransition, "the bar observer shows the running transition");
+        }
         Expect(screen.GetNode(screen.TipLabel) is Label, "tip_label points to a Label");
-        Expect(screen.GetNode(screen.CountLabel) is Label, "count_label points to a Label");
+        var countObserver = screen.GetNodeOrNull<LoadRequestObserver>("Content/Column/Count/LoadRequestObserver");
+        Expect(screen.GetNodeOrNull("Content/Column/Count") is Label, "the template has a Count label");
+        Expect(countObserver != null, "the Count label has a LoadRequestObserver");
+        if (countObserver != null)
+        {
+            ExpectEqual((int)countObserver.Source, (int)LoadRequestObserver.SourceEnum.RunningTransition, "the count observer shows the running transition");
+        }
         Expect(screen.Tips.Length > 0, "the loading template has tips");
         screen.Free();
     }
@@ -652,13 +732,24 @@ public partial class Test : FeatureTest
         DirAccess.RemoveAbsolute(path);
     }
 
-    private void TestCountLabelEmptyUntilTotal()
+    /// <summary>The count label stays empty until the total is known (no "0 / 0"), then shows "completed / total".</summary>
+    private async Task TestCountLabelEmptyUntilTotal()
     {
-        var screen = new LoadingScreen();
-        var label = new Label { Name = "Count" };
+        var screen = new LoadingScreen { FadeInDuration = 0.0, FadeOutDuration = 0.0 };
+        var label = new Label();
         screen.AddChild(label);
-        screen.CountLabel = "Count";
+        var observer = new LoadRequestObserver { Source = LoadRequestObserver.SourceEnum.RunningTransition };
+        label.AddChild(observer);
+        LoadRequest step = screen.GetLoadProgress().AddCustom("server", 0);
+        GetTree().Root.AddChild(screen);
+        await NextFrame();
+        await NextFrame();
         ExpectEqual(label.Text, "", "the count label is empty before the total is known");
-        screen.Free();
+        step.SetTotalCount(2);
+        step.CompleteUnit();
+        await NextFrame();
+        ExpectEqual(label.Text, "1 / 2", "the count label shows completed / total once the total is known");
+        step.CompleteUnit();
+        Expect(await WaitUntil(() => !IsInstanceValid(screen)), "the screen finishes when the custom step is done");
     }
 }

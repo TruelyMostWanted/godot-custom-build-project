@@ -20,17 +20,24 @@ func _ready() -> void:
 
 	# Designing a loading screen: the same in code.
 	var loading := LoadingScreen.new()
-	loading.progress_bar = ^"Bar"
 	loading.tip_label = ^"Tip"
 	loading.tips = PackedStringArray(["Save often.", "Keys open doors."])
 	loading.tip_interval = 4.0
 	print(loading.get_current_tip())
+
+	# Show the progress: a LoadRequestObserver under a ProgressBar fills it from the running transition.
+	var bar := ProgressBar.new()
+	var observer := LoadRequestObserver.new()
+	observer.source = LoadRequestObserver.SOURCE_RUNNING_TRANSITION
+	bar.add_child(observer)
+	loading.add_child(bar)
 	loading.free()
 
 	# Start a screen yourself and react to the progress.
 	var screen: TransitionScreen = LOADING_SCREEN.instantiate()
 	screen.next_scene = NEXT_SCENE
-	screen.progress_changed.connect(func(p: float) -> void: print("loaded ", p * 100.0, " %"))
+	var request := screen.get_load_progress()
+	request.changed.connect(func() -> void: print("loaded ", request.get_ratio() * 100.0, " %"))
 	get_tree().root.add_child(screen)
 	await screen.finished
 

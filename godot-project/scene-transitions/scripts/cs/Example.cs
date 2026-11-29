@@ -23,17 +23,24 @@ public partial class Example : Node
 
         // Designing a loading screen: the same in code.
         var loading = new LoadingScreen();
-        loading.ProgressBar = "Bar";
         loading.TipLabel = "Tip";
         loading.Tips = ["Save often.", "Keys open doors."];
         loading.TipInterval = 4.0;
         GD.Print(loading.GetCurrentTip());
+
+        // Show the progress: a LoadRequestObserver under a ProgressBar fills it from the running transition.
+        var bar = new ProgressBar();
+        var observer = new LoadRequestObserver();
+        observer.Source = LoadRequestObserver.SourceEnum.RunningTransition;
+        bar.AddChild(observer);
+        loading.AddChild(bar);
         loading.Free();
 
         // Start a screen yourself and react to the progress.
         var screen = GD.Load<PackedScene>(LoadingScreenPath).Instantiate<TransitionScreen>();
         screen.NextScene = NextScene;
-        screen.ProgressChanged += p => GD.Print("loaded ", p * 100.0, " %");
+        LoadRequest request = screen.GetLoadProgress();
+        request.Changed += () => GD.Print("loaded ", request.GetRatio() * 100.0, " %");
         GetTree().Root.AddChild(screen);
         await ToSignal(screen, TransitionScreen.SignalName.Finished);
 
