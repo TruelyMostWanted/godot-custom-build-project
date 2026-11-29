@@ -59,7 +59,7 @@ public partial class Test : FeatureTest
         var library = new AnimationLibrary();
         library.AddAnimation("intro", intro);
         animationPlayer.AddAnimationLibrary("", library);
-        stage.AddChild(new SubtitlePlayer { Name = "Subtitles" });
+        stage.AddChild(new Godot.SubtitlePlayer { Name = "Subtitles" });
         var cutscenes = new CutscenePlayer
         {
             Name = "Cutscenes",
@@ -194,14 +194,14 @@ public partial class Test : FeatureTest
         Node stage = MakeStage();
         var cutscenes = stage.GetNode<CutscenePlayer>("Cutscenes");
         var animationPlayer = stage.GetNode<AnimationPlayer>("Animation");
-        var subtitles = stage.GetNode<SubtitlePlayer>("Subtitles");
+        var subtitles = stage.GetNode<Godot.SubtitlePlayer>("Subtitles");
         LogSignals(cutscenes);
         cutscenes.Prepare();
         cutscenes.Play();
         ExpectEqual(Events, "started", "an animation of the current scene starts at once");
         Expect(cutscenes.IsPlaying(), "IsPlaying is true while it plays");
         Expect(animationPlayer.IsPlaying(), "the animation plays");
-        ExpectEqual(animationPlayer.CurrentAnimation, "intro", "the animation of the cutscene plays");
+        ExpectEqual<string>(animationPlayer.CurrentAnimation, "intro", "the animation of the cutscene plays");
         ExpectEqual(subtitles.SyncNode.ToString(), "../Animation", "the subtitles follow the animation");
         animationPlayer.Advance(1.5);
         ExpectEqual(Events, "started,finished", "a cutscene that plays to its end only emits Finished");
@@ -217,7 +217,7 @@ public partial class Test : FeatureTest
         var cutscenes = stage.GetNode<CutscenePlayer>("Cutscenes");
         var animationPlayer = stage.GetNode<AnimationPlayer>("Animation");
         var target = stage.GetNode<Node2D>("Target");
-        var subtitles = stage.GetNode<SubtitlePlayer>("Subtitles");
+        var subtitles = stage.GetNode<Godot.SubtitlePlayer>("Subtitles");
         LogSignals(cutscenes);
         cutscenes.Play();
         _events.Clear();
@@ -254,7 +254,7 @@ public partial class Test : FeatureTest
 
     private void Press(StringName action, bool pressed)
     {
-        GetViewport().PushUnhandledInput(new InputEventAction { Action = action, Pressed = pressed });
+        GetViewport().PushInput(new InputEventAction { Action = action, Pressed = pressed });
     }
 
     private async Task TestSkipInput()

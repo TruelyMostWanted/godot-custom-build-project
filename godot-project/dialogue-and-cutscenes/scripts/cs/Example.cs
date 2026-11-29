@@ -60,7 +60,7 @@ public partial class Example : Node
         // The nodes of the game scene, wired once
         var video = new VideoStreamPlayer { Name = "Video" };
         AddChild(video);
-        var subtitlePlayer = new SubtitlePlayer { Name = "SubtitlePlayer" };
+        var subtitlePlayer = new Godot.SubtitlePlayer { Name = "SubtitlePlayer" };
         AddChild(subtitlePlayer);
         var cutscenes = new CutscenePlayer { Name = "CutscenePlayer", VideoPlayer = "../Video", SubtitlePlayer = "../SubtitlePlayer" };
         AddChild(cutscenes);

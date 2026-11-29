@@ -229,7 +229,7 @@ func _press(action: StringName, pressed: bool) -> void:
 	var event := InputEventAction.new()
 	event.action = action
 	event.pressed = pressed
-	get_viewport().push_unhandled_input(event)
+	get_viewport().push_input(event)
 
 
 func _test_skip_input() -> void:
