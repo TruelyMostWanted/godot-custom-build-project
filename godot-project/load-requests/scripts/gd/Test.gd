@@ -8,6 +8,9 @@ const TEXTURE_PATH := "user://load_requests/texture.tres"
 const CURVE_PATH := "user://load_requests/curve.tres"
 const MISSING_PATH := "user://load_requests/missing.tres"
 const TIMING_PATH := "user://load_requests/timing.cfg"
+const SCENE_PATH := "user://load_requests/scene.tscn"
+const SCENE_CHILDREN := 40
+const BUDGET_SETTING := "application/run/load_request_frame_budget_msec"
 const MAX_FRAMES := 600
 
 var _watched: LoadRequest
@@ -16,6 +19,8 @@ var _started_count: int = 0
 var _changed_count: int = 0
 var _finished_count: int = 0
 var _failed_errors: Array[int] = []
+var _setup_indices: Array[int] = []
+var _setup_outside_tree: bool = true
 
 
 func _run_tests() -> void:
@@ -35,6 +40,9 @@ func _run_tests() -> void:
 	await _test_add_request()
 	await _test_missing_file()
 	await _test_empty_group()
+	await _test_scene_step()
+	await _test_scene_without_parent_and_cancel()
+	await _test_spawn_step()
 
 
 func _write_resources() -> void:
@@ -47,6 +55,19 @@ func _write_resources() -> void:
 	ResourceSaver.save(texture, TEXTURE_PATH)
 	var curve := Curve.new()
 	ResourceSaver.save(curve, CURVE_PATH)
+	# A scene of a root and SCENE_CHILDREN children, every child in a group.
+	var scene_root := Node.new()
+	scene_root.name = "Root"
+	for index: int in SCENE_CHILDREN:
+		var child := Node.new()
+		child.name = "Child%d" % index
+		child.add_to_group(&"load_request_built", true)
+		scene_root.add_child(child)
+		child.owner = scene_root
+	var packed := PackedScene.new()
+	packed.pack(scene_root)
+	ResourceSaver.save(packed, SCENE_PATH)
+	scene_root.free()
 	# The local resources are freed when this function returns, so nothing is cached afterwards.
 
 
@@ -112,8 +133,10 @@ func _test_constants() -> void:
 	expect_equal(LoadRequest.KIND_RESOURCE, 1, "KIND_RESOURCE")
 	expect_equal(LoadRequest.KIND_MANIFEST, 2, "KIND_MANIFEST")
 	expect_equal(LoadRequest.KIND_PRELOADS, 3, "KIND_PRELOADS")
+	expect_equal(LoadRequest.KIND_SCENE, 5, "KIND_SCENE")
+	expect_equal(LoadRequest.KIND_SPAWN, 6, "KIND_SPAWN")
 	expect_equal(LoadRequest.KIND_CUSTOM, 4, "KIND_CUSTOM")
-	expect_equal(LoadRequest.KIND_MAX, 5, "KIND_MAX")
+	expect_equal(LoadRequest.KIND_MAX, 7, "KIND_MAX")
 	expect_equal(LoadRequest.STATE_IDLE, 0, "STATE_IDLE")
 	expect_equal(LoadRequest.STATE_RUNNING, 1, "STATE_RUNNING")
 	expect_equal(LoadRequest.STATE_FINISHED, 2, "STATE_FINISHED")
@@ -445,3 +468,137 @@ func _test_empty_group() -> void:
 	expect_equal(_finished_count, 1, "finished is emitted when there is nothing to load")
 	expect(is_equal_approx(group.get_ratio(), 1.0), "a finished group without units has ratio 1.0")
 	_unwatch()
+
+
+func _setup_unit(node: Node, index: int) -> void:
+	_setup_outside_tree = _setup_outside_tree and not node.is_inside_tree()
+	node.name = "Unit%d" % index
+	_setup_indices.append(index)
+
+
+func _test_scene_step() -> void:
+	expect_equal(ProjectSettings.get_setting(BUDGET_SETTING), 8, "the frame budget defaults to 8 ms")
+	ProjectSettings.set_setting(BUDGET_SETTING, 0)
+	var parent := Node.new()
+	add_child(parent)
+	var request := LoadRequest.new()
+	var arena := request.add_scene(SCENE_PATH, parent, &"arena")
+	expect_equal(arena.get_kind(), LoadRequest.KIND_SCENE, "add_scene makes a scene step")
+	expect_equal(arena.get_name(), &"arena", "the scene step uses the given name")
+	expect(arena.get_node() == null, "get_node is null before the scene is built")
+	_watch(request)
+	request.start()
+	var slices: int = 0
+	var previous: int = 0
+	var frames: int = 0
+	while request.is_running() and frames < MAX_FRAMES:
+		await get_tree().process_frame
+		var count: int = arena.get_completed_count()
+		if count > previous:
+			slices += 1
+		previous = count
+		frames += 1
+	expect(request.is_finished(), "the scene step finished")
+	expect_equal(_finished_count, 1, "finished was emitted once")
+	expect(slices >= SCENE_CHILDREN + 1, "budget 0: one node per frame")
+	expect_equal(arena.get_total_count(), 1 + SCENE_CHILDREN + 1, "total_count: the file and the nodes")
+	expect_equal(arena.get_completed_count(), 1 + SCENE_CHILDREN + 1, "completed_count: the file and the nodes")
+	expect(_is_monotonic(_ratios), "get_ratio is monotonic while the scene is built")
+	expect(is_equal_approx(request.get_ratio(), 1.0), "the finished scene step has ratio 1.0")
+	var built: Node = arena.get_node()
+	expect(built != null, "get_node returns the built root")
+	if built != null:
+		expect(built.get_parent() == parent, "the root was added to the parent")
+		expect_equal(built.get_child_count(), SCENE_CHILDREN, "every child was built")
+		expect_equal(built.scene_file_path, SCENE_PATH, "the root has the scene file path")
+		expect(built.get_node(^"Child0").owner == built, "the children are owned by the root")
+	expect_equal(get_tree().get_nodes_in_group(&"load_request_built").size(), SCENE_CHILDREN, "the groups of the scene are set")
+	expect(request.get_resource(SCENE_PATH) is PackedScene, "get_resource returns the PackedScene")
+	ProjectSettings.set_setting(BUDGET_SETTING, 8)
+	parent.free()
+	_unwatch()
+
+
+func _test_scene_without_parent_and_cancel() -> void:
+	var orphan := LoadRequest.new()
+	var step := orphan.add_scene(SCENE_PATH)
+	orphan.start()
+	await _wait(orphan)
+	expect(orphan.is_finished(), "a scene step without a parent finished")
+	var root: Node = step.get_node()
+	expect(root != null and root.get_parent() == null, "without a parent the root stays outside the tree")
+	if root != null:
+		root.free()
+	expect(step.get_node() == null, "get_node is null after the root was freed")
+
+	ProjectSettings.set_setting(BUDGET_SETTING, 0)
+	var parent := Node.new()
+	add_child(parent)
+	var canceled := LoadRequest.new()
+	var canceled_step := canceled.add_scene(SCENE_PATH, parent)
+	canceled.start()
+	var frames: int = 0
+	while canceled_step.get_completed_count() < 3 and frames < MAX_FRAMES:
+		await get_tree().process_frame
+		frames += 1
+	canceled.cancel()
+	await _frames(3)
+	expect_equal(canceled.get_state(), LoadRequest.STATE_CANCELED, "cancel while building")
+	expect_equal(parent.get_child_count(), 0, "a canceled scene is not added")
+	expect(canceled_step.get_node() == null, "a canceled scene step has no node")
+	ProjectSettings.set_setting(BUDGET_SETTING, 8)
+	parent.free()
+
+
+func _test_spawn_step() -> void:
+	ProjectSettings.set_setting(BUDGET_SETTING, 0)
+	var unit := PackedScene.new()
+	var unit_root := Node.new()
+	unit.pack(unit_root)
+	unit_root.free()
+	var parent := Node.new()
+	add_child(parent)
+	_setup_indices.clear()
+	_setup_outside_tree = true
+	var request := LoadRequest.new()
+	var spawn := request.add_spawn(unit, 20, parent, _setup_unit, &"units")
+	expect_equal(spawn.get_kind(), LoadRequest.KIND_SPAWN, "add_spawn makes a spawn step")
+	expect_equal(spawn.get_total_count(), 20, "total_count of a spawn step is the count")
+	_watch(request)
+	request.start()
+	var frames: int = 0
+	var in_step: bool = true
+	while spawn.is_running() and frames < MAX_FRAMES:
+		await get_tree().process_frame
+		in_step = in_step and parent.get_child_count() == spawn.get_completed_count()
+		frames += 1
+	expect(request.is_finished(), "the spawn step finished")
+	expect(in_step, "each instance is added as it is built")
+	expect(frames >= 20, "budget 0: one instance per frame")
+	expect_equal(spawn.get_completed_count(), 20, "completed_count counts the instances")
+	expect_equal(_setup_indices.size(), 20, "setup was called for every instance")
+	expect(_setup_indices.size() == 20 and _setup_indices[19] == 19, "setup gets the index")
+	expect(_setup_outside_tree, "setup runs before add_child")
+	expect(parent.get_node_or_null(^"Unit19") != null, "setup can name the instance")
+	expect(spawn.get_node() == null, "get_node is null for a spawn step")
+	expect(_is_monotonic(_ratios), "get_ratio is monotonic while spawning")
+	_unwatch()
+
+	var canceled := LoadRequest.new()
+	canceled.add_spawn(unit, 1000, parent)
+	canceled.start()
+	await _frames(3)
+	canceled.cancel()
+	await _frames(1)
+	var after: int = parent.get_child_count()
+	await _frames(3)
+	expect_equal(parent.get_child_count(), after, "cancel stops the spawning")
+	expect(after < 1020, "the canceled spawn stopped early")
+
+	var empty := LoadRequest.new()
+	empty.add_spawn(unit, 0, parent)
+	empty.start()
+	await _wait(empty)
+	expect(empty.is_finished(), "a spawn of 0 instances finishes at once")
+	ProjectSettings.set_setting(BUDGET_SETTING, 8)
+	parent.free()

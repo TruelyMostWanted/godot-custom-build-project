@@ -14,6 +14,9 @@ public partial class Test : FeatureTest
     private const string CurvePath = "user://load_requests/curve.tres";
     private const string MissingPath = "user://load_requests/missing.tres";
     private const string TimingPath = "user://load_requests/timing.cfg";
+    private const string ScenePath = "user://load_requests/scene.tscn";
+    private const int SceneChildren = 40;
+    private const string BudgetSetting = "application/run/load_request_frame_budget_msec";
     private const int MaxFrames = 600;
 
     private LoadRequest _watched;
@@ -22,6 +25,8 @@ public partial class Test : FeatureTest
     private int _startedCount;
     private int _changedCount;
     private int _finishedCount;
+    private readonly List<int> _setupIndices = [];
+    private bool _setupOutsideTree = true;
 
     protected override async Task RunTests()
     {
@@ -41,6 +46,9 @@ public partial class Test : FeatureTest
         await TestAddRequest();
         await TestMissingFile();
         await TestEmptyGroup();
+        await TestSceneStep();
+        await TestSceneWithoutParentAndCancel();
+        await TestSpawnStep();
     }
 
     private static void WriteResources()
@@ -54,6 +62,22 @@ public partial class Test : FeatureTest
         ResourceSaver.Save(texture, TexturePath);
         var curve = new Curve();
         ResourceSaver.Save(curve, CurvePath);
+        // A scene of a root and SceneChildren children, every child in a group.
+        var sceneRoot = new Node();
+        sceneRoot.Name = "Root";
+        for (int index = 0; index < SceneChildren; index++)
+        {
+            var child = new Node();
+            child.Name = $"Child{index}";
+            child.AddToGroup("load_request_built", true);
+            sceneRoot.AddChild(child);
+            child.Owner = sceneRoot;
+        }
+        var packed = new PackedScene();
+        packed.Pack(sceneRoot);
+        ResourceSaver.Save(packed, ScenePath);
+        sceneRoot.Free();
+        packed.Dispose();
         // These wrappers are objects of this test (not returned by an engine getter): release them,
         // so nothing stays in the resource cache and the dependency counts as a file.
         texture.Dispose();
@@ -151,8 +175,10 @@ public partial class Test : FeatureTest
         ExpectCount((long)LoadRequest.Kind.Resource, 1, "Kind.Resource");
         ExpectCount((long)LoadRequest.Kind.Manifest, 2, "Kind.Manifest");
         ExpectCount((long)LoadRequest.Kind.Preloads, 3, "Kind.Preloads");
+        ExpectCount((long)LoadRequest.Kind.Scene, 5, "Kind.Scene");
+        ExpectCount((long)LoadRequest.Kind.Spawn, 6, "Kind.Spawn");
         ExpectCount((long)LoadRequest.Kind.Custom, 4, "Kind.Custom");
-        ExpectCount((long)LoadRequest.Kind.Max, 5, "Kind.Max");
+        ExpectCount((long)LoadRequest.Kind.Max, 7, "Kind.Max");
         ExpectCount((long)LoadRequest.State.Idle, 0, "State.Idle");
         ExpectCount((long)LoadRequest.State.Running, 1, "State.Running");
         ExpectCount((long)LoadRequest.State.Finished, 2, "State.Finished");
@@ -495,5 +521,152 @@ public partial class Test : FeatureTest
         ExpectCount(_finishedCount, 1, "Finished is emitted when there is nothing to load");
         Expect(Approx(group.GetRatio(), 1.0), "a finished group without units has ratio 1.0");
         Unwatch();
+    }
+
+    private void SetupUnit(Node node, int index)
+    {
+        _setupOutsideTree = _setupOutsideTree && !node.IsInsideTree();
+        node.Name = $"Unit{index}";
+        _setupIndices.Add(index);
+    }
+
+    private async Task TestSceneStep()
+    {
+        ExpectCount((long)ProjectSettings.GetSetting(BudgetSetting), 8, "the frame budget defaults to 8 ms");
+        ProjectSettings.SetSetting(BudgetSetting, 0);
+        var parent = new Node();
+        AddChild(parent);
+        var request = new LoadRequest();
+        LoadRequest arena = request.AddScene(ScenePath, parent, "arena");
+        ExpectEqual(arena.GetKind(), LoadRequest.Kind.Scene, "AddScene makes a scene step");
+        ExpectEqual(arena.GetName(), (StringName)"arena", "the scene step uses the given name");
+        Expect(arena.GetNode() == null, "GetNode is null before the scene is built");
+        Watch(request);
+        request.Start();
+        int slices = 0;
+        int previous = 0;
+        int frames = 0;
+        while (request.IsRunning() && frames < MaxFrames)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            int count = arena.GetCompletedCount();
+            if (count > previous)
+            {
+                slices++;
+            }
+            previous = count;
+            frames++;
+        }
+        Expect(request.IsFinished(), "the scene step finished");
+        ExpectCount(_finishedCount, 1, "Finished was emitted once");
+        Expect(slices >= SceneChildren + 1, "budget 0: one node per frame");
+        ExpectCount(arena.GetTotalCount(), 1 + SceneChildren + 1, "GetTotalCount: the file and the nodes");
+        ExpectCount(arena.GetCompletedCount(), 1 + SceneChildren + 1, "GetCompletedCount: the file and the nodes");
+        Expect(IsMonotonic(_ratios), "GetRatio is monotonic while the scene is built");
+        Expect(Approx(request.GetRatio(), 1.0), "the finished scene step has ratio 1.0");
+        Node built = arena.GetNode();
+        Expect(built != null, "GetNode returns the built root");
+        if (built != null)
+        {
+            Expect(built.GetParent() == parent, "the root was added to the parent");
+            ExpectCount(built.GetChildCount(), SceneChildren, "every child was built");
+            ExpectEqual(built.SceneFilePath, ScenePath, "the root has the scene file path");
+            Expect(built.GetNode("Child0").Owner == built, "the children are owned by the root");
+        }
+        ExpectCount(GetTree().GetNodesInGroup("load_request_built").Count, SceneChildren, "the groups of the scene are set");
+        Expect(request.GetResource(ScenePath) is PackedScene, "GetResource returns the PackedScene");
+        ProjectSettings.SetSetting(BudgetSetting, 8);
+        parent.Free();
+        Unwatch();
+    }
+
+    private async Task TestSceneWithoutParentAndCancel()
+    {
+        var orphan = new LoadRequest();
+        LoadRequest step = orphan.AddScene(ScenePath);
+        orphan.Start();
+        await Wait(orphan);
+        Expect(orphan.IsFinished(), "a scene step without a parent finished");
+        Node root = step.GetNode();
+        Expect(root != null && root.GetParent() == null, "without a parent the root stays outside the tree");
+        root?.Free();
+        Expect(step.GetNode() == null, "GetNode is null after the root was freed");
+
+        ProjectSettings.SetSetting(BudgetSetting, 0);
+        var parent = new Node();
+        AddChild(parent);
+        var canceled = new LoadRequest();
+        LoadRequest canceledStep = canceled.AddScene(ScenePath, parent);
+        canceled.Start();
+        int frames = 0;
+        while (canceledStep.GetCompletedCount() < 3 && frames < MaxFrames)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            frames++;
+        }
+        canceled.Cancel();
+        await Frames(3);
+        ExpectEqual(canceled.GetState(), LoadRequest.State.Canceled, "Cancel while building");
+        ExpectCount(parent.GetChildCount(), 0, "a canceled scene is not added");
+        Expect(canceledStep.GetNode() == null, "a canceled scene step has no node");
+        ProjectSettings.SetSetting(BudgetSetting, 8);
+        parent.Free();
+    }
+
+    private async Task TestSpawnStep()
+    {
+        ProjectSettings.SetSetting(BudgetSetting, 0);
+        var unit = new PackedScene();
+        var unitRoot = new Node();
+        unit.Pack(unitRoot);
+        unitRoot.Free();
+        var parent = new Node();
+        AddChild(parent);
+        _setupIndices.Clear();
+        _setupOutsideTree = true;
+        var request = new LoadRequest();
+        LoadRequest spawn = request.AddSpawn(unit, 20, parent, Callable.From<Node, int>(SetupUnit), "units");
+        ExpectEqual(spawn.GetKind(), LoadRequest.Kind.Spawn, "AddSpawn makes a spawn step");
+        ExpectCount(spawn.GetTotalCount(), 20, "GetTotalCount of a spawn step is the count");
+        Watch(request);
+        request.Start();
+        int frames = 0;
+        bool inStep = true;
+        while (spawn.IsRunning() && frames < MaxFrames)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            inStep = inStep && parent.GetChildCount() == spawn.GetCompletedCount();
+            frames++;
+        }
+        Expect(request.IsFinished(), "the spawn step finished");
+        Expect(inStep, "each instance is added as it is built");
+        Expect(frames >= 20, "budget 0: one instance per frame");
+        ExpectCount(spawn.GetCompletedCount(), 20, "GetCompletedCount counts the instances");
+        ExpectCount(_setupIndices.Count, 20, "setup was called for every instance");
+        Expect(_setupIndices.Count == 20 && _setupIndices[19] == 19, "setup gets the index");
+        Expect(_setupOutsideTree, "setup runs before AddChild");
+        Expect(parent.GetNodeOrNull("Unit19") != null, "setup can name the instance");
+        Expect(spawn.GetNode() == null, "GetNode is null for a spawn step");
+        Expect(IsMonotonic(_ratios), "GetRatio is monotonic while spawning");
+        Unwatch();
+
+        var canceled = new LoadRequest();
+        canceled.AddSpawn(unit, 1000, parent);
+        canceled.Start();
+        await Frames(3);
+        canceled.Cancel();
+        await Frames(1);
+        int after = parent.GetChildCount();
+        await Frames(3);
+        ExpectCount(parent.GetChildCount(), after, "Cancel stops the spawning");
+        Expect(after < 1020, "the canceled spawn stopped early");
+
+        var empty = new LoadRequest();
+        empty.AddSpawn(unit, 0, parent);
+        empty.Start();
+        await Wait(empty);
+        Expect(empty.IsFinished(), "a spawn of 0 instances finishes at once");
+        ProjectSettings.SetSetting(BudgetSetting, 8);
+        parent.Free();
     }
 }
