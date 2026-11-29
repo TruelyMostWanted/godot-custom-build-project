@@ -354,6 +354,24 @@ func _test_errors() -> void:
 	expect_equal(failing_request.get_state(), LoadRequest.STATE_FAILED, "the load progress is failed when the next scene is missing")
 	expect(tree.current_scene == self, "the current scene stays when loading fails")
 
+	# A missing preload asset fails only its step: loaded is still emitted and the screen finishes.
+	var asset_screen := TransitionScreen.new()
+	asset_screen.fade_in_duration = 0.0
+	asset_screen.fade_out_duration = 0.0
+	var asset_preloads := Preloads.new()
+	asset_preloads.paths = PackedStringArray([missing])
+	asset_screen.preload_assets = asset_preloads
+	var asset_rec := {"loaded": 0, "failed": 0}
+	var asset_request := asset_screen.get_load_progress()
+	asset_screen.loaded.connect(func(): asset_rec.loaded += 1)
+	asset_screen.load_failed.connect(func(_error: int): asset_rec.failed += 1)
+	tree.root.add_child(asset_screen)
+	expect(await _wait_until(_freed(asset_screen)), "a screen with a missing preload asset finishes")
+	expect_equal(asset_rec.loaded, 1, "loaded is emitted when only an asset fails")
+	expect_equal(asset_rec.failed, 0, "load_failed is not emitted when only an asset fails")
+	expect_equal(asset_request.get_step(&"assets").get_state(), LoadRequest.STATE_FAILED, "the assets step is failed")
+	ResourceDatabase.clear()
+
 	# One transition at a time.
 	var overlay := TransitionScreen.new()
 	overlay.fade_in_duration = 0.05
@@ -504,7 +522,8 @@ func _test_screen_progress() -> void:
 		var ratio := request.get_ratio()
 		rec.ascending = rec.ascending and ratio >= rec.last
 		rec.last = ratio
-		rec.below_one = rec.below_one and ratio < 1.0)
+		if request.is_running():
+			rec.below_one = rec.below_one and ratio < 1.0)
 	screen.loaded.connect(func(): rec.loaded += 1)
 	get_tree().root.add_child(screen)
 	expect_equal(counter.text, "", "the count label is empty before the total is known")

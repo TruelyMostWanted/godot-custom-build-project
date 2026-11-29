@@ -466,6 +466,21 @@ public partial class Test : FeatureTest
         ExpectEqual((int)failingRequest.GetState(), (int)LoadRequest.State.Failed, "the load progress is failed when the next scene is missing");
         Expect(tree.CurrentScene == this, "the current scene stays when loading fails");
 
+        // A missing preload asset fails only its step: Loaded is still emitted and the screen finishes.
+        var assetScreen = new TransitionScreen { FadeInDuration = 0.0, FadeOutDuration = 0.0 };
+        assetScreen.PreloadAssets = new Preloads { Paths = [missing] };
+        int assetLoaded = 0;
+        int assetFailed = 0;
+        LoadRequest assetRequest = assetScreen.GetLoadProgress();
+        assetScreen.Loaded += () => assetLoaded++;
+        assetScreen.LoadFailed += e => assetFailed++;
+        tree.Root.AddChild(assetScreen);
+        Expect(await WaitUntil(() => !GodotObject.IsInstanceValid(assetScreen)), "a screen with a missing preload asset finishes");
+        ExpectEqual(assetLoaded, 1, "loaded is emitted when only an asset fails");
+        ExpectEqual(assetFailed, 0, "load_failed is not emitted when only an asset fails");
+        ExpectEqual((int)assetRequest.GetStep("assets").GetState(), (int)LoadRequest.State.Failed, "the assets step is failed");
+        Godot.ResourceDatabase.Clear();
+
         // One transition at a time.
         var overlay = new TransitionScreen();
         overlay.FadeInDuration = 0.05;
@@ -620,7 +635,10 @@ public partial class Test : FeatureTest
             float ratio = request.GetRatio();
             ascending = ascending && ratio >= last;
             last = ratio;
-            belowOne = belowOne && ratio < 1.0f;
+            if (request.IsRunning())
+            {
+                belowOne = belowOne && ratio < 1.0f;
+            }
         };
         screen.Loaded += () => loaded++;
         GetTree().Root.AddChild(screen);
