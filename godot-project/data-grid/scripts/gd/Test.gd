@@ -1,5 +1,5 @@
 extends FeatureTest
-## Full API test of Data Grid (DataGrid, plus DataTable.get_sorted_rows). Same tests as scripts/cs/Test.cs.
+## Full API test of DataTableGrid (DataTableGrid, plus DataTable.get_sorted_rows). Same tests as scripts/cs/Test.cs.
 
 
 class ReversedTable extends DataTable:
@@ -22,7 +22,7 @@ func _make_table(rows: int) -> DataTable:
 
 func _run_tests() -> void:
 	var table := _make_table(1000)
-	var grid := DataGrid.new()
+	var grid := DataTableGrid.new()
 	grid.size = Vector2(400, 300)
 	grid.table = table
 	add_child(grid)
@@ -34,10 +34,10 @@ func _run_tests() -> void:
 	expect(grid.row_numbers_visible, "row numbers visible by default")
 	expect(grid.column_titles_visible, "column titles visible by default")
 	expect(grid.column_types_visible, "column types visible by default")
-	expect(grid.select_mode == DataGrid.SELECT_MODE_ROWS, "SELECT_MODE_ROWS by default")
-	expect(grid.sort_column == DataGrid.SORT_COLUMN_NONE, "unsorted by default")
+	expect(grid.select_mode == DataTableGrid.SELECT_MODE_ROWS, "SELECT_MODE_ROWS by default")
+	expect(grid.sort_column == DataTableGrid.SORT_COLUMN_NONE, "unsorted by default")
 	expect(grid.sort_order == DataTable.SORT_ORDER_ASCENDING, "ascending by default")
-	expect(DataGrid.SORT_COLUMN_NONE == -1, "SORT_COLUMN_NONE is -1")
+	expect(DataTableGrid.SORT_COLUMN_NONE == -1, "SORT_COLUMN_NONE is -1")
 
 	# View mapping.
 	expect(grid.get_table_row(10) == 10, "identity without sorting")
@@ -47,7 +47,7 @@ func _run_tests() -> void:
 	expect(table.get_sorted_rows(0)[0] == 999, "DataTable.get_sorted_rows gives the same order")
 	grid.sort_order = DataTable.SORT_ORDER_DESCENDING
 	expect(grid.get_table_row(0) == 0, "descending puts id 1000 first")
-	grid.sort_column = DataGrid.SORT_COLUMN_NONE
+	grid.sort_column = DataTableGrid.SORT_COLUMN_NONE
 
 	# Columns.
 	grid.set_column_width(1, 150)
@@ -68,13 +68,13 @@ func _run_tests() -> void:
 	expect(grid.is_row_selected(5), "its row is selected")
 	grid.select_row(7, false)
 	expect(grid.get_selected_rows() == PackedInt32Array([5, 7]), "rows added to the selection")
-	grid.select_mode = DataGrid.SELECT_MODE_CELLS
+	grid.select_mode = DataTableGrid.SELECT_MODE_CELLS
 	grid.select_row(3)
 	expect(grid.get_selected_rows() == PackedInt32Array([3]), "cells mode selects the cells of row 3")
 	grid.deselect_all()
 	expect(grid.get_selected_rows().is_empty(), "nothing selected")
 	expect(changes[0] >= 4, "selection_changed emitted")
-	grid.select_mode = DataGrid.SELECT_MODE_ROWS
+	grid.select_mode = DataTableGrid.SELECT_MODE_ROWS
 
 	# Selection follows inserted and removed rows.
 	grid.select_row(10)

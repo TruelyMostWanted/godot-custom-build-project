@@ -23,6 +23,7 @@ func _run_tests() -> void:
 	_test_bulk_rows()
 	_test_find_row()
 	_test_create_from_class()
+	_test_table_grid()
 
 
 func _make_units() -> DataTable:
@@ -304,6 +305,52 @@ func _test_create_from_class() -> void:
 	table.schema = from_array
 	table.add_row({ "id": 1, "name": "Archer", "hp": 40 })
 	expect_equal(table.get_cell(0, 2), 40, "a table of the class keeps its cells")
+
+
+func _test_table_grid() -> void:
+	var table := _make_units()
+	var grid := DataTableGrid.new()
+	grid.size = Vector2(400, 300)
+	grid.table = table
+	add_child(grid)
+
+	# Header editing.
+	expect_equal(grid.column_edit, DataTableGrid.COLUMN_EDIT_RESIZE, "only resizing by default")
+	expect(not grid.apply_column_edit(1, DataTableGrid.COLUMN_ACTION_RENAME, "title"), "rename refused without COLUMN_EDIT_RENAME")
+	grid.column_edit = DataTableGrid.COLUMN_EDIT_RENAME | DataTableGrid.COLUMN_EDIT_RETYPE
+	expect(grid.apply_column_edit(1, DataTableGrid.COLUMN_ACTION_RENAME, "title"), "rename applies")
+	expect_equal(table.get_column_name(1), &"title", "rename changes the table")
+	expect(not grid.apply_column_edit(1, DataTableGrid.COLUMN_ACTION_RENAME, "id"), "a name the table has is refused")
+	expect(not grid.apply_column_edit(1, DataTableGrid.COLUMN_ACTION_RENAME, ""), "an empty name is refused")
+	expect(not grid.apply_column_edit(2, DataTableGrid.COLUMN_ACTION_INSERT), "insert needs COLUMN_EDIT_STRUCTURE")
+	expect(grid.apply_column_edit(2, DataTableGrid.COLUMN_ACTION_RETYPE, TYPE_STRING), "retype applies")
+	expect_equal(table.get_column_type(2), TYPE_STRING, "retype changes the table")
+	expect(not grid.apply_column_edit(2, DataTableGrid.COLUMN_ACTION_RETYPE, TYPE_STRING), "the same type is refused")
+
+	# Filter.
+	expect_equal(grid.get_shown_row_count(), 3, "every row shown without a filter")
+	grid.set_filter("ight", table.find_column(&"title"))
+	expect_equal(grid.get_shown_row_count(), 1, "the filter shows the matching rows")
+	expect_equal(grid.get_view_row(1), 0, "the matching row gets the first view row")
+	expect_equal(grid.get_view_row(0), -1, "a row hidden by the filter has no view row")
+	grid.filter_text = ""
+	expect_equal(grid.get_shown_row_count(), 3, "an empty filter shows every row again")
+
+	# Selection without selection.
+	grid.select_mode = DataTableGrid.SELECT_MODE_NONE
+	expect_equal(grid.select_mode, DataTableGrid.SELECT_MODE_NONE, "SELECT_MODE_NONE set")
+	grid.select_mode = DataTableGrid.SELECT_MODE_ROWS
+
+	# Enum column: an OptionButton is the editor.
+	table.add_column(&"rank", TYPE_STRING)
+	table.schema.get_column(&"rank").set_enum_values(["bronze", "silver", "gold"])
+	var rank_column := table.find_column(&"rank")
+	expect(grid.edit_cell(0, rank_column), "an enum column opens an editor")
+	grid.submit_cell_edit("gold")
+	expect_equal(table.get_cell(0, rank_column), "gold", "the enum value is written")
+	expect(not grid.is_editing(), "submit closes the editor")
+
+	grid.queue_free()
 
 
 # A table whose cells live in a script: one Dictionary per row, column index -> value.

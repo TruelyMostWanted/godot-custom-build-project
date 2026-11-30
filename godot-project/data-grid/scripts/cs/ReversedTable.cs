@@ -1,6 +1,6 @@
 using Godot;
 
-namespace TruelyInteractive.DataGridGuide;
+namespace TruelyInteractive.DataTableGridGuide;
 
 /// <summary>A table that sorts itself: returns the rows in reverse order. Used by Test.cs.</summary>
 public partial class ReversedTable : DataTable

@@ -32,7 +32,51 @@ public partial class Test : FeatureTest
         TestBulkRows();
         TestFindRow();
         TestCreateFromClass();
+        TestTableGrid();
         return Task.CompletedTask;
+    }
+
+    private void TestTableGrid()
+    {
+        var table = MakeUnits();
+        var grid = new DataTableGrid();
+        grid.Size = new Vector2(400, 300);
+        grid.Table = table;
+        AddChild(grid);
+
+        ExpectEqual(grid.ColumnEdit, DataTableGrid.ColumnEditEnum.Resize, "only resizing by default");
+        Expect(!grid.ApplyColumnEdit(1, DataTableGrid.ColumnAction.Rename, "title"), "rename refused without ColumnEditEnum.Rename");
+        grid.ColumnEdit = DataTableGrid.ColumnEditEnum.Rename | DataTableGrid.ColumnEditEnum.Retype;
+        Expect(grid.ApplyColumnEdit(1, DataTableGrid.ColumnAction.Rename, "title"), "rename applies");
+        ExpectEqual(table.GetColumnName(1).ToString(), "title", "rename changes the table");
+        Expect(!grid.ApplyColumnEdit(1, DataTableGrid.ColumnAction.Rename, "id"), "a name the table has is refused");
+        Expect(!grid.ApplyColumnEdit(1, DataTableGrid.ColumnAction.Rename, ""), "an empty name is refused");
+        Expect(!grid.ApplyColumnEdit(2, DataTableGrid.ColumnAction.Insert), "insert needs ColumnEditEnum.Structure");
+        Expect(grid.ApplyColumnEdit(2, DataTableGrid.ColumnAction.Retype, (long)Variant.Type.String), "retype applies");
+        ExpectEqual(table.GetColumnType(2), Variant.Type.String, "retype changes the table");
+        Expect(!grid.ApplyColumnEdit(2, DataTableGrid.ColumnAction.Retype, (long)Variant.Type.String), "the same type is refused");
+
+        ExpectEqual(grid.GetShownRowCount(), 3, "every row shown without a filter");
+        grid.SetFilter("ight", table.FindColumn("title"));
+        ExpectEqual(grid.GetShownRowCount(), 1, "the filter shows the matching rows");
+        ExpectEqual(grid.GetViewRow(1), 0, "the matching row gets the first view row");
+        ExpectEqual(grid.GetViewRow(0), -1, "a row hidden by the filter has no view row");
+        grid.FilterText = "";
+        ExpectEqual(grid.GetShownRowCount(), 3, "an empty filter shows every row again");
+
+        grid.SelectMode = DataTableGrid.SelectModeEnum.None;
+        ExpectEqual(grid.SelectMode, DataTableGrid.SelectModeEnum.None, "SelectModeEnum.None set");
+        grid.SelectMode = DataTableGrid.SelectModeEnum.Rows;
+
+        table.AddColumn("rank", Variant.Type.String);
+        table.Schema.GetColumn("rank").SetEnumValues(new[] { "bronze", "silver", "gold" });
+        int rankColumn = table.FindColumn("rank");
+        Expect(grid.EditCell(0, rankColumn), "an enum column opens an editor");
+        grid.SubmitCellEdit("gold");
+        Expect(table.GetCell(0, rankColumn).AsString() == "gold", "the enum value is written");
+        Expect(!grid.IsEditing(), "submit closes the editor");
+
+        grid.QueueFree();
     }
 
     private static DataTable MakeUnits()
