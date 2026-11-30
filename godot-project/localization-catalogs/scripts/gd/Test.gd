@@ -276,3 +276,6 @@ func _test_data_table() -> void:
 	expect(resources.to_data_table().find_column(&"type") == 2, "a resource catalog has the column type instead of plural")
 	var no_key := DataTable.new()
 	expect_equal(catalog.set_from_data_table(no_key), ERR_INVALID_DATA, "set_from_data_table needs a key column")
+	table.add_row({ "key": "HELLO", "en": "again" })
+	expect_equal(catalog.set_from_data_table(table), ERR_INVALID_DATA, "set_from_data_table rejects a key twice")
+	expect_equal(catalog.key_count, 5, "set_from_data_table changes nothing when it rejects the table")

@@ -104,6 +104,9 @@ public partial class Test : FeatureTest
         resources.SetExpectedType("icon", "Texture2D");
         ExpectEqual(resources.ToDataTable().FindColumn("type"), 2, "a resource catalog has the column type instead of plural");
         ExpectEqual(catalog.SetFromDataTable(new DataTable()), Error.InvalidData, "SetFromDataTable needs a key column");
+        table.AddRow(new Godot.Collections.Dictionary { { "key", "HELLO" }, { "en", "again" } });
+        ExpectEqual(catalog.SetFromDataTable(table), Error.InvalidData, "SetFromDataTable rejects a key twice");
+        ExpectEqual(catalog.KeyCount, 5, "SetFromDataTable changes nothing when it rejects the table");
     }
 
     private void TestCsvRules()
