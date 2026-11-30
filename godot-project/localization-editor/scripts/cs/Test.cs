@@ -187,34 +187,34 @@ public partial class Test : FeatureTest
     private void TestValidate()
     {
         TextLocalizationCatalog catalog = Catalog();
-        DataValidation result = catalog.Validate();
+        DataTableValidation result = catalog.Validate();
         ExpectEqual(result.GetIssueCount(), 1, "Validate finds the one missing text");
-        ExpectEqual(result.GetIssueKind(0), DataValidation.IssueKind.EmptyRequired, "a missing text is IssueKind.EmptyRequired");
+        ExpectEqual(result.GetIssueKind(0), DataTableValidation.IssueKind.EmptyRequired, "a missing text is IssueKind.EmptyRequired");
         ExpectEqual(result.GetIssueRow(0), catalog.FindKey("BYE"), "the issue row is the row of the key");
         ExpectEqual(result.GetIssueColumn(0), 1, "the issue column is the locale index");
-        ExpectEqual(result.GetIssueField(0), new StringName("de"), "the issue field is the locale");
+        ExpectEqual(result.GetIssueColumnName(0), new StringName("de"), "the issue field is the locale");
         ExpectEqual(result.GetIssuePath(0), "BYE", "the issue path is the key");
         ExpectEqual(catalog.LoadFromText(DuplicateCsv, ResourceTextSerializer.Format.Csv), Error.Ok, "a CSV with a duplicate key loads");
         ExpectEqual(catalog.KeyCount, 2, "duplicate keys are merged");
         result = catalog.Validate();
         ExpectEqual(result.GetIssueCount(), 3, "Validate finds the duplicate and two missing texts");
-        ExpectEqual(result.GetIssueKind(0), DataValidation.IssueKind.DuplicateKey, "the duplicate comes first as IssueKind.DuplicateKey");
+        ExpectEqual(result.GetIssueKind(0), DataTableValidation.IssueKind.DuplicateKey, "the duplicate comes first as IssueKind.DuplicateKey");
         catalog.Clear();
         Expect(catalog.Validate().IsValid(), "Clear forgets the duplicates of the last load");
         var invalid = new TextLocalizationCatalog();
         invalid.SetText("A", "qqq", "a");
         result = invalid.Validate();
-        ExpectEqual(result.GetIssueKind(0), DataValidation.IssueKind.InvalidLocale, "an unknown locale is IssueKind.InvalidLocale");
+        ExpectEqual(result.GetIssueKind(0), DataTableValidation.IssueKind.InvalidLocale, "an unknown locale is IssueKind.InvalidLocale");
     }
 
     private void TestValidateOptions()
     {
         var catalog = new TextLocalizationCatalog();
         catalog.LoadFromText(EmptyCsv, ResourceTextSerializer.Format.Csv);
-        var options = new DataValidationOptions { StopOnFirst = true };
+        var options = new DataTableValidationOptions { StopOnFirst = true };
         ExpectEqual(catalog.Validate(options).GetIssueCount(), 1, "StopOnFirst gives one issue");
         ExpectEqual(catalog.Validate().GetIssueCount(), 4, "the default options give all 4 issues");
-        var limited = new DataValidationOptions { MaxIssues = 2 };
+        var limited = new DataTableValidationOptions { MaxIssues = 2 };
         ExpectEqual(catalog.Validate(limited).GetIssueCount(), 2, "MaxIssues limits the issues");
     }
 
@@ -223,7 +223,7 @@ public partial class Test : FeatureTest
         string csvPath = DataDir + "/lines.csv";
         Write(csvPath, LinesCsv);
         var catalog = ResourceLoader.Load<TextLocalizationCatalog>(csvPath, "TextLocalizationCatalog", ResourceLoader.CacheMode.Ignore);
-        DataValidation result = catalog.Validate();
+        DataTableValidation result = catalog.Validate();
         ExpectEqual(result.GetIssueCount(), 2, "CSV lines: two issues");
         ExpectEqual(result.GetIssuePath(0), "APPLE", "CSV lines: the first issue is APPLE");
         ExpectEqual(result.GetIssueLine(0), 4, "CSV lines: APPLE is on line 4, after a quoted line break");
@@ -235,7 +235,7 @@ public partial class Test : FeatureTest
         ExpectEqual(result.GetIssueLine(0), 6, "JSON lines: B is on line 6");
         var textCatalog = new TextLocalizationCatalog();
         textCatalog.LoadFromText(LinesCsv, ResourceTextSerializer.Format.Csv);
-        ExpectEqual((long)textCatalog.Validate().GetIssueLine(0), DataValidation.PositionNone, "a catalog from LoadFromText has no lines");
+        ExpectEqual((long)textCatalog.Validate().GetIssueLine(0), DataTableValidation.PositionNone, "a catalog from LoadFromText has no lines");
     }
 
     private void TestDelimiters()

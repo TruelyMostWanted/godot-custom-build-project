@@ -34,7 +34,7 @@ func _on_request_completed(_result: int, code: int, _headers: PackedStringArray,
 	var data: Variant = JSON.parse_string(body.get_string_from_utf8())
 	if code != 200 or data == null:
 		return
-	var schema := load("res://json/resources/enemies_schema.tres") as DataSchema
+	var schema := load("res://json/resources/enemies_schema.tres") as DataTableSchema
 	var check := schema.validate(data)
 	if not check.is_valid():
 		push_warning(check.get_issue_message(0))

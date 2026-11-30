@@ -162,34 +162,34 @@ func _test_note_files() -> void:
 
 func _test_validate() -> void:
 	var catalog: TextLocalizationCatalog = _catalog()
-	var result: DataValidation = catalog.validate()
+	var result: DataTableValidation = catalog.validate()
 	expect_equal(result.get_issue_count(), 1, "validate finds the one missing text")
-	expect_equal(result.get_issue_kind(0), DataValidation.ISSUE_KIND_EMPTY_REQUIRED, "a missing text is ISSUE_KIND_EMPTY_REQUIRED")
+	expect_equal(result.get_issue_kind(0), DataTableValidation.ISSUE_KIND_EMPTY_REQUIRED, "a missing text is ISSUE_KIND_EMPTY_REQUIRED")
 	expect_equal(result.get_issue_row(0), catalog.find_key(&"BYE"), "the issue row is the row of the key")
 	expect_equal(result.get_issue_column(0), 1, "the issue column is the locale index")
-	expect_equal(result.get_issue_field(0), &"de", "the issue field is the locale")
+	expect_equal(result.get_issue_column_name(0), &"de", "the issue field is the locale")
 	expect_equal(result.get_issue_path(0), "BYE", "the issue path is the key")
 	expect_equal(catalog.load_from_text(DUPLICATE_CSV, ResourceTextSerializer.FORMAT_CSV), OK, "a CSV with a duplicate key loads")
 	expect_equal(catalog.key_count, 2, "duplicate keys are merged")
 	result = catalog.validate()
 	expect_equal(result.get_issue_count(), 3, "validate finds the duplicate and two missing texts")
-	expect_equal(result.get_issue_kind(0), DataValidation.ISSUE_KIND_DUPLICATE_KEY, "the duplicate comes first as ISSUE_KIND_DUPLICATE_KEY")
+	expect_equal(result.get_issue_kind(0), DataTableValidation.ISSUE_KIND_DUPLICATE_KEY, "the duplicate comes first as ISSUE_KIND_DUPLICATE_KEY")
 	catalog.clear()
 	expect(catalog.validate().is_valid(), "clear forgets the duplicates of the last load")
 	var invalid := TextLocalizationCatalog.new()
 	invalid.set_text(&"A", "qqq", "a")
 	result = invalid.validate()
-	expect_equal(result.get_issue_kind(0), DataValidation.ISSUE_KIND_INVALID_LOCALE, "an unknown locale is ISSUE_KIND_INVALID_LOCALE")
+	expect_equal(result.get_issue_kind(0), DataTableValidation.ISSUE_KIND_INVALID_LOCALE, "an unknown locale is ISSUE_KIND_INVALID_LOCALE")
 
 
 func _test_validate_options() -> void:
 	var catalog := TextLocalizationCatalog.new()
 	catalog.load_from_text(EMPTY_CSV, ResourceTextSerializer.FORMAT_CSV)
-	var options := DataValidationOptions.new()
+	var options := DataTableValidationOptions.new()
 	options.stop_on_first = true
 	expect_equal(catalog.validate(options).get_issue_count(), 1, "stop_on_first gives one issue")
 	expect_equal(catalog.validate().get_issue_count(), 4, "the default options give all 4 issues")
-	var limited := DataValidationOptions.new()
+	var limited := DataTableValidationOptions.new()
 	limited.max_issues = 2
 	expect_equal(catalog.validate(limited).get_issue_count(), 2, "max_issues limits the issues")
 
@@ -198,7 +198,7 @@ func _test_validate_lines() -> void:
 	var csv_path: String = DATA_DIR + "/lines.csv"
 	_write(csv_path, LINES_CSV)
 	var catalog: TextLocalizationCatalog = ResourceLoader.load(csv_path, "TextLocalizationCatalog", ResourceLoader.CACHE_MODE_IGNORE)
-	var result: DataValidation = catalog.validate()
+	var result: DataTableValidation = catalog.validate()
 	expect_equal(result.get_issue_count(), 2, "CSV lines: two issues")
 	expect_equal(result.get_issue_path(0), "APPLE", "CSV lines: the first issue is APPLE")
 	expect_equal(result.get_issue_line(0), 4, "CSV lines: APPLE is on line 4, after a quoted line break")
@@ -210,7 +210,7 @@ func _test_validate_lines() -> void:
 	expect_equal(result.get_issue_line(0), 6, "JSON lines: B is on line 6")
 	var text_catalog := TextLocalizationCatalog.new()
 	text_catalog.load_from_text(LINES_CSV, ResourceTextSerializer.FORMAT_CSV)
-	expect_equal(text_catalog.validate().get_issue_line(0), DataValidation.POSITION_NONE, "a catalog from load_from_text has no lines")
+	expect_equal(text_catalog.validate().get_issue_line(0), DataTableValidation.POSITION_NONE, "a catalog from load_from_text has no lines")
 
 
 func _test_delimiters() -> void:

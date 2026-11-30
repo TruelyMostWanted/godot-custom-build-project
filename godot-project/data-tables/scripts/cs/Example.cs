@@ -32,7 +32,7 @@ public partial class Example : Node
         GD.Print("Knight row: ", knight);
 
         // Read a whole column.
-        long[] hpValues = units.GetColumn(hpColumn).AsInt64Array();
+        long[] hpValues = units.GetColumnValues(hpColumn).AsInt64Array();
         GD.Print("All hp: ", string.Join(", ", hpValues));
 
         // React to changes.
@@ -45,19 +45,19 @@ public partial class Example : Node
         int[] strong = units.FindRows(hpColumn, 45);
         GD.Print("Rows with 45 hp: ", string.Join(", ", strong));
         units.SortRows(hpColumn, DataTable.SortOrder.Descending);
-        GD.Print("Names by hp: ", string.Join(", ", units.GetColumn(units.FindColumn("name")).AsStringArray()));
+        GD.Print("Names by hp: ", string.Join(", ", units.GetColumnValues(units.FindColumn("name")).AsStringArray()));
 
         // Validate with the rules of the columns.
-        DataField hpField = units.Schema.GetField("hp");
+        DataTableColumn hpField = units.Schema.GetColumn("hp");
         hpField.Required = true;
-        DataValidation validation = units.Validate();
+        DataTableValidation validation = units.Validate();
         GD.Print("Issues: ", validation.GetIssueCount());
 
         // Records (JSON, YAML, TOML).
         Array records = Json.ParseString("[{\"id\": 1, \"tags\": [\"fast\"]}, {\"id\": 2}]").AsGodotArray();
         DataTable fromJson = DataTable.CreateFromRecords(records);
         GD.Print("JSON columns: ", fromJson.GetColumnCount());
-        GD.Print("Back to JSON: ", Json.Stringify(fromJson.ToRecords()));
+        GD.Print("Back to JSON: ", Json.Stringify(fromJson.Rows));
 
         // CSV.
         Csv csv = units.ToCsv();
@@ -66,13 +66,24 @@ public partial class Example : Node
         GD.Print("CSV hp type: ", fromCsv.GetColumnType(fromCsv.FindColumn("hp")));
 
         // Share the columns between tables.
-        DataSchema shared = DataSchema.CreateFromDictionary(new Dictionary { { "id", (int)Variant.Type.Int }, { "name", (int)Variant.Type.String } });
+        DataTableSchema shared = DataTableSchema.CreateFromDictionary(new Dictionary { { "id", (int)Variant.Type.Int }, { "name", (int)Variant.Type.String } });
         var heroes = new DataTable();
         heroes.Schema = shared;
         var villains = new DataTable();
         villains.Schema = shared;
         heroes.AddColumn("level", Variant.Type.Int);
         GD.Print("Villain columns: ", villains.GetColumnCount());
+
+        // Names, bulk rows and find_row() by the key column.
+        units.TableName = "units";
+        units.RowName = "unit";
+        units.AddRows(new Array<Dictionary> { new Dictionary { { "id", 5 }, { "name", "Druid" } } });
+        units.Schema.KeyColumn = "id";
+        GD.Print("Row of id 2: ", units.FindRow(2));
+
+        // A schema from a class, also from an empty typed array.
+        DataTableSchema fromClass = DataTableSchema.CreateFromClass(new Array<UnitRecord>());
+        GD.Print("Class columns: ", fromClass.Columns.Count);
 
         GetTree().Quit();
     }

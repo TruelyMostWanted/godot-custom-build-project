@@ -26,7 +26,7 @@ func _data_check() -> void:
 	# CSV.new() and load(path) instead of load(): the engine prints a false "Resource file not found" for a Keep File CSV.
 	var units := CSV.new()
 	units.load("res://csv/resources/units.csv")
-	var schema := load("res://csv/resources/units_schema.tres") as DataSchema
+	var schema := load("res://csv/resources/units_schema.tres") as DataTableSchema
 	var result := units.validate(schema)
 	print("%d issues" % result.get_issue_count())
 	for i in result.get_issue_count():

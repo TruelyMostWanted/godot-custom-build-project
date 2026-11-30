@@ -61,9 +61,9 @@ func _test_parse_status() -> void:
 func _test_schema_status() -> void:
 	var units := CSV.new()
 	units.load(UNITS)
-	var schema := load(UNITS_SCHEMA) as DataSchema
+	var schema := load(UNITS_SCHEMA) as DataTableSchema
 	expect(UNITS.match(schema.file_patterns[0]), "units_schema.tres lists units.csv in file_patterns")
-	var result: DataValidation = units.validate(schema)
+	var result: DataTableValidation = units.validate(schema)
 	var lines := []
 	for i in result.get_issue_count():
 		lines.append("row %d, column %d: %s" % [result.get_issue_row(i), result.get_issue_column(i), result.get_issue_message(i)])

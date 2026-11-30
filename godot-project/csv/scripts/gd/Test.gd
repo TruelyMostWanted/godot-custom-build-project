@@ -181,8 +181,8 @@ func _test_clipboard() -> void:
 
 
 func _test_typed() -> void:
-	var schema := DataSchema.create_from_dictionary({ "id": TYPE_INT, "name": TYPE_STRING, "hp": TYPE_INT })
-	var hp_field: DataField = schema.get_field("hp")
+	var schema := DataTableSchema.create_from_dictionary({ "id": TYPE_INT, "name": TYPE_STRING, "hp": TYPE_INT })
+	var hp_field: DataTableColumn = schema.get_column("hp")
 	hp_field.default_value = 10
 	var csv := CSV.new()
 	csv.parse("id,name,hp\n1,Sword,20\n2,Axe,\n")
@@ -215,42 +215,42 @@ func _test_stringify() -> void:
 func _test_translation() -> void:
 	var ui := CSV.new()
 	expect_equal(ui.load(RES + "ui.csv"), OK, "load() of a translation CSV")
-	var check: DataValidation = ui.validate_translation()
+	var check: DataTableValidation = ui.validate_translation()
 	expect_equal(check.get_issue_count(), 3, "ui.csv: three missing translations, no other issue")
 	var missing := {}
 	for i in check.get_issue_count():
-		expect_equal(check.get_issue_kind(i), DataValidation.ISSUE_KIND_EMPTY_REQUIRED, "issue %d is a missing translation" % i)
-		var locale: String = check.get_issue_field(i)
+		expect_equal(check.get_issue_kind(i), DataTableValidation.ISSUE_KIND_EMPTY_REQUIRED, "issue %d is a missing translation" % i)
+		var locale: String = check.get_issue_column_name(i)
 		missing[locale] = missing.get(locale, 0) + 1
 	expect_equal(missing, { "fr": 2, "de": 1 }, "missing translations per locale, the _notes column is ignored")
 	ui.set_cell(1, 3, "Quitter")
 	ui.set_cell(2, 2, "Optionen")
 	ui.set_cell(2, 3, "Options")
-	var complete: DataValidation = ui.validate_translation()
+	var complete: DataTableValidation = ui.validate_translation()
 	expect(complete.is_valid(), "a complete translation table is valid")
-	var options := DataValidationOptions.new()
+	var options := DataTableValidationOptions.new()
 	options.stop_on_first = true
-	var first: DataValidation = CSV.new().validate_translation(options)
-	expect(first.get_issue_count() <= 1, "validate_translation() takes DataValidationOptions")
+	var first: DataTableValidation = CSV.new().validate_translation(options)
+	expect(first.get_issue_count() <= 1, "validate_translation() takes DataTableValidationOptions")
 
 
 func _test_translation_header() -> void:
 	var csv := CSV.new()
 	csv.parse("keys,en,,xx,?context,?context\nHI,Hi,,hi,,\nHI,Hello,,hello,,\nHI,Hey,,hey,formal,\n")
-	var check: DataValidation = csv.validate_translation()
+	var check: DataTableValidation = csv.validate_translation()
 	var kinds := {}
 	for i in check.get_issue_count():
 		var kind: int = check.get_issue_kind(i)
 		kinds[kind] = kinds.get(kind, 0) + 1
-	expect_equal(kinds.get(DataValidation.ISSUE_KIND_INVALID_LOCALE, 0), 2, "an empty and an unknown locale column")
-	expect_equal(kinds.get(DataValidation.ISSUE_KIND_DUPLICATE_KEY, 0), 2, "a second ?context column and a repeated key")
+	expect_equal(kinds.get(DataTableValidation.ISSUE_KIND_INVALID_LOCALE, 0), 2, "an empty and an unknown locale column")
+	expect_equal(kinds.get(DataTableValidation.ISSUE_KIND_DUPLICATE_KEY, 0), 2, "a second ?context column and a repeated key")
 
 	csv.parse("name,health,speed\nknight,100,4\n")
-	var data_check: DataValidation = csv.validate_translation()
+	var data_check: DataTableValidation = csv.validate_translation()
 	expect_equal(data_check.get_issue_count(), 3, "a data CSV: one issue per unknown locale column and one for the table")
 	expect_equal(data_check.get_invalid_rows(), PackedInt32Array(), "a data CSV gets no row checks")
-	expect_equal(data_check.get_issue_kind(2), DataValidation.ISSUE_KIND_INVALID_LOCALE, "the table issue is ISSUE_KIND_INVALID_LOCALE")
-	expect_equal(data_check.get_issue_column(2), DataValidation.POSITION_NONE, "the table issue has no column")
+	expect_equal(data_check.get_issue_kind(2), DataTableValidation.ISSUE_KIND_INVALID_LOCALE, "the table issue is ISSUE_KIND_INVALID_LOCALE")
+	expect_equal(data_check.get_issue_column(2), DataTableValidation.POSITION_NONE, "the table issue has no column")
 
 
 func _test_serialize() -> void:
