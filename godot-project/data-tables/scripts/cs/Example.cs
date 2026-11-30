@@ -59,11 +59,49 @@ public partial class Example : Node
         GD.Print("JSON columns: ", fromJson.GetColumnCount());
         GD.Print("Back to JSON: ", Json.Stringify(fromJson.Rows));
 
-        // CSV.
-        Csv csv = units.ToCsv();
-        GD.Print("CSV header: ", string.Join(", ", csv.Header));
-        DataTable fromCsv = DataTable.CreateFromCsv(csv, units.Schema);
-        GD.Print("CSV hp type: ", fromCsv.GetColumnType(fromCsv.FindColumn("hp")));
+        // Formats: save the same table in every format, then load it back.
+        var items = new DataTable();
+        items.TableName = "Items";
+        items.RowName = "Item";
+        items.AddColumn("Id", Variant.Type.Int);
+        items.AddColumn("Name", Variant.Type.String);
+        items.AddRow(new Dictionary { { "Id", 1 }, { "Name", "Sword" } });
+        items.AddRow(new Dictionary { { "Id", 2 }, { "Name", "Shield" } });
+        items.Save("user://items.json");
+        items.Save("user://items.csv");
+        items.Save("user://items.ini");
+        items.Save("user://items.xml");
+        items.Save("user://items.yaml");
+        items.Save("user://items.toml");
+        items.Save("user://items.db");
+        DataTable loaded = DataTable.LoadTable("user://items.yaml", items.Schema);
+        GD.Print("Loaded rows: ", loaded.GetRowCount());
+        DataTable csvTable = DataTable.LoadTable("user://items.csv");
+        GD.Print("CSV columns: ", csvTable.GetColumnCount());
+
+        // The same table as text, in each format.
+        GD.Print(items.ToText(DataTable.Format.Json));
+        GD.Print(items.ToText(DataTable.Format.Csv));
+        GD.Print(items.ToText(DataTable.Format.Ini));
+        GD.Print(items.ToText(DataTable.Format.Xml));
+        GD.Print(items.ToText(DataTable.Format.Yaml));
+        GD.Print(items.ToText(DataTable.Format.Toml));
+        GD.Print(items.ToText(DataTable.Format.Sqlite));
+
+        // A nested column does not fit CSV.
+        var stats = new DataTable();
+        stats.AddColumn("Id", Variant.Type.Int);
+        stats.AddColumn("Tags", Variant.Type.Array);
+        stats.AddRow(new Dictionary { { "Id", 1 }, { "Tags", new Array { "fast" } } });
+        GD.Print("Issue: ", stats.GetFormatIssue(DataTable.Format.Csv));
+
+        // A Key column writes a dictionary of records.
+        var weapons = new DataTable();
+        weapons.AddColumn("Key", Variant.Type.String);
+        weapons.AddColumn("Damage", Variant.Type.Int);
+        weapons.Schema.KeyColumn = "Key";
+        weapons.AddRow(new Dictionary { { "Key", "sword" }, { "Damage", 5 } });
+        GD.Print(weapons.ToText(DataTable.Format.Json));
 
         // Share the columns between tables.
         DataTableSchema shared = DataTableSchema.CreateFromDictionary(new Dictionary { { "id", (int)Variant.Type.Int }, { "name", (int)Variant.Type.String } });

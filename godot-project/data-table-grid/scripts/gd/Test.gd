@@ -2,14 +2,6 @@ extends FeatureTest
 ## Full API test of DataTableGrid (DataTableGrid, plus DataTable.get_sorted_rows). Same tests as scripts/cs/Test.cs.
 
 
-class ReversedTable extends DataTable:
-	func _get_sorted_rows(_column: int, _order: int) -> PackedInt32Array:
-		var rows := PackedInt32Array()
-		for row in get_row_count():
-			rows.append(get_row_count() - 1 - row)
-		return rows
-
-
 func _make_table(rows: int) -> DataTable:
 	var table := DataTable.new()
 	table.add_column(&"id", TYPE_INT)
@@ -117,13 +109,13 @@ func _run_tests() -> void:
 	grid.empty_clicked.emit(Vector2(10, 10), MOUSE_BUTTON_RIGHT)
 	expect(empty_clicks[0] == 1, "empty_clicked emitted")
 
-	# Custom storage sorting (DataTable._get_sorted_rows).
-	var reversed := ReversedTable.new()
-	reversed.add_column(&"id", TYPE_INT)
-	reversed.add_row({ "id": 1 })
-	reversed.add_row({ "id": 2 })
-	reversed.add_row({ "id": 3 })
-	expect(reversed.get_sorted_rows(0) == PackedInt32Array([2, 1, 0]), "get_sorted_rows uses the override")
+	# Sorted order of the rows as a view of the table.
+	var sorted := DataTable.new()
+	sorted.add_column(&"id", TYPE_INT)
+	sorted.add_row({ "id": 3 })
+	sorted.add_row({ "id": 1 })
+	sorted.add_row({ "id": 2 })
+	expect(sorted.get_sorted_rows(0) == PackedInt32Array([1, 2, 0]), "get_sorted_rows gives the ascending order")
 
 	# Scrolling.
 	grid.ensure_cell_visible(990, 1)

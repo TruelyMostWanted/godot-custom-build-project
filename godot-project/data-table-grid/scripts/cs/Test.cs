@@ -119,14 +119,14 @@ public partial class Test : FeatureTest
         grid.EmitSignal(DataTableGrid.SignalName.EmptyClicked, new Vector2(10, 10), (long)MouseButton.Right);
         Expect(emptyClicks == 1, "EmptyClicked emitted");
 
-        // Custom storage sorting (DataTable._GetSortedRows).
-        var reversed = new ReversedTable();
-        reversed.AddColumn("id", Variant.Type.Int);
-        reversed.AddRow(new Dictionary { { "id", 1 } });
-        reversed.AddRow(new Dictionary { { "id", 2 } });
-        reversed.AddRow(new Dictionary { { "id", 3 } });
-        int[] sorted = reversed.GetSortedRows(0);
-        Expect(sorted.Length == 3 && sorted[0] == 2 && sorted[1] == 1 && sorted[2] == 0, "GetSortedRows uses the override");
+        // Sorted order of the rows as a view of the table.
+        var sortedTable = new DataTable();
+        sortedTable.AddColumn("id", Variant.Type.Int);
+        sortedTable.AddRow(new Dictionary { { "id", 3 } });
+        sortedTable.AddRow(new Dictionary { { "id", 1 } });
+        sortedTable.AddRow(new Dictionary { { "id", 2 } });
+        int[] sorted = sortedTable.GetSortedRows(0);
+        Expect(sorted.Length == 3 && sorted[0] == 1 && sorted[1] == 2 && sorted[2] == 0, "GetSortedRows gives the ascending order");
 
         // Scrolling.
         grid.EnsureCellVisible(990, 1);

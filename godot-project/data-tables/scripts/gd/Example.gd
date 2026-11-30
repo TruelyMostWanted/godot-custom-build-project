@@ -55,11 +55,49 @@ func _ready() -> void:
 	print("JSON columns: ", from_json.get_column_count())
 	print("Back to JSON: ", JSON.stringify(from_json.rows))
 
-	# CSV.
-	var csv: CSV = units.to_csv()
-	print("CSV header: ", csv.header)
-	var from_csv := DataTable.create_from_csv(csv, units.schema)
-	print("CSV hp type: ", type_string(from_csv.get_column_type(from_csv.find_column(&"hp"))))
+	# Formats: save the same table in every format, then load it back.
+	var items := DataTable.new()
+	items.table_name = &"Items"
+	items.row_name = &"Item"
+	items.add_column(&"Id", TYPE_INT)
+	items.add_column(&"Name", TYPE_STRING)
+	items.add_row({ "Id": 1, "Name": "Sword" })
+	items.add_row({ "Id": 2, "Name": "Shield" })
+	items.save("user://items.json")
+	items.save("user://items.csv")
+	items.save("user://items.ini")
+	items.save("user://items.xml")
+	items.save("user://items.yaml")
+	items.save("user://items.toml")
+	items.save("user://items.db")
+	var loaded := DataTable.load_table("user://items.yaml", items.schema)
+	print("Loaded rows: ", loaded.get_row_count())
+	var csv_table := DataTable.load_table("user://items.csv")
+	print("CSV columns: ", csv_table.get_column_count())
+
+	# The same table as text, in each format.
+	print(items.to_text(DataTable.FORMAT_JSON))
+	print(items.to_text(DataTable.FORMAT_CSV))
+	print(items.to_text(DataTable.FORMAT_INI))
+	print(items.to_text(DataTable.FORMAT_XML))
+	print(items.to_text(DataTable.FORMAT_YAML))
+	print(items.to_text(DataTable.FORMAT_TOML))
+	print(items.to_text(DataTable.FORMAT_SQLITE))
+
+	# A nested column does not fit CSV.
+	var stats := DataTable.new()
+	stats.add_column(&"Id", TYPE_INT)
+	stats.add_column(&"Tags", TYPE_ARRAY)
+	stats.add_row({ "Id": 1, "Tags": ["fast"] })
+	print("Issue: ", stats.get_format_issue(DataTable.FORMAT_CSV))
+
+	# A Key column writes a dictionary of records.
+	var weapons := DataTable.new()
+	weapons.add_column(&"Key", TYPE_STRING)
+	weapons.add_column(&"Damage", TYPE_INT)
+	weapons.schema.key_column = &"Key"
+	weapons.add_row({ "Key": "sword", "Damage": 5 })
+	print(weapons.to_text(DataTable.FORMAT_JSON))
 
 	# Share the columns between tables.
 	var shared := DataTableSchema.create_from_dictionary({ "id": TYPE_INT, "name": TYPE_STRING })
