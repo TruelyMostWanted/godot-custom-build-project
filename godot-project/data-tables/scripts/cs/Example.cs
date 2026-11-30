@@ -109,6 +109,28 @@ public partial class Example : Node
         // A read-only list: clicks are reported, nothing gets selected.
         grid.SelectMode = DataTableGrid.SelectModeEnum.None;
 
+        // A container: the grid with a toolbar, a search field and a status bar.
+        var box = new DataTableContainer();
+        box.Table = units;
+        var history = new UndoRedo();
+        box.UndoRedo = history;
+        box.ToolbarButtons = DataTableContainer.ToolbarButton.AddRow | DataTableContainer.ToolbarButton.RemoveRows | DataTableContainer.ToolbarButton.Undo | DataTableContainer.ToolbarButton.Redo;
+        box.SetEmptyText("No units");
+        box.SetStatusMessage("Loaded");
+        box.GetToolbar().AddChild(new Button());
+        AddChild(box);
+
+        // An edit in the container is one undo step.
+        box.GetGrid().EditCell(0, hpColumn);
+        box.GetGrid().SubmitCellEdit("70");
+        GD.Print("Archer hp after edit: ", units.GetCell(0, hpColumn));
+        history.Undo();
+        GD.Print("Archer hp after undo: ", units.GetCell(0, hpColumn));
+
+        // The container does not own the history: remove it, then dispose it.
+        box.UndoRedo = null;
+        history.Dispose();
+
         GetTree().Quit();
     }
 

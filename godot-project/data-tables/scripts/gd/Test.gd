@@ -24,6 +24,7 @@ func _run_tests() -> void:
 	_test_find_row()
 	_test_create_from_class()
 	_test_table_grid()
+	_test_table_container()
 
 
 func _make_units() -> DataTable:
@@ -351,6 +352,93 @@ func _test_table_grid() -> void:
 	expect(not grid.is_editing(), "submit closes the editor")
 
 	grid.queue_free()
+
+
+func _test_table_container() -> void:
+	var table := _make_units()
+	var box := DataTableContainer.new()
+	box.table = table
+	add_child(box)
+
+	# Parts and visibility.
+	expect(box.get_grid().table == table, "the grid shows the table")
+	expect(box.get_toolbar() != null, "get_toolbar returns the toolbar")
+	expect(box.get_status_bar() != null, "get_status_bar returns the status bar")
+	expect(box.toolbar_visible, "the toolbar is shown by default")
+	expect(box.search_visible, "the search field is shown by default")
+	expect(box.status_bar_visible, "the status bar is shown by default")
+	box.toolbar_visible = false
+	expect(not box.is_toolbar_visible(), "toolbar_visible hides the toolbar")
+	box.toolbar_visible = true
+	box.search_visible = false
+	expect(not box.is_search_visible(), "search_visible hides the search field")
+	box.search_visible = true
+	box.status_bar_visible = false
+	expect(not box.is_status_bar_visible(), "status_bar_visible hides the status bar")
+	box.status_bar_visible = true
+	box.editable = false
+	expect(not box.get_grid().editable, "editable is forwarded to the grid")
+	box.editable = true
+
+	# Toolbar buttons: add and remove by default, a custom button comes after the built-in ones.
+	expect_equal(box.toolbar_buttons, DataTableContainer.TOOLBAR_ADD_ROW | DataTableContainer.TOOLBAR_REMOVE_ROWS, "add and remove rows by default")
+	box.toolbar_buttons = DataTableContainer.TOOLBAR_ADD_ROW | DataTableContainer.TOOLBAR_REMOVE_ROWS | DataTableContainer.TOOLBAR_UNDO | DataTableContainer.TOOLBAR_REDO
+	expect_equal(box.toolbar_buttons, 15, "toolbar_buttons sets the built-in buttons")
+	var custom := Button.new()
+	box.get_toolbar().add_child(custom)
+	expect(box.get_toolbar().get_child(-1) == custom, "a custom button comes after the built-in ones")
+
+	# Empty text and status message.
+	var empty := DataTable.new()
+	empty.add_column(&"id", TYPE_INT)
+	box.table = empty
+	box.set_empty_text("Nothing here")
+	expect(_has_label(box, "Nothing here"), "set_empty_text sets the empty text")
+	box.set_empty_text("")
+	expect(_has_label(box, "No rows"), "an empty text restores the default")
+	box.set_status_message("Saved")
+	expect(_has_label(box, "Saved"), "set_status_message shows the message")
+	box.set_status_message("")
+	expect(not _has_label(box, "Saved"), "an empty message clears it")
+	box.table = table
+
+	# Undo and redo with a history: each edit is one step.
+	var history := UndoRedo.new()
+	box.undo_redo = history
+	expect(box.undo_redo == history, "undo_redo returns the history")
+	expect(not box.get_grid().commit_edits, "the container applies the edits itself")
+	var hp_column := table.find_column(&"hp")
+	box.get_grid().edit_cell(0, hp_column)
+	box.get_grid().submit_cell_edit("70")
+	expect_equal(table.get_cell(0, hp_column), 70, "the cell edit is written")
+	history.undo()
+	expect_equal(table.get_cell(0, hp_column), 40, "undo restores the cell")
+	history.redo()
+	expect_equal(table.get_cell(0, hp_column), 70, "redo writes the cell again")
+	box.undo_redo = null
+	expect(box.get_grid().commit_edits, "null gives commit_edits back")
+	history.free()
+
+	# Without a history the owner answers the requests.
+	var requests: Array = []
+	box.undo_requested.connect(func() -> void: requests.append("undo"))
+	box.redo_requested.connect(func() -> void: requests.append("redo"))
+	box.undo_requested.emit()
+	box.redo_requested.emit()
+	expect_equal(requests, ["undo", "redo"], "the requests reach the owner")
+	box.set_undo_enabled(false)
+	box.set_redo_enabled(false)
+
+	box.queue_free()
+
+
+func _has_label(node: Node, text: String) -> bool:
+	for child in node.get_children(true):
+		if child is Label and child.text == text:
+			return true
+		if _has_label(child, text):
+			return true
+	return false
 
 
 # A table whose cells live in a script: one Dictionary per row, column index -> value.

@@ -33,6 +33,7 @@ public partial class Test : FeatureTest
         TestFindRow();
         TestCreateFromClass();
         TestTableGrid();
+        TestTableContainer();
         return Task.CompletedTask;
     }
 
@@ -77,6 +78,96 @@ public partial class Test : FeatureTest
         Expect(!grid.IsEditing(), "submit closes the editor");
 
         grid.QueueFree();
+    }
+
+    private void TestTableContainer()
+    {
+        var table = MakeUnits();
+        var box = new DataTableContainer();
+        box.Table = table;
+        AddChild(box);
+
+        Expect(box.GetGrid().Table == table, "the grid shows the table");
+        Expect(box.GetToolbar() != null, "GetToolbar returns the toolbar");
+        Expect(box.GetStatusBar() != null, "GetStatusBar returns the status bar");
+        Expect(box.ToolbarVisible, "the toolbar is shown by default");
+        Expect(box.SearchVisible, "the search field is shown by default");
+        Expect(box.StatusBarVisible, "the status bar is shown by default");
+        box.ToolbarVisible = false;
+        Expect(!box.IsToolbarVisible(), "ToolbarVisible hides the toolbar");
+        box.ToolbarVisible = true;
+        box.SearchVisible = false;
+        Expect(!box.IsSearchVisible(), "SearchVisible hides the search field");
+        box.SearchVisible = true;
+        box.StatusBarVisible = false;
+        Expect(!box.IsStatusBarVisible(), "StatusBarVisible hides the status bar");
+        box.StatusBarVisible = true;
+        box.Editable = false;
+        Expect(!box.GetGrid().Editable, "Editable is forwarded to the grid");
+        box.Editable = true;
+
+        ExpectEqual(box.ToolbarButtons, DataTableContainer.ToolbarButton.AddRow | DataTableContainer.ToolbarButton.RemoveRows, "add and remove rows by default");
+        box.ToolbarButtons = DataTableContainer.ToolbarButton.AddRow | DataTableContainer.ToolbarButton.RemoveRows | DataTableContainer.ToolbarButton.Undo | DataTableContainer.ToolbarButton.Redo;
+        ExpectEqual(box.ToolbarButtons, DataTableContainer.ToolbarButton.AddRow | DataTableContainer.ToolbarButton.RemoveRows | DataTableContainer.ToolbarButton.Undo | DataTableContainer.ToolbarButton.Redo, "ToolbarButtons sets the built-in buttons");
+        var custom = new Button();
+        box.GetToolbar().AddChild(custom);
+        Expect(box.GetToolbar().GetChild(-1) == custom, "a custom button comes after the built-in ones");
+
+        var empty = new DataTable();
+        empty.AddColumn("id", Variant.Type.Int);
+        box.Table = empty;
+        box.SetEmptyText("Nothing here");
+        Expect(HasLabel(box, "Nothing here"), "SetEmptyText sets the empty text");
+        box.SetEmptyText("");
+        Expect(HasLabel(box, "No rows"), "an empty text restores the default");
+        box.SetStatusMessage("Saved");
+        Expect(HasLabel(box, "Saved"), "SetStatusMessage shows the message");
+        box.SetStatusMessage("");
+        Expect(!HasLabel(box, "Saved"), "an empty message clears it");
+        box.Table = table;
+
+        var history = new UndoRedo();
+        box.UndoRedo = history;
+        Expect(box.UndoRedo == history, "UndoRedo returns the history");
+        Expect(!box.GetGrid().CommitEdits, "the container applies the edits itself");
+        int hpColumn = table.FindColumn("hp");
+        box.GetGrid().EditCell(0, hpColumn);
+        box.GetGrid().SubmitCellEdit("70");
+        ExpectEqual(table.GetCell(0, hpColumn).AsInt32(), 70, "the cell edit is written");
+        history.Undo();
+        ExpectEqual(table.GetCell(0, hpColumn).AsInt32(), 40, "undo restores the cell");
+        history.Redo();
+        ExpectEqual(table.GetCell(0, hpColumn).AsInt32(), 70, "redo writes the cell again");
+        box.UndoRedo = null;
+        Expect(box.GetGrid().CommitEdits, "null gives CommitEdits back");
+        history.Dispose();
+
+        var requests = new List<string>();
+        box.UndoRequested += () => requests.Add("undo");
+        box.RedoRequested += () => requests.Add("redo");
+        box.EmitSignal(DataTableContainer.SignalName.UndoRequested);
+        box.EmitSignal(DataTableContainer.SignalName.RedoRequested);
+        ExpectEqual(string.Join(",", requests), "undo,redo", "the requests reach the owner");
+        box.SetUndoEnabled(false);
+        box.SetRedoEnabled(false);
+
+        box.QueueFree();
+    }
+
+    private static bool HasLabel(Node node, string text)
+    {
+        foreach (Node child in node.GetChildren(true))
+        {
+            if (child is Label label && label.Text == text)
+            {
+                return true;
+            }
+            if (HasLabel(child, text))
+            {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static DataTable MakeUnits()
