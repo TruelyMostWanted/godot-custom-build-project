@@ -140,6 +140,7 @@ public partial class Test : FeatureTest
         ExpectEqual(table.GetCell(0, hpColumn).AsInt32(), 70, "redo writes the cell again");
         box.UndoRedo = null;
         Expect(box.GetGrid().CommitEdits, "null gives CommitEdits back");
+        history.Dispose();
 
         var requests = new List<string>();
         box.UndoRequested += () => requests.Add("undo");

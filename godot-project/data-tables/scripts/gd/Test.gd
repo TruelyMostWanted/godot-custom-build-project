@@ -417,6 +417,7 @@ func _test_table_container() -> void:
 	expect_equal(table.get_cell(0, hp_column), 70, "redo writes the cell again")
 	box.undo_redo = null
 	expect(box.get_grid().commit_edits, "null gives commit_edits back")
+	history.free()
 
 	# Without a history the owner answers the requests.
 	var requests: Array = []

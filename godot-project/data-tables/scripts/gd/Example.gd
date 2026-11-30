@@ -109,7 +109,8 @@ func _ready() -> void:
 	# A container: the grid with a toolbar, a search field and a status bar.
 	var box := DataTableContainer.new()
 	box.table = units
-	box.undo_redo = UndoRedo.new()
+	var history := UndoRedo.new()
+	box.undo_redo = history
 	box.toolbar_buttons = DataTableContainer.TOOLBAR_ADD_ROW | DataTableContainer.TOOLBAR_REMOVE_ROWS | DataTableContainer.TOOLBAR_UNDO | DataTableContainer.TOOLBAR_REDO
 	box.set_empty_text("No units")
 	box.set_status_message("Loaded")
@@ -120,8 +121,12 @@ func _ready() -> void:
 	box.get_grid().edit_cell(0, hp_column)
 	box.get_grid().submit_cell_edit("70")
 	print("Archer hp after edit: ", units.get_cell(0, hp_column))
-	box.undo_redo.undo()
+	history.undo()
 	print("Archer hp after undo: ", units.get_cell(0, hp_column))
+
+	# The container does not own the history: remove it, then free it.
+	box.undo_redo = null
+	history.free()
 
 	get_tree().quit()
 
