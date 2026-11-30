@@ -106,6 +106,23 @@ func _ready() -> void:
 	# A read-only list: clicks are reported, nothing gets selected.
 	grid.select_mode = DataTableGrid.SELECT_MODE_NONE
 
+	# A container: the grid with a toolbar, a search field and a status bar.
+	var box := DataTableContainer.new()
+	box.table = units
+	box.undo_redo = UndoRedo.new()
+	box.toolbar_buttons = DataTableContainer.TOOLBAR_ADD_ROW | DataTableContainer.TOOLBAR_REMOVE_ROWS | DataTableContainer.TOOLBAR_UNDO | DataTableContainer.TOOLBAR_REDO
+	box.set_empty_text("No units")
+	box.set_status_message("Loaded")
+	box.get_toolbar().add_child(Button.new())
+	add_child(box)
+
+	# An edit in the container is one undo step.
+	box.get_grid().edit_cell(0, hp_column)
+	box.get_grid().submit_cell_edit("70")
+	print("Archer hp after edit: ", units.get_cell(0, hp_column))
+	box.undo_redo.undo()
+	print("Archer hp after undo: ", units.get_cell(0, hp_column))
+
 	get_tree().quit()
 
 
