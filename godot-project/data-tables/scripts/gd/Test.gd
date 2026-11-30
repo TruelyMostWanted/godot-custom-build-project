@@ -21,6 +21,7 @@ func _run_tests() -> void:
 	_test_bulk_rows()
 	_test_find_row()
 	_test_create_from_class()
+	_test_arrays()
 	_test_table_grid()
 	_test_table_container()
 
@@ -315,6 +316,60 @@ func _test_create_from_class() -> void:
 	table.add_row({ "id": 1, "name": "Archer", "hp": 40 })
 	expect_equal(table.get_cell(0, 2), 40, "a table of the class keeps its cells")
 
+
+func _test_arrays() -> void:
+	var units: Array[DataTableUnit] = []
+	var names := ["Archer", "Knight", "Mage"]
+	for index in 3:
+		var unit := DataTableUnit.new()
+		unit.id = index + 1
+		unit.name = names[index]
+		unit.hp = 40 + index
+		units.append(unit)
+	var table := DataTable.create_from_array(units)
+	expect_equal(table.get_row_count(), 3, "one row per element")
+	expect_equal(table.get_column_count(), 3, "one column per exported property")
+	expect_equal(table.get_cell(1, table.find_column(&"name")), "Knight", "a cell is the property of the element")
+	var back: Array[DataTableUnit] = []
+	expect_equal(table.fill_array(back), OK, "fill_array fills a typed array")
+	expect_equal(back.size(), 3, "one element per row")
+	expect_equal(back[2].hp, 42, "the element has the cells as properties")
+	expect_equal(table.fill_array(back), OK, "fill_array clears the target first")
+	expect_equal(back.size(), 3, "the target is cleared")
+
+	var empty: Array[DataTableUnit] = []
+	var empty_table := DataTable.create_from_array(empty)
+	expect_equal(empty_table.get_row_count(), 0, "an empty typed array has no rows")
+	expect(empty_table.find_column(&"hp") != -1, "an empty typed array still has the columns of its class")
+
+	# An absent cell keeps the default of the property; a text cell is converted.
+	var partial := DataTable.new()
+	partial.add_column(&"id", TYPE_INT)
+	partial.add_column(&"hp", TYPE_STRING)
+	partial.add_row({ "id": 7 })
+	partial.add_row({ "id": 8, "hp": "55" })
+	var partial_units: Array[DataTableUnit] = []
+	partial.fill_array(partial_units)
+	expect_equal(partial_units[0].hp, 0, "an absent cell keeps the default")
+	expect_equal(partial_units[1].hp, 55, "a text cell is converted to the property type")
+
+	# Records.
+	var records: Array[Dictionary] = [{ "id": 1, "name": "Archer" }, { "id": 2 }]
+	var record_table := DataTable.create_from_array(records)
+	expect(not record_table.has_cell(1, 1), "a missing key is an absent cell")
+	var records_back: Array[Dictionary] = []
+	record_table.fill_array(records_back)
+	expect_equal(records_back[1], { "id": 2 }, "records keep their keys")
+
+	# Files, without a table.
+	for extension: String in ["csv", "json", "ini", "xml", "yaml", "toml"]:
+		var path := "user://data_tables_units." + extension
+		expect_equal(DataTable.save_array(units, path), OK, "save_array writes " + extension)
+		var loaded: Array[DataTableUnit] = []
+		expect_equal(DataTable.load_array(path, loaded), OK, "load_array reads " + extension)
+		expect_equal(loaded.size(), 3, "all rows of " + extension)
+		expect_equal(loaded[1].name, "Knight", "the text of " + extension)
+		expect_equal(loaded[2].hp, 42, "the numbers of " + extension)
 
 func _test_table_grid() -> void:
 	var table := _make_units()
