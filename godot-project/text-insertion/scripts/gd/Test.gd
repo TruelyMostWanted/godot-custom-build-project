@@ -15,6 +15,7 @@ func _run_tests() -> void:
 	_test_insert()
 	_test_providers()
 	_test_values()
+	_test_values_table()
 	_test_values_resource()
 	_test_values_priority()
 	_test_translate_modifier()
@@ -174,3 +175,19 @@ func _on_value_changed(value_name: StringName) -> void:
 
 func _on_values_changed() -> void:
 	_values_changed += 1
+
+
+func _test_values_table() -> void:
+	var values := TextInsertionValues.new()
+	values.set_value(&"gold", 1250)
+	values.set_value(&"name", "Anna")
+	var table: DataTable = values.to_data_table()
+	expect_equal(table.get_column_name(0), &"insertion", "to_data_table has the column insertion")
+	expect_equal(table.get_column_name(1), &"text", "to_data_table has the column text")
+	expect_equal(table.get_row_count(), 2, "to_data_table has one row per value")
+	expect_equal(table.get_cell(0, 1), "1250", "a number is written as text")
+	table.set_cell(0, 1, "7")
+	expect_equal(values.set_from_data_table(table), OK, "set_from_data_table returns OK")
+	expect_equal(values.get_value(&"gold"), 7, "set_from_data_table parses a number back")
+	expect_equal(values.get_value(&"name"), "Anna", "set_from_data_table keeps a text")
+	expect_equal(values.set_from_data_table(DataTable.new()), ERR_INVALID_DATA, "set_from_data_table needs the columns insertion and text")
