@@ -24,6 +24,7 @@ public partial class Test : FeatureTest
         TestInsert();
         TestProviders();
         TestValues();
+        TestValuesTable();
         TestValuesResource();
         TestValuesPriority();
         TestTranslateModifier();
@@ -72,6 +73,23 @@ public partial class Test : FeatureTest
         TextInsertionServer.RemoveValue("hp");
         Expect(!TextInsertionServer.HasValue("hp"), "RemoveValue removes the value");
         ExpectEqual(TextInsertionServer.GetValue("hp", 5).AsInt32(), 5, "GetValue returns the default without a value");
+    }
+
+    private void TestValuesTable()
+    {
+        var values = new TextInsertionValues();
+        values.SetValue("gold", 1250);
+        values.SetValue("name", "Anna");
+        DataTable table = values.ToDataTable();
+        ExpectEqual(table.GetColumnName(0).ToString(), "insertion", "ToDataTable has the column insertion");
+        ExpectEqual(table.GetColumnName(1).ToString(), "text", "ToDataTable has the column text");
+        ExpectEqual(table.GetRowCount(), 2, "ToDataTable has one row per value");
+        ExpectEqual(table.GetCell(0, 1).AsString(), "1250", "a number is written as text");
+        table.SetCell(0, 1, "7");
+        ExpectEqual(values.SetFromDataTable(table), Error.Ok, "SetFromDataTable returns Ok");
+        ExpectEqual(values.GetValue("gold").AsInt32(), 7, "SetFromDataTable parses a number back");
+        ExpectEqual(values.GetValue("name").AsString(), "Anna", "SetFromDataTable keeps a text");
+        ExpectEqual(values.SetFromDataTable(new DataTable()), Error.InvalidData, "SetFromDataTable needs the columns insertion and text");
     }
 
     private void TestValuesResource()
