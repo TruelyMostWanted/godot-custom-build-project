@@ -42,7 +42,7 @@ public partial class Example : Node
         DataTableValidation result = catalog.Validate(options);
         for (int i = 0; i < result.GetIssueCount(); i++)
         {
-            GD.Print(result.GetIssuePath(i), " ", result.GetIssueField(i), " line ", result.GetIssueLine(i));
+            GD.Print(result.GetIssuePath(i), " ", result.GetIssueColumnName(i), " line ", result.GetIssueLine(i));
         }
 
         var csvOptions = new SerializerOptions { CsvDelimiter = ";" };

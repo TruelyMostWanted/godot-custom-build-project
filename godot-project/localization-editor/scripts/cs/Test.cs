@@ -192,7 +192,7 @@ public partial class Test : FeatureTest
         ExpectEqual(result.GetIssueKind(0), DataTableValidation.IssueKind.EmptyRequired, "a missing text is IssueKind.EmptyRequired");
         ExpectEqual(result.GetIssueRow(0), catalog.FindKey("BYE"), "the issue row is the row of the key");
         ExpectEqual(result.GetIssueColumn(0), 1, "the issue column is the locale index");
-        ExpectEqual(result.GetIssueField(0), new StringName("de"), "the issue field is the locale");
+        ExpectEqual(result.GetIssueColumnName(0), new StringName("de"), "the issue field is the locale");
         ExpectEqual(result.GetIssuePath(0), "BYE", "the issue path is the key");
         ExpectEqual(catalog.LoadFromText(DuplicateCsv, ResourceTextSerializer.Format.Csv), Error.Ok, "a CSV with a duplicate key loads");
         ExpectEqual(catalog.KeyCount, 2, "duplicate keys are merged");

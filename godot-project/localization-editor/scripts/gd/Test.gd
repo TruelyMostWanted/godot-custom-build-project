@@ -167,7 +167,7 @@ func _test_validate() -> void:
 	expect_equal(result.get_issue_kind(0), DataTableValidation.ISSUE_KIND_EMPTY_REQUIRED, "a missing text is ISSUE_KIND_EMPTY_REQUIRED")
 	expect_equal(result.get_issue_row(0), catalog.find_key(&"BYE"), "the issue row is the row of the key")
 	expect_equal(result.get_issue_column(0), 1, "the issue column is the locale index")
-	expect_equal(result.get_issue_field(0), &"de", "the issue field is the locale")
+	expect_equal(result.get_issue_column_name(0), &"de", "the issue field is the locale")
 	expect_equal(result.get_issue_path(0), "BYE", "the issue path is the key")
 	expect_equal(catalog.load_from_text(DUPLICATE_CSV, ResourceTextSerializer.FORMAT_CSV), OK, "a CSV with a duplicate key loads")
 	expect_equal(catalog.key_count, 2, "duplicate keys are merged")

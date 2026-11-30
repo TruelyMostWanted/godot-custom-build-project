@@ -220,7 +220,7 @@ func _test_translation() -> void:
 	var missing := {}
 	for i in check.get_issue_count():
 		expect_equal(check.get_issue_kind(i), DataTableValidation.ISSUE_KIND_EMPTY_REQUIRED, "issue %d is a missing translation" % i)
-		var locale: String = check.get_issue_field(i)
+		var locale: String = check.get_issue_column_name(i)
 		missing[locale] = missing.get(locale, 0) + 1
 	expect_equal(missing, { "fr": 2, "de": 1 }, "missing translations per locale, the _notes column is ignored")
 	ui.set_cell(1, 3, "Quitter")

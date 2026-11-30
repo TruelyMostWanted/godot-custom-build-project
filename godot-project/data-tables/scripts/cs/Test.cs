@@ -202,7 +202,7 @@ public partial class Test : FeatureTest
         options.MaxIssues = 10;
         DataTableValidation validation = table.Validate(options);
         ExpectEqual(validation.GetIssueCount(), 1, "Validate reports the missing hp");
-        ExpectEqual(validation.GetIssueKind(0), DataTableValidation.IssueKind.MissingField, "the issue is a missing field");
+        ExpectEqual(validation.GetIssueKind(0), DataTableValidation.IssueKind.MissingColumn, "the issue is a missing field");
     }
 
     private void TestRecords()

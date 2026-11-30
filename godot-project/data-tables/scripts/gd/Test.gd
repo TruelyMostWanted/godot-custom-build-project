@@ -183,7 +183,7 @@ func _test_validate() -> void:
 	options.max_issues = 10
 	var validation: DataTableValidation = table.validate(options)
 	expect_equal(validation.get_issue_count(), 1, "validate reports the missing hp")
-	expect_equal(validation.get_issue_kind(0), DataTableValidation.ISSUE_KIND_MISSING_FIELD, "the issue is a missing field")
+	expect_equal(validation.get_issue_kind(0), DataTableValidation.ISSUE_KIND_MISSING_COLUMN, "the issue is a missing field")
 
 
 func _test_records() -> void:

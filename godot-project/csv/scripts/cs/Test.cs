@@ -263,7 +263,7 @@ public partial class Test : FeatureTest
         for (int i = 0; i < check.GetIssueCount(); i++)
         {
             ExpectEqual(check.GetIssueKind(i), DataTableValidation.IssueKind.EmptyRequired, $"issue {i} is a missing translation");
-            string locale = check.GetIssueField(i);
+            string locale = check.GetIssueColumnName(i);
             missing.TryGetValue(locale, out int count);
             missing[locale] = count + 1;
         }

@@ -57,7 +57,7 @@ public partial class Example : Node
         for (int i = 0; i < translationCheck.GetIssueCount(); i++)
         {
             if (translationCheck.GetIssueKind(i) == DataTableValidation.IssueKind.EmptyRequired)
-                GD.Print("Missing ", translationCheck.GetIssueField(i), " in row ", translationCheck.GetIssueRow(i));
+                GD.Print("Missing ", translationCheck.GetIssueColumnName(i), " in row ", translationCheck.GetIssueRow(i));
         }
 
         // Save your own resource as CSV

@@ -49,7 +49,7 @@ func _ready() -> void:
 	var translation_check := ui.validate_translation()
 	for i in translation_check.get_issue_count():
 		if translation_check.get_issue_kind(i) == DataTableValidation.ISSUE_KIND_EMPTY_REQUIRED:
-			print("Missing ", translation_check.get_issue_field(i), " in row ", translation_check.get_issue_row(i))
+			print("Missing ", translation_check.get_issue_column_name(i), " in row ", translation_check.get_issue_row(i))
 
 	# Save your own resource as CSV
 	var sword := Item.new()

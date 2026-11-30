@@ -52,7 +52,7 @@ func _item_schema() -> DataTableSchema:
 
 func _has_issue(result: DataTableValidation, kind: int, field: String, row: int = -1) -> bool:
 	for i in result.get_issue_count():
-		if result.get_issue_kind(i) == kind and result.get_issue_field(i) == field and result.get_issue_row(i) == row:
+		if result.get_issue_kind(i) == kind and result.get_issue_column_name(i) == field and result.get_issue_row(i) == row:
 			return true
 	return false
 
@@ -95,7 +95,7 @@ func _test_constants() -> void:
 	expect_equal(DataTableSchema.EXTRA_COLUMNS_ALLOW, 1, "EXTRA_COLUMNS_ALLOW")
 	expect_equal(DataTableSchema.EXTRA_COLUMNS_MATCH_TEMPLATE, 2, "EXTRA_COLUMNS_MATCH_TEMPLATE")
 	expect_equal(DataTableSchema.EXTRA_COLUMNS_MAX, 3, "EXTRA_COLUMNS_MAX")
-	var kinds := [DataTableValidation.ISSUE_KIND_MISSING_FIELD, DataTableValidation.ISSUE_KIND_UNKNOWN_FIELD, DataTableValidation.ISSUE_KIND_TYPE_MISMATCH, DataTableValidation.ISSUE_KIND_OUT_OF_RANGE, DataTableValidation.ISSUE_KIND_NOT_IN_ENUM, DataTableValidation.ISSUE_KIND_PATTERN_MISMATCH, DataTableValidation.ISSUE_KIND_EMPTY_REQUIRED, DataTableValidation.ISSUE_KIND_DUPLICATE_KEY, DataTableValidation.ISSUE_KIND_PARSE_ERROR, DataTableValidation.ISSUE_KIND_INVALID_LOCALE, DataTableValidation.ISSUE_KIND_MAX]
+	var kinds := [DataTableValidation.ISSUE_KIND_MISSING_COLUMN, DataTableValidation.ISSUE_KIND_UNKNOWN_COLUMN, DataTableValidation.ISSUE_KIND_TYPE_MISMATCH, DataTableValidation.ISSUE_KIND_OUT_OF_RANGE, DataTableValidation.ISSUE_KIND_NOT_IN_ENUM, DataTableValidation.ISSUE_KIND_PATTERN_MISMATCH, DataTableValidation.ISSUE_KIND_EMPTY_REQUIRED, DataTableValidation.ISSUE_KIND_DUPLICATE_KEY, DataTableValidation.ISSUE_KIND_PARSE_ERROR, DataTableValidation.ISSUE_KIND_INVALID_LOCALE, DataTableValidation.ISSUE_KIND_MAX]
 	expect_equal(kinds, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "ISSUE_KIND_* are 0 to 9, ISSUE_KIND_MAX is 10")
 	expect_equal(DataTableValidation.POSITION_NONE, -1, "POSITION_NONE is -1")
 
@@ -181,10 +181,10 @@ func _test_csv_positions() -> void:
 	extra.parse("id,name,colour\n1,Sword,red\n")
 	var extra_result := extra.validate(_item_schema())
 	expect_equal(extra_result.get_issue_count(), 1, "an unknown column is the only issue")
-	expect(_has_issue(extra_result, DataTableValidation.ISSUE_KIND_UNKNOWN_FIELD, "colour"), "unknown column colour")
+	expect(_has_issue(extra_result, DataTableValidation.ISSUE_KIND_UNKNOWN_COLUMN, "colour"), "unknown column colour")
 	var missing := CSV.new()
 	missing.parse("name\nSword\n")
-	expect(_has_issue(missing.validate(_item_schema()), DataTableValidation.ISSUE_KIND_MISSING_FIELD, "id"), "missing required column id")
+	expect(_has_issue(missing.validate(_item_schema()), DataTableValidation.ISSUE_KIND_MISSING_COLUMN, "id"), "missing required column id")
 	var broken := CSV.new()
 	broken.parse("id\n\"open\n")
 	var broken_result := broken.validate(_item_schema())
@@ -214,19 +214,19 @@ func _test_dictionary() -> void:
 	var schema := _item_schema()
 	var data := { "name": "", "rarity": "epic", "hp": 150, "code": "x1", "colour": "red" }
 	var result := schema.validate(data)
-	expect(_has_issue(result, DataTableValidation.ISSUE_KIND_MISSING_FIELD, "id"), "missing field id")
+	expect(_has_issue(result, DataTableValidation.ISSUE_KIND_MISSING_COLUMN, "id"), "missing field id")
 	expect(_has_issue(result, DataTableValidation.ISSUE_KIND_EMPTY_REQUIRED, "name"), "empty name")
 	expect(_has_issue(result, DataTableValidation.ISSUE_KIND_NOT_IN_ENUM, "rarity"), "rarity not in enum")
 	expect(_has_issue(result, DataTableValidation.ISSUE_KIND_OUT_OF_RANGE, "hp"), "hp out of range")
 	expect(_has_issue(result, DataTableValidation.ISSUE_KIND_PATTERN_MISMATCH, "code"), "code pattern mismatch")
-	expect(_has_issue(result, DataTableValidation.ISSUE_KIND_UNKNOWN_FIELD, "colour"), "unknown field colour")
+	expect(_has_issue(result, DataTableValidation.ISSUE_KIND_UNKNOWN_COLUMN, "colour"), "unknown field colour")
 	expect_equal(result.get_issue_count(), 6, "six issues for the Dictionary")
 	data["id"] = "abc"
 	var typed := schema.validate(data)
 	expect(_has_issue(typed, DataTableValidation.ISSUE_KIND_TYPE_MISMATCH, "id"), "id is not an int")
 	schema.extra_columns = DataTableSchema.EXTRA_COLUMNS_ALLOW
 	var allowed := schema.validate(data)
-	expect(not _has_issue(allowed, DataTableValidation.ISSUE_KIND_UNKNOWN_FIELD, "colour"), "EXTRA_COLUMNS_ALLOW accepts unknown fields")
+	expect(not _has_issue(allowed, DataTableValidation.ISSUE_KIND_UNKNOWN_COLUMN, "colour"), "EXTRA_COLUMNS_ALLOW accepts unknown fields")
 
 
 func _test_options() -> void:
@@ -294,7 +294,7 @@ func _test_ini() -> void:
 	expect_equal(with_lines.get_issue_line(0), 6, "the type mismatch of orc/hp is on line 6")
 	expect_equal(with_lines.get_issue_line(1), 5, "the missing name of orc is on the header line 5")
 	var unknown := parsed.validate(DataTableSchema.new())
-	expect(_has_issue(unknown, DataTableValidation.ISSUE_KIND_UNKNOWN_FIELD, "goblin"), "without a template the sections are unknown fields")
+	expect(_has_issue(unknown, DataTableValidation.ISSUE_KIND_UNKNOWN_COLUMN, "goblin"), "without a template the sections are unknown fields")
 
 
 func _test_xml() -> void:
@@ -335,8 +335,8 @@ func _test_nested_and_yaml() -> void:
 	expect(_has_issue(yaml.validate(full), DataTableValidation.ISSUE_KIND_TYPE_MISMATCH, "x"), "YAML: the nested x is not an int")
 	yaml.parse("name: Hero\n")
 	var missing := yaml.validate(full)
-	expect(_has_issue(missing, DataTableValidation.ISSUE_KIND_MISSING_FIELD, "pos"), "YAML: missing pos")
-	expect(_has_issue(missing, DataTableValidation.ISSUE_KIND_MISSING_FIELD, "tags"), "YAML: missing tags")
+	expect(_has_issue(missing, DataTableValidation.ISSUE_KIND_MISSING_COLUMN, "pos"), "YAML: missing pos")
+	expect(_has_issue(missing, DataTableValidation.ISSUE_KIND_MISSING_COLUMN, "tags"), "YAML: missing tags")
 	var toml := TOML.new()
 	toml.parse("name = \"Hero\"\ntags = [\"a\"]\n[pos]\nx = 1\n")
 	expect(toml.validate(full).is_valid(), "a valid TOML document")
@@ -350,7 +350,7 @@ func _test_add_issue() -> void:
 	expect(not result.is_valid(), "add_issue() makes the result invalid")
 	expect_equal(result.get_issue_count(), 3, "add_issue() adds an issue")
 	expect_equal(result.get_issue_message(1), "\"ore\" is no item.", "add_issue(): message")
-	expect_equal(result.get_issue_field(1), &"drop", "add_issue(): field")
+	expect_equal(result.get_issue_column_name(1), &"drop", "add_issue(): field")
 	expect_equal(result.get_issue_path(1), "1/drop", "add_issue(): path")
 	expect_equal(result.get_issue_row(1), 1, "add_issue(): row")
 	expect_equal(result.get_issue_column(1), 2, "add_issue(): column")

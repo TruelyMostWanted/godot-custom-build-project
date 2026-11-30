@@ -82,7 +82,7 @@ public partial class Test : FeatureTest
     private static bool HasIssue(DataTableValidation result, DataTableValidation.IssueKind kind, string field, int row = -1)
     {
         return Enumerable.Range(0, result.GetIssueCount())
-            .Any(i => result.GetIssueKind(i) == kind && result.GetIssueField(i) == field && result.GetIssueRow(i) == row);
+            .Any(i => result.GetIssueKind(i) == kind && result.GetIssueColumnName(i) == field && result.GetIssueRow(i) == row);
     }
 
     private static string[] Paths(DataTableValidation result)
@@ -125,7 +125,7 @@ public partial class Test : FeatureTest
         ExpectEqual((int)DataTableSchema.ExtraColumnsEnum.Max, 3, "ExtraColumns.Max");
         DataTableValidation.IssueKind[] kinds =
         [
-            DataTableValidation.IssueKind.MissingField, DataTableValidation.IssueKind.UnknownField, DataTableValidation.IssueKind.TypeMismatch,
+            DataTableValidation.IssueKind.MissingColumn, DataTableValidation.IssueKind.UnknownColumn, DataTableValidation.IssueKind.TypeMismatch,
             DataTableValidation.IssueKind.OutOfRange, DataTableValidation.IssueKind.NotInEnum, DataTableValidation.IssueKind.PatternMismatch,
             DataTableValidation.IssueKind.EmptyRequired, DataTableValidation.IssueKind.DuplicateKey, DataTableValidation.IssueKind.ParseError,
             DataTableValidation.IssueKind.InvalidLocale, DataTableValidation.IssueKind.Max,
@@ -216,10 +216,10 @@ public partial class Test : FeatureTest
         extra.Parse("id,name,colour\n1,Sword,red\n");
         DataTableValidation extraResult = extra.Validate(ItemSchema());
         ExpectEqual(extraResult.GetIssueCount(), 1, "an unknown column is the only issue");
-        Expect(HasIssue(extraResult, DataTableValidation.IssueKind.UnknownField, "colour"), "unknown column colour");
+        Expect(HasIssue(extraResult, DataTableValidation.IssueKind.UnknownColumn, "colour"), "unknown column colour");
         var missing = new Csv();
         missing.Parse("name\nSword\n");
-        Expect(HasIssue(missing.Validate(ItemSchema()), DataTableValidation.IssueKind.MissingField, "id"), "missing required column id");
+        Expect(HasIssue(missing.Validate(ItemSchema()), DataTableValidation.IssueKind.MissingColumn, "id"), "missing required column id");
         var broken = new Csv();
         broken.Parse("id\n\"open\n");
         DataTableValidation brokenResult = broken.Validate(ItemSchema());
@@ -251,19 +251,19 @@ public partial class Test : FeatureTest
         DataTableSchema schema = ItemSchema();
         var data = new Dictionary { ["name"] = "", ["rarity"] = "epic", ["hp"] = 150, ["code"] = "x1", ["colour"] = "red" };
         DataTableValidation result = schema.Validate(data);
-        Expect(HasIssue(result, DataTableValidation.IssueKind.MissingField, "id"), "missing field id");
+        Expect(HasIssue(result, DataTableValidation.IssueKind.MissingColumn, "id"), "missing field id");
         Expect(HasIssue(result, DataTableValidation.IssueKind.EmptyRequired, "name"), "empty name");
         Expect(HasIssue(result, DataTableValidation.IssueKind.NotInEnum, "rarity"), "rarity not in enum");
         Expect(HasIssue(result, DataTableValidation.IssueKind.OutOfRange, "hp"), "hp out of range");
         Expect(HasIssue(result, DataTableValidation.IssueKind.PatternMismatch, "code"), "code pattern mismatch");
-        Expect(HasIssue(result, DataTableValidation.IssueKind.UnknownField, "colour"), "unknown field colour");
+        Expect(HasIssue(result, DataTableValidation.IssueKind.UnknownColumn, "colour"), "unknown field colour");
         ExpectEqual(result.GetIssueCount(), 6, "six issues for the Dictionary");
         data["id"] = "abc";
         DataTableValidation typed = schema.Validate(data);
         Expect(HasIssue(typed, DataTableValidation.IssueKind.TypeMismatch, "id"), "id is not an int");
         schema.ExtraColumns = DataTableSchema.ExtraColumnsEnum.Allow;
         DataTableValidation allowed = schema.Validate(data);
-        Expect(!HasIssue(allowed, DataTableValidation.IssueKind.UnknownField, "colour"), "ExtraColumns.Allow accepts unknown fields");
+        Expect(!HasIssue(allowed, DataTableValidation.IssueKind.UnknownColumn, "colour"), "ExtraColumns.Allow accepts unknown fields");
     }
 
     private void TestOptions()
@@ -340,7 +340,7 @@ public partial class Test : FeatureTest
         ExpectEqual(withLines.GetIssueLine(0), 6, "the type mismatch of orc/hp is on line 6");
         ExpectEqual(withLines.GetIssueLine(1), 5, "the missing name of orc is on the header line 5");
         DataTableValidation unknown = parsed.Validate(new DataTableSchema());
-        Expect(HasIssue(unknown, DataTableValidation.IssueKind.UnknownField, "goblin"), "without a template the sections are unknown fields");
+        Expect(HasIssue(unknown, DataTableValidation.IssueKind.UnknownColumn, "goblin"), "without a template the sections are unknown fields");
     }
 
     private void TestXml()
@@ -380,8 +380,8 @@ public partial class Test : FeatureTest
         Expect(HasIssue(yaml.Validate(full), DataTableValidation.IssueKind.TypeMismatch, "x"), "YAML: the nested x is not an int");
         yaml.Parse("name: Hero\n");
         DataTableValidation missing = yaml.Validate(full);
-        Expect(HasIssue(missing, DataTableValidation.IssueKind.MissingField, "pos"), "YAML: missing pos");
-        Expect(HasIssue(missing, DataTableValidation.IssueKind.MissingField, "tags"), "YAML: missing tags");
+        Expect(HasIssue(missing, DataTableValidation.IssueKind.MissingColumn, "pos"), "YAML: missing pos");
+        Expect(HasIssue(missing, DataTableValidation.IssueKind.MissingColumn, "tags"), "YAML: missing tags");
         var toml = new Toml();
         toml.Parse("name = \"Hero\"\ntags = [\"a\"]\n[pos]\nx = 1\n");
         Expect(toml.Validate(full).IsValid(), "a valid TOML document");
@@ -396,7 +396,7 @@ public partial class Test : FeatureTest
         Expect(!result.IsValid(), "AddIssue() makes the result invalid");
         ExpectEqual(result.GetIssueCount(), 3, "AddIssue() adds an issue");
         ExpectEqual(result.GetIssueMessage(1), "\"ore\" is no item.", "AddIssue(): message");
-        ExpectEqual((string)result.GetIssueField(1), "drop", "AddIssue(): field");
+        ExpectEqual((string)result.GetIssueColumnName(1), "drop", "AddIssue(): field");
         ExpectEqual(result.GetIssuePath(1), "1/drop", "AddIssue(): path");
         ExpectEqual(result.GetIssueRow(1), 1, "AddIssue(): row");
         ExpectEqual(result.GetIssueColumn(1), 2, "AddIssue(): column");
