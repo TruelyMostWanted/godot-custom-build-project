@@ -1,6 +1,6 @@
 extends Node
 ## Minimal example of DataTableGrid: the snippets of the wiki guide, in order.
-## Wiki: https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/Data-Grid
+## Wiki: https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/Data-Table-Grid
 
 
 func _ready() -> void:
