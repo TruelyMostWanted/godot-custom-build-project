@@ -28,6 +28,10 @@ public partial class Test : FeatureTest
         TestSaveAndLoad();
         TestStorageVirtuals();
         TestRenameAndRetypeVirtuals();
+        TestNamesAndColumns();
+        TestBulkRows();
+        TestFindRow();
+        TestCreateFromClass();
         return Task.CompletedTask;
     }
 
@@ -57,12 +61,12 @@ public partial class Test : FeatureTest
         ExpectEqual(table.GetColumnType(2), Variant.Type.Nil, "a column without a type is Nil");
         ExpectEqual(table.FindColumn("any"), 2, "FindColumn finds a column");
         ExpectEqual(table.FindColumn("missing"), -1, "FindColumn returns -1");
-        ExpectEqual(table.Schema.Fields.Count, 3, "columns are fields of the schema");
+        ExpectEqual(table.Schema.Columns.Count, 3, "columns are fields of the schema");
         table.RenameColumn(2, "value");
-        ExpectEqual(table.Schema.FindField("value"), 2, "RenameColumn renames the field");
+        ExpectEqual(table.Schema.FindColumn("value"), 2, "RenameColumn renames the field");
         table.RemoveColumn(1);
         ExpectEqual(table.GetColumnCount(), 2, "RemoveColumn removes the column");
-        ExpectEqual(table.Schema.Fields.Count, 2, "RemoveColumn removes the field");
+        ExpectEqual(table.Schema.Columns.Count, 2, "RemoveColumn removes the field");
     }
 
     private void TestRowsAndCells()
@@ -109,11 +113,11 @@ public partial class Test : FeatureTest
         table.SetCell(0, 3, true);
         table.SetCell(0, 4, 1.5);
         table.SetCell(0, 5, Colors.Red);
-        Expect(table.GetColumn(2).AsInt64Array().SequenceEqual([40L, 0L, 30L]), "an int column is a PackedInt64Array");
-        ExpectEqual(table.GetColumn(1).VariantType, Variant.Type.PackedStringArray, "a String column is a PackedStringArray");
-        Expect(table.GetColumn(3).AsByteArray().SequenceEqual(new byte[] { 1, 0, 0 }), "a bool column is a PackedByteArray");
-        Expect(table.GetColumn(4).AsFloat64Array().SequenceEqual([1.5, 0.0, 0.0]), "a float column is a PackedFloat64Array");
-        Array tints = table.GetColumn(5).AsGodotArray();
+        Expect(table.GetColumnValues(2).AsInt64Array().SequenceEqual([40L, 0L, 30L]), "an int column is a PackedInt64Array");
+        ExpectEqual(table.GetColumnValues(1).VariantType, Variant.Type.PackedStringArray, "a String column is a PackedStringArray");
+        Expect(table.GetColumnValues(3).AsByteArray().SequenceEqual(new byte[] { 1, 0, 0 }), "a bool column is a PackedByteArray");
+        Expect(table.GetColumnValues(4).AsFloat64Array().SequenceEqual([1.5, 0.0, 0.0]), "a float column is a PackedFloat64Array");
+        Array tints = table.GetColumnValues(5).AsGodotArray();
         ExpectEqual(tints[0].AsColor(), Colors.Red, "other columns are an Array");
     }
 
@@ -145,26 +149,26 @@ public partial class Test : FeatureTest
     private void TestColumnType()
     {
         DataTable table = MakeUnits();
-        DataValidation toText = table.SetColumnType(2, Variant.Type.String);
+        DataTableValidation toText = table.SetColumnType(2, Variant.Type.String);
         Expect(toText.IsValid(), "every int converts to String");
         ExpectEqual(table.GetCell(0, 2).AsString(), "40", "SetColumnType converts the cells");
-        DataValidation toInt = table.SetColumnType(1, Variant.Type.Int);
+        DataTableValidation toInt = table.SetColumnType(1, Variant.Type.Int);
         ExpectEqual(toInt.GetIssueCount(), 3, "names do not convert to int");
-        ExpectEqual(toInt.GetIssueKind(0), DataValidation.IssueKind.TypeMismatch, "the issue is a type mismatch");
+        ExpectEqual(toInt.GetIssueKind(0), DataTableValidation.IssueKind.TypeMismatch, "the issue is a type mismatch");
         Expect(!table.HasCell(0, 1), "a cell that does not convert becomes absent");
     }
 
     private void TestSchema()
     {
         DataTable table = MakeUnits();
-        var level = new DataField();
+        var level = new DataTableColumn();
         level.Name = "level";
         level.Type = Variant.Type.Int;
-        table.Schema.AddField(level);
+        table.Schema.AddColumn(level);
         ExpectEqual(table.GetColumnCount(), 4, "a field added to the schema adds a column");
-        table.Schema.RemoveField(1);
+        table.Schema.RemoveColumn(1);
         ExpectEqual(table.GetColumnName(1).ToString(), "hp", "a field removed from the schema removes its column");
-        DataSchema shared = DataSchema.CreateFromDictionary(new Dictionary { { "hp", (int)Variant.Type.Int }, { "id", (int)Variant.Type.Int } });
+        DataTableSchema shared = DataTableSchema.CreateFromDictionary(new Dictionary { { "hp", (int)Variant.Type.Int }, { "id", (int)Variant.Type.Int } });
         table.Schema = shared;
         ExpectEqual(table.GetCell(0, 0).AsInt32(), 40, "a new schema keeps cells of fields with the same name");
         var other = new DataTable();
@@ -182,9 +186,9 @@ public partial class Test : FeatureTest
         Expect(table.FindRows(2, 30).SequenceEqual([2, 3]), "FindRows finds equal cells");
         Expect(table.FindRows(2, "40").SequenceEqual([0]), "FindRows converts the value");
         table.SortRows(2);
-        Expect(table.GetColumn(0).AsInt64Array().SequenceEqual([3L, 4L, 1L, 2L]), "SortRows is stable, absent cells last");
+        Expect(table.GetColumnValues(0).AsInt64Array().SequenceEqual([3L, 4L, 1L, 2L]), "SortRows is stable, absent cells last");
         table.SortRows(2, DataTable.SortOrder.Descending);
-        Expect(table.GetColumn(0).AsInt64Array().SequenceEqual([1L, 3L, 4L, 2L]), "Descending sorts largest first");
+        Expect(table.GetColumnValues(0).AsInt64Array().SequenceEqual([1L, 3L, 4L, 2L]), "Descending sorts largest first");
         table.SortRows(1, DataTable.SortOrder.Ascending);
         ExpectEqual(table.GetCell(3, 1).AsString(), "Rogue", "Ascending sorts smallest first");
     }
@@ -193,12 +197,12 @@ public partial class Test : FeatureTest
     {
         DataTable table = MakeUnits();
         Expect(table.Validate().IsValid(), "a table without rules is valid");
-        table.Schema.GetField("hp").Required = true;
-        var options = new DataValidationOptions();
+        table.Schema.GetColumn("hp").Required = true;
+        var options = new DataTableValidationOptions();
         options.MaxIssues = 10;
-        DataValidation validation = table.Validate(options);
+        DataTableValidation validation = table.Validate(options);
         ExpectEqual(validation.GetIssueCount(), 1, "Validate reports the missing hp");
-        ExpectEqual(validation.GetIssueKind(0), DataValidation.IssueKind.MissingField, "the issue is a missing field");
+        ExpectEqual(validation.GetIssueKind(0), DataTableValidation.IssueKind.MissingField, "the issue is a missing field");
     }
 
     private void TestRecords()
@@ -215,9 +219,9 @@ public partial class Test : FeatureTest
         ExpectEqual(table.GetCell(1, 1).VariantType, Variant.Type.Int, "an int value keeps its type");
         ExpectEqual(table.GetColumnType(2), Variant.Type.Nil, "mixed types give a Variant column");
         Expect(!table.HasCell(0, 2), "a missing key is an absent cell");
-        Dictionary third = table.ToRecords()[2].AsGodotDictionary();
-        ExpectEqual(third.Count, 2, "ToRecords leaves absent cells out");
-        ExpectEqual(third["tag"].AsInt32(), 7, "ToRecords keeps the values");
+        Dictionary third = table.Rows[2];
+        ExpectEqual(third.Count, 2, "Rows leaves absent cells out");
+        ExpectEqual(third["tag"].AsInt32(), 7, "Rows keeps the values");
     }
 
     private void TestCsv()
@@ -225,7 +229,7 @@ public partial class Test : FeatureTest
         var csv = new Csv();
         csv.Data = new Array { new string[] { "1", "Archer", "40" }, new string[] { "2", "Knight", "" } };
         csv.Header = ["id", "name", "hp"];
-        DataSchema schema = DataSchema.CreateFromDictionary(new Dictionary { { "id", (int)Variant.Type.Int }, { "hp", (int)Variant.Type.Int } });
+        DataTableSchema schema = DataTableSchema.CreateFromDictionary(new Dictionary { { "id", (int)Variant.Type.Int }, { "hp", (int)Variant.Type.Int } });
         DataTable table = DataTable.CreateFromCsv(csv, schema);
         ExpectEqual(table.GetColumnType(2), Variant.Type.Int, "CreateFromCsv takes types from the schema");
         ExpectEqual(table.GetColumnType(1), Variant.Type.String, "other CSV columns are String");
@@ -241,7 +245,7 @@ public partial class Test : FeatureTest
         const string path = "user://data_tables_test_cs.tres";
         ExpectEqual(ResourceSaver.Save(table, path), Error.Ok, "a table saves as .tres");
         var loaded = ResourceLoader.Load<DataTable>(path, null, ResourceLoader.CacheMode.Ignore);
-        ExpectEqual(Json.Stringify(loaded.ToRecords()), Json.Stringify(table.ToRecords()), "a loaded table has the same rows");
+        ExpectEqual(Json.Stringify(loaded.Rows), Json.Stringify(table.Rows), "a loaded table has the same rows");
         Expect(!loaded.HasCell(1, 2), "absent cells stay absent");
         DirAccess.RemoveAbsolute(path);
     }
@@ -257,7 +261,7 @@ public partial class Test : FeatureTest
         ExpectEqual(table.GetCell(2, 0).AsInt32(), 1, "cells go through _SetCell and _GetCell");
         Expect(!table.HasCell(1, 0), "_HasCell tells absent cells");
         table.SortRows(0);
-        Expect(table.GetColumn(0).AsInt64Array().SequenceEqual([1L, 2L, 0L]), "GetColumn and SortRows work over the virtuals");
+        Expect(table.GetColumnValues(0).AsInt64Array().SequenceEqual([1L, 2L, 0L]), "GetColumnValues and SortRows work over the virtuals");
         table.RemoveRows(0);
         ExpectEqual(table.GetRowCount(), 2, "rows are removed through _RemoveRows");
     }
@@ -273,5 +277,65 @@ public partial class Test : FeatureTest
         table.SetColumnType(0, Variant.Type.String);
         ExpectEqual(table.GetColumnType(0), Variant.Type.String, "SetColumnType changes the type when _RetypeColumn returns true");
         ExpectEqual(table.GetCell(0, 0).AsString(), "40", "_RetypeColumn converted the cells in place");
+    }
+
+    private void TestNamesAndColumns()
+    {
+        var table = new DataTable();
+        ExpectEqual(table.TableName.ToString(), "", "TableName defaults to empty");
+        ExpectEqual(table.RowName.ToString(), "", "RowName defaults to empty");
+        table.TableName = "units";
+        table.RowName = "unit";
+        ExpectEqual(table.TableName.ToString(), "units", "TableName is stored");
+        ExpectEqual(table.RowName.ToString(), "unit", "RowName is stored");
+        table.AddColumns(new Dictionary { { "id", (int)Variant.Type.Int }, { "name", (int)Variant.Type.String } });
+        ExpectEqual(table.GetColumnCount(), 2, "AddColumns adds every column");
+        ExpectEqual(table.GetColumnTypes().Count, 2, "GetColumnTypes lists the types by name");
+        ExpectEqual(table.Columns.Count, 2, "Columns lists a DataTableColumn per column");
+        ExpectEqual(table.Columns[1].Name.ToString(), "name", "a column has the name of its column");
+    }
+
+    private void TestBulkRows()
+    {
+        var table = new DataTable();
+        table.AddColumns(new Dictionary { { "id", (int)Variant.Type.Int }, { "name", (int)Variant.Type.String } });
+        int inserted = 0;
+        table.RowsInserted += (row, count) => inserted++;
+        table.AddRows(new Array<Dictionary> { new Dictionary { { "id", 1 }, { "name", "Archer" } }, new Dictionary { { "id", 2 }, { "name", "Knight" } } });
+        ExpectEqual(table.GetRowCount(), 2, "AddRows adds every row");
+        table.InsertRows(1, new Array<Dictionary> { new Dictionary { { "id", 8 }, { "name", "Mage" } }, new Dictionary { { "id", 9 }, { "name", "Rogue" } } });
+        ExpectEqual(table.GetRowCount(), 4, "InsertRows adds the rows at the position");
+        ExpectEqual(table.GetCell(1, 0).AsInt32(), 8, "the first inserted row is at the position");
+        ExpectEqual(inserted, 2, "AddRows and InsertRows emit RowsInserted once each");
+        table.ClearRows();
+        ExpectEqual(table.GetRowCount(), 0, "ClearRows removes all rows");
+        ExpectEqual(table.GetColumnCount(), 2, "ClearRows keeps the columns");
+    }
+
+    private void TestFindRow()
+    {
+        var table = new DataTable();
+        table.AddColumns(new Dictionary { { "id", (int)Variant.Type.Int }, { "name", (int)Variant.Type.String } });
+        table.AddRows(new Array<Dictionary> { new Dictionary { { "id", 1 }, { "name", "Archer" } }, new Dictionary { { "id", 2 }, { "name", "Knight" } } });
+        table.Schema.KeyColumn = "id";
+        ExpectEqual(table.Schema.KeyColumn.ToString(), "id", "KeyColumn is stored");
+        ExpectEqual(table.FindRow(2), 1, "FindRow returns the row of the key");
+        ExpectEqual(table.FindRow(9), -1, "FindRow returns -1 for a missing key");
+        table.InsertRows(0, new Array<Dictionary> { new Dictionary { { "id", 5 }, { "name", "Mage" } } });
+        ExpectEqual(table.FindRow(2), 2, "FindRow follows inserted rows");
+    }
+
+    private void TestCreateFromClass()
+    {
+        DataTableSchema fromScript = DataTableSchema.CreateFromClass(GD.Load<Script>("res://data-tables/scripts/cs/UnitRecord.cs"));
+        ExpectEqual(fromScript.Columns.Count, 3, "a script class gives one column per exported property");
+        ExpectEqual(fromScript.GetColumn("Hp").Type, Variant.Type.Int, "an int property is an int column");
+        var typed = new Array<UnitRecord>();
+        DataTableSchema fromArray = DataTableSchema.CreateFromClass(typed);
+        ExpectEqual(fromArray.Columns.Count, 3, "an empty typed array gives the columns of its class");
+        ExpectEqual(fromArray.GetColumn("Name").Type, Variant.Type.String, "the typed array keeps the column types");
+        var table = new DataTable { Schema = fromArray };
+        table.AddRow(new Dictionary { { "Id", 1 }, { "Name", "Archer" }, { "Hp", 40 } });
+        ExpectEqual(table.GetCell(0, 2).AsInt32(), 40, "a table of the class keeps its cells");
     }
 }

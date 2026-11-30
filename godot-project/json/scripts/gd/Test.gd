@@ -50,12 +50,12 @@ func _test_parse_error() -> void:
 func _test_schema() -> void:
 	var text: String = FileAccess.get_file_as_string(ENEMIES)
 	var data: Variant = JSON.parse_string(text)
-	var schema := load(SCHEMA) as DataSchema
-	var check: DataValidation = schema.validate(data)
+	var schema := load(SCHEMA) as DataTableSchema
+	var check: DataTableValidation = schema.validate(data)
 	expect(check.is_valid(), "enemies.json matches enemies_schema.tres (int fields accept JSON floats without a fraction)")
 	data["enemies"][1]["hp"] = 6.5
-	var fraction: DataValidation = schema.validate(data)
-	expect_equal(fraction.get_issue_kind(0), DataValidation.ISSUE_KIND_TYPE_MISMATCH, "an int field rejects a JSON float with a fraction")
+	var fraction: DataTableValidation = schema.validate(data)
+	expect_equal(fraction.get_issue_kind(0), DataTableValidation.ISSUE_KIND_TYPE_MISMATCH, "an int field rejects a JSON float with a fraction")
 
 
 func _test_serialize() -> void:

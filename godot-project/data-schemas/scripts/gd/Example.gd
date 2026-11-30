@@ -26,26 +26,26 @@ func _using_the_api() -> void:
 	# CSV.new() and load(path) instead of load(): the engine prints a false "Resource file not found" for a Keep File CSV.
 	var units := CSV.new()
 	units.load("res://csv/resources/units.csv")
-	var schema := load("res://csv/resources/units_schema.tres") as DataSchema
+	var schema := load("res://csv/resources/units_schema.tres") as DataTableSchema
 	var result := units.validate(schema)
 	for i in result.get_issue_count():
 		print("Row %d, column %d: %s" % [result.get_issue_row(i), result.get_issue_column(i), result.get_issue_message(i)])
 
 
 func _build_in_code() -> void:
-	var schema := DataSchema.create_from_dictionary({ "name": TYPE_STRING, "hp": TYPE_INT, "ranged": TYPE_BOOL })
-	schema.get_field("name").unique = true
-	schema.get_field("hp").set_range(1, 200)
-	var unit_class := DataField.new()
+	var schema := DataTableSchema.create_from_dictionary({ "name": TYPE_STRING, "hp": TYPE_INT, "ranged": TYPE_BOOL })
+	schema.get_column("name").unique = true
+	schema.get_column("hp").set_range(1, 200)
+	var unit_class := DataTableColumn.new()
 	unit_class.name = &"class"
 	unit_class.set_enum_values(PackedStringArray(["warrior", "ranger", "caster"]))
-	schema.add_field(unit_class)
-	print("Fields: ", schema.fields.size())
+	schema.add_column(unit_class)
+	print("Fields: ", schema.columns.size())
 
 
 func _lines() -> void:
-	var schema := load("res://csv/resources/units_schema.tres") as DataSchema
-	var options := DataValidationOptions.new()
+	var schema := load("res://csv/resources/units_schema.tres") as DataTableSchema
+	var options := DataTableValidationOptions.new()
 	options.keep_positions = true
 	var units := CSV.new()
 	units.parse(FileAccess.get_file_as_string("res://csv/resources/units.csv"), true)
@@ -54,20 +54,20 @@ func _lines() -> void:
 
 
 func _validate_ini() -> void:
-	var section := DataField.new()
+	var section := DataTableColumn.new()
 	section.name = &"section"
 	section.type = TYPE_DICTIONARY
-	section.schema = DataSchema.create_from_dictionary({ "hp": TYPE_INT, "name": TYPE_STRING })
-	var schema := DataSchema.new()
-	schema.extra_fields = DataSchema.EXTRA_FIELDS_MATCH_TEMPLATE
-	schema.extra_field_template = section
+	section.schema = DataTableSchema.create_from_dictionary({ "hp": TYPE_INT, "name": TYPE_STRING })
+	var schema := DataTableSchema.new()
+	schema.extra_columns = DataTableSchema.EXTRA_COLUMNS_MATCH_TEMPLATE
+	schema.extra_column_template = section
 	var result := (load("res://data-schemas/resources/monsters.ini") as INI).validate(schema)
 	for i in result.get_issue_count():
 		print(result.get_issue_path(i), ": ", result.get_issue_message(i))
 
 
 func _validate_json() -> void:
-	var schema := DataSchema.create_from_dictionary({ "name": TYPE_STRING, "hp": TYPE_INT, "drops": [TYPE_STRING] })
+	var schema := DataTableSchema.create_from_dictionary({ "name": TYPE_STRING, "hp": TYPE_INT, "drops": [TYPE_STRING] })
 	var text := FileAccess.get_file_as_string("res://json/resources/enemies.json")
 	var result := schema.validate(JSON.parse_string(text)["enemies"])
 	result.resolve_lines(text)
@@ -76,21 +76,21 @@ func _validate_json() -> void:
 
 
 func _validate_yaml() -> void:
-	var schema := DataSchema.create_from_dictionary({ "enemies": [{ "name": TYPE_STRING, "hp": TYPE_INT }] })
-	schema.extra_fields = DataSchema.EXTRA_FIELDS_ALLOW
-	schema.get_field("enemies").element_schema.extra_fields = DataSchema.EXTRA_FIELDS_ALLOW
-	var options := DataValidationOptions.new()
+	var schema := DataTableSchema.create_from_dictionary({ "enemies": [{ "name": TYPE_STRING, "hp": TYPE_INT }] })
+	schema.extra_columns = DataTableSchema.EXTRA_COLUMNS_ALLOW
+	schema.get_column("enemies").element_schema.extra_columns = DataTableSchema.EXTRA_COLUMNS_ALLOW
+	var options := DataTableValidationOptions.new()
 	var result := (load("res://yaml/resources/enemies.yaml") as YAML).validate(schema, options)
 	print("enemies.yaml valid: ", result.is_valid())
 
 
 func _validate_xml() -> void:
-	var spawn := DataSchema.create_from_dictionary({ "enemy": TYPE_STRING, "x": TYPE_INT, "y": TYPE_INT })
-	var spawns := DataField.new()
+	var spawn := DataTableSchema.create_from_dictionary({ "enemy": TYPE_STRING, "x": TYPE_INT, "y": TYPE_INT })
+	var spawns := DataTableColumn.new()
 	spawns.name = &"spawn"
 	spawns.type = TYPE_ARRAY
 	spawns.element_schema = spawn
-	var level := DataSchema.create_from_dictionary({ "name": TYPE_STRING, "time": TYPE_INT, "music": TYPE_STRING })
-	level.add_field(spawns)
+	var level := DataTableSchema.create_from_dictionary({ "name": TYPE_STRING, "time": TYPE_INT, "music": TYPE_STRING })
+	level.add_column(spawns)
 	var result := (load("res://xml/resources/level.xml") as XML).validate(level)
 	print("level.xml valid: ", result.is_valid())

@@ -19,6 +19,10 @@ func _run_tests() -> void:
 	_test_save_and_load()
 	_test_storage_virtuals()
 	_test_rename_and_retype_virtuals()
+	_test_names_and_columns()
+	_test_bulk_rows()
+	_test_find_row()
+	_test_create_from_class()
 
 
 func _make_units() -> DataTable:
@@ -45,12 +49,12 @@ func _test_columns() -> void:
 	expect_equal(table.get_column_type(2), TYPE_NIL, "a column without a type is TYPE_NIL")
 	expect_equal(table.find_column(&"any"), 2, "find_column finds a column")
 	expect_equal(table.find_column(&"missing"), -1, "find_column returns -1")
-	expect_equal(table.schema.get_fields().size(), 3, "columns are fields of the schema")
+	expect_equal(table.schema.get_columns().size(), 3, "columns are fields of the schema")
 	table.rename_column(2, &"value")
-	expect_equal(table.schema.find_field(&"value"), 2, "rename_column renames the field")
+	expect_equal(table.schema.find_column(&"value"), 2, "rename_column renames the field")
 	table.remove_column(1)
 	expect_equal(table.get_column_count(), 2, "remove_column removes the column")
-	expect_equal(table.schema.get_fields().size(), 2, "remove_column removes the field")
+	expect_equal(table.schema.get_columns().size(), 2, "remove_column removes the field")
 
 
 func _test_rows_and_cells() -> void:
@@ -92,11 +96,11 @@ func _test_column_arrays() -> void:
 	table.set_cell(0, 3, true)
 	table.set_cell(0, 4, 1.5)
 	table.set_cell(0, 5, Color.RED)
-	expect_equal(table.get_column(2), PackedInt64Array([40, 0, 30]), "an int column is a PackedInt64Array")
-	expect(table.get_column(1) is PackedStringArray, "a String column is a PackedStringArray")
-	expect_equal(table.get_column(3), PackedByteArray([1, 0, 0]), "a bool column is a PackedByteArray")
-	expect_equal(table.get_column(4), PackedFloat64Array([1.5, 0.0, 0.0]), "a float column is a PackedFloat64Array")
-	expect_equal(table.get_column(5), [Color.RED, null, null], "other columns are an Array")
+	expect_equal(table.get_column_values(2), PackedInt64Array([40, 0, 30]), "an int column is a PackedInt64Array")
+	expect(table.get_column_values(1) is PackedStringArray, "a String column is a PackedStringArray")
+	expect_equal(table.get_column_values(3), PackedByteArray([1, 0, 0]), "a bool column is a PackedByteArray")
+	expect_equal(table.get_column_values(4), PackedFloat64Array([1.5, 0.0, 0.0]), "a float column is a PackedFloat64Array")
+	expect_equal(table.get_column_values(5), [Color.RED, null, null], "other columns are an Array")
 
 
 func _test_signals() -> void:
@@ -129,25 +133,25 @@ func _on_signal(...args: Array) -> void:
 
 func _test_column_type() -> void:
 	var table := _make_units()
-	var to_text: DataValidation = table.set_column_type(2, TYPE_STRING)
+	var to_text: DataTableValidation = table.set_column_type(2, TYPE_STRING)
 	expect(to_text.is_valid(), "every int converts to String")
 	expect_equal(table.get_cell(0, 2), "40", "set_column_type converts the cells")
-	var to_int: DataValidation = table.set_column_type(1, TYPE_INT)
+	var to_int: DataTableValidation = table.set_column_type(1, TYPE_INT)
 	expect_equal(to_int.get_issue_count(), 3, "names do not convert to int")
-	expect_equal(to_int.get_issue_kind(0), DataValidation.ISSUE_KIND_TYPE_MISMATCH, "the issue is a type mismatch")
+	expect_equal(to_int.get_issue_kind(0), DataTableValidation.ISSUE_KIND_TYPE_MISMATCH, "the issue is a type mismatch")
 	expect(not table.has_cell(0, 1), "a cell that does not convert becomes absent")
 
 
 func _test_schema() -> void:
 	var table := _make_units()
-	var level := DataField.new()
+	var level := DataTableColumn.new()
 	level.name = &"level"
 	level.type = TYPE_INT
-	table.schema.add_field(level)
+	table.schema.add_column(level)
 	expect_equal(table.get_column_count(), 4, "a field added to the schema adds a column")
-	table.schema.remove_field(1)
+	table.schema.remove_column(1)
 	expect_equal(table.get_column_name(1), &"hp", "a field removed from the schema removes its column")
-	var shared := DataSchema.create_from_dictionary({ "hp": TYPE_INT, "id": TYPE_INT })
+	var shared := DataTableSchema.create_from_dictionary({ "hp": TYPE_INT, "id": TYPE_INT })
 	table.schema = shared
 	expect_equal(table.get_cell(0, 0), 40, "a new schema keeps cells of fields with the same name")
 	var other := DataTable.new()
@@ -164,9 +168,9 @@ func _test_find_and_sort() -> void:
 	expect_equal(table.find_rows(2, 30), PackedInt32Array([2, 3]), "find_rows finds equal cells")
 	expect_equal(table.find_rows(2, "40"), PackedInt32Array([0]), "find_rows converts the value")
 	table.sort_rows(2)
-	expect_equal(table.get_column(0), PackedInt64Array([3, 4, 1, 2]), "sort_rows is stable, absent cells last")
+	expect_equal(table.get_column_values(0), PackedInt64Array([3, 4, 1, 2]), "sort_rows is stable, absent cells last")
 	table.sort_rows(2, DataTable.SORT_ORDER_DESCENDING)
-	expect_equal(table.get_column(0), PackedInt64Array([1, 3, 4, 2]), "SORT_ORDER_DESCENDING sorts largest first")
+	expect_equal(table.get_column_values(0), PackedInt64Array([1, 3, 4, 2]), "SORT_ORDER_DESCENDING sorts largest first")
 	table.sort_rows(1, DataTable.SORT_ORDER_ASCENDING)
 	expect_equal(table.get_cell(3, 1), "Rogue", "SORT_ORDER_ASCENDING sorts smallest first")
 
@@ -174,12 +178,12 @@ func _test_find_and_sort() -> void:
 func _test_validate() -> void:
 	var table := _make_units()
 	expect(table.validate().is_valid(), "a table without rules is valid")
-	table.schema.get_field(&"hp").required = true
-	var options := DataValidationOptions.new()
+	table.schema.get_column(&"hp").required = true
+	var options := DataTableValidationOptions.new()
 	options.max_issues = 10
-	var validation: DataValidation = table.validate(options)
+	var validation: DataTableValidation = table.validate(options)
 	expect_equal(validation.get_issue_count(), 1, "validate reports the missing hp")
-	expect_equal(validation.get_issue_kind(0), DataValidation.ISSUE_KIND_MISSING_FIELD, "the issue is a missing field")
+	expect_equal(validation.get_issue_kind(0), DataTableValidation.ISSUE_KIND_MISSING_FIELD, "the issue is a missing field")
 
 
 func _test_records() -> void:
@@ -190,15 +194,15 @@ func _test_records() -> void:
 	expect_equal(typeof(table.get_cell(1, 1)), TYPE_INT, "an int value keeps its type")
 	expect_equal(table.get_column_type(2), TYPE_NIL, "mixed types give a Variant column")
 	expect(not table.has_cell(0, 2), "a missing key is an absent cell")
-	var result: Array = table.to_records()
-	expect_equal(result[2], { "id": 3, "tag": 7 }, "to_records leaves absent cells out")
+	var result: Array = table.rows
+	expect_equal(result[2], { "id": 3, "tag": 7 }, "rows leaves absent cells out")
 
 
 func _test_csv() -> void:
 	var csv := CSV.new()
 	csv.data = [PackedStringArray(["1", "Archer", "40"]), PackedStringArray(["2", "Knight", ""])]
 	csv.header = PackedStringArray(["id", "name", "hp"])
-	var schema := DataSchema.create_from_dictionary({ "id": TYPE_INT, "hp": TYPE_INT })
+	var schema := DataTableSchema.create_from_dictionary({ "id": TYPE_INT, "hp": TYPE_INT })
 	var table := DataTable.create_from_csv(csv, schema)
 	expect_equal(table.get_column_type(2), TYPE_INT, "create_from_csv takes types from the schema")
 	expect_equal(table.get_column_type(1), TYPE_STRING, "other CSV columns are String")
@@ -213,7 +217,7 @@ func _test_save_and_load() -> void:
 	var path := "user://data_tables_test.tres"
 	expect_equal(ResourceSaver.save(table, path), OK, "a table saves as .tres")
 	var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as DataTable
-	expect_equal(loaded.to_records(), table.to_records(), "a loaded table has the same rows")
+	expect_equal(loaded.rows, table.rows, "a loaded table has the same rows")
 	expect(not loaded.has_cell(1, 2), "absent cells stay absent")
 	DirAccess.remove_absolute(path)
 
@@ -228,7 +232,7 @@ func _test_storage_virtuals() -> void:
 	expect_equal(table.get_cell(2, 0), 1, "cells go through _set_cell and _get_cell")
 	expect(not table.has_cell(1, 0), "_has_cell tells absent cells")
 	table.sort_rows(0)
-	expect_equal(table.get_column(0), PackedInt64Array([1, 2, 0]), "get_column and sort_rows work over the virtuals")
+	expect_equal(table.get_column_values(0), PackedInt64Array([1, 2, 0]), "get_column_values and sort_rows work over the virtuals")
 	table.remove_rows(0)
 	expect_equal(table.get_row_count(), 2, "rows are removed through _remove_rows")
 
@@ -243,6 +247,63 @@ func _test_rename_and_retype_virtuals() -> void:
 	table.set_column_type(0, TYPE_STRING)
 	expect_equal(table.get_column_type(0), TYPE_STRING, "set_column_type changes the type when _retype_column returns true")
 	expect_equal(table.get_cell(0, 0), "40", "_retype_column converted the cells in place")
+
+
+func _test_names_and_columns() -> void:
+	var table := DataTable.new()
+	expect_equal(table.table_name, &"", "table_name defaults to empty")
+	expect_equal(table.row_name, &"", "row_name defaults to empty")
+	table.table_name = &"units"
+	table.row_name = &"unit"
+	expect_equal(table.table_name, &"units", "table_name is stored")
+	expect_equal(table.row_name, &"unit", "row_name is stored")
+	table.add_columns({ "id": TYPE_INT, "name": TYPE_STRING })
+	expect_equal(table.get_column_count(), 2, "add_columns adds every column")
+	expect_equal(table.get_column_types(), { "id": TYPE_INT, "name": TYPE_STRING }, "get_column_types lists the types by name")
+	expect_equal(table.columns.size(), 2, "columns lists a DataTableColumn per column")
+	expect_equal(table.columns[1].name, &"name", "a column has the name of its column")
+
+
+func _test_bulk_rows() -> void:
+	var table := DataTable.new()
+	table.add_columns({ "id": TYPE_INT, "name": TYPE_STRING })
+	var inserted := [0]
+	table.rows_inserted.connect(func(_row: int, _count: int) -> void: inserted[0] += 1)
+	table.add_rows([{ "id": 1, "name": "Archer" }, { "id": 2, "name": "Knight" }])
+	expect_equal(table.get_row_count(), 2, "add_rows adds every row")
+	table.insert_rows(1, [{ "id": 8, "name": "Mage" }, { "id": 9, "name": "Rogue" }])
+	expect_equal(table.get_row_count(), 4, "insert_rows adds the rows at the position")
+	expect_equal(table.get_cell(1, 0), 8, "the first inserted row is at the position")
+	expect_equal(inserted[0], 2, "add_rows and insert_rows emit rows_inserted once each")
+	table.clear_rows()
+	expect_equal(table.get_row_count(), 0, "clear_rows removes all rows")
+	expect_equal(table.get_column_count(), 2, "clear_rows keeps the columns")
+
+
+func _test_find_row() -> void:
+	var table := DataTable.new()
+	table.add_columns({ "id": TYPE_INT, "name": TYPE_STRING })
+	table.add_rows([{ "id": 1, "name": "Archer" }, { "id": 2, "name": "Knight" }])
+	table.schema.key_column = &"id"
+	expect_equal(table.schema.key_column, &"id", "key_column is stored")
+	expect_equal(table.find_row(2), 1, "find_row returns the row of the key")
+	expect_equal(table.find_row(9), -1, "find_row returns -1 for a missing key")
+	table.insert_rows(0, [{ "id": 5, "name": "Mage" }])
+	expect_equal(table.find_row(2), 2, "find_row follows inserted rows")
+
+
+func _test_create_from_class() -> void:
+	var from_script := DataTableSchema.create_from_class(DataTableUnit)
+	expect_equal(from_script.columns.size(), 3, "a script class gives one column per exported property")
+	expect_equal(from_script.get_column("hp").type, TYPE_INT, "an int property is an int column")
+	var typed: Array[DataTableUnit] = []
+	var from_array := DataTableSchema.create_from_class(typed)
+	expect_equal(from_array.columns.size(), 3, "an empty typed array gives the columns of its class")
+	expect_equal(from_array.get_column("name").type, TYPE_STRING, "the typed array keeps the column types")
+	var table := DataTable.new()
+	table.schema = from_array
+	table.add_row({ "id": 1, "name": "Archer", "hp": 40 })
+	expect_equal(table.get_cell(0, 2), 40, "a table of the class keeps its cells")
 
 
 # A table whose cells live in a script: one Dictionary per row, column index -> value.

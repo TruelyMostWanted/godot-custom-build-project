@@ -20,7 +20,7 @@ public partial class Example : Node
         for (int row = 0; row < table.GetRowCount(); row++)
             GD.Print(table.GetCell(row, 0), ": ", table.GetCell(row, hp).ToInt(), " hp");
         GD.Print(table.GetRowAsDictionary(1));
-        var schema = GD.Load<DataSchema>("res://csv/resources/units_schema.tres");
+        var schema = GD.Load<DataTableSchema>("res://csv/resources/units_schema.tres");
         Godot.Collections.Dictionary archer = table.GetTypedRow(1, schema);
         GD.Print((int)archer["hp"] + 10);
 
@@ -39,7 +39,7 @@ public partial class Example : Node
         players.Save("user://players.csv");
 
         // A unit roster with checked data (print instead of PushWarning: the C# warning trace contains "error", which fails the runner)
-        DataValidation check = table.Validate(schema);
+        DataTableValidation check = table.Validate(schema);
         var badRows = check.GetInvalidRows();
         for (int i = 0; i < check.GetIssueCount(); i++)
             GD.Print($"units.csv row {check.GetIssueRow(i) + 1}: {check.GetIssueMessage(i)}");
@@ -53,10 +53,10 @@ public partial class Example : Node
         // Translation CSVs in the dock
         var ui = new Csv();
         ui.Load("res://csv/resources/ui.csv");
-        DataValidation translationCheck = ui.ValidateTranslation();
+        DataTableValidation translationCheck = ui.ValidateTranslation();
         for (int i = 0; i < translationCheck.GetIssueCount(); i++)
         {
-            if (translationCheck.GetIssueKind(i) == DataValidation.IssueKind.EmptyRequired)
+            if (translationCheck.GetIssueKind(i) == DataTableValidation.IssueKind.EmptyRequired)
                 GD.Print("Missing ", translationCheck.GetIssueField(i), " in row ", translationCheck.GetIssueRow(i));
         }
 

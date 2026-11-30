@@ -38,8 +38,8 @@ public partial class Example : Node
         catalog.SetNote("menu.play", "12", "", "max_length");
         GD.Print(catalog.GetNote("menu.play"));
 
-        var options = new DataValidationOptions { MaxIssues = -1 };
-        DataValidation result = catalog.Validate(options);
+        var options = new DataTableValidationOptions { MaxIssues = -1 };
+        DataTableValidation result = catalog.Validate(options);
         for (int i = 0; i < result.GetIssueCount(); i++)
         {
             GD.Print(result.GetIssuePath(i), " ", result.GetIssueField(i), " line ", result.GetIssueLine(i));

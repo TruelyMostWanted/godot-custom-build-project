@@ -79,9 +79,9 @@ public partial class Test : FeatureTest
     {
         var units = new Csv();
         units.Load(Units);
-        var schema = GD.Load<DataSchema>(UnitsSchema);
+        var schema = GD.Load<DataTableSchema>(UnitsSchema);
         Expect(Units.Match(schema.FilePatterns[0]), "units_schema.tres lists units.csv in FilePatterns");
-        DataValidation result = units.Validate(schema);
+        DataTableValidation result = units.Validate(schema);
         var lines = Enumerable.Range(0, result.GetIssueCount())
             .Select(i => $"row {result.GetIssueRow(i)}, column {result.GetIssueColumn(i)}: {result.GetIssueMessage(i)}");
         Expect(lines.SequenceEqual(Issues), "units.csv: the three issues of the wiki guide");
