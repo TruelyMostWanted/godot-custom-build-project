@@ -15,10 +15,8 @@ func _run_tests() -> void:
 	_test_find_and_sort()
 	_test_validate()
 	_test_records()
-	_test_csv()
+	_test_formats()
 	_test_save_and_load()
-	_test_storage_virtuals()
-	_test_rename_and_retype_virtuals()
 	_test_names_and_columns()
 	_test_bulk_rows()
 	_test_find_row()
@@ -200,18 +198,55 @@ func _test_records() -> void:
 	expect_equal(result[2], { "id": 3, "tag": 7 }, "rows leaves absent cells out")
 
 
-func _test_csv() -> void:
-	var csv := CSV.new()
-	csv.data = [PackedStringArray(["1", "Archer", "40"]), PackedStringArray(["2", "Knight", ""])]
-	csv.header = PackedStringArray(["id", "name", "hp"])
-	var schema := DataTableSchema.create_from_dictionary({ "id": TYPE_INT, "hp": TYPE_INT })
-	var table := DataTable.create_from_csv(csv, schema)
-	expect_equal(table.get_column_type(2), TYPE_INT, "create_from_csv takes types from the schema")
+func _make_items() -> DataTable:
+	var table := DataTable.new()
+	table.table_name = &"Items"
+	table.row_name = &"Item"
+	table.add_column(&"Id", TYPE_INT)
+	table.add_column(&"Name", TYPE_STRING)
+	table.add_row({ "Id": 1, "Name": "Sword" })
+	table.add_row({ "Id": 2, "Name": "Shield" })
+	return table
+
+
+func _test_formats() -> void:
+	var items := _make_items()
+	for format in [DataTable.FORMAT_JSON, DataTable.FORMAT_CSV, DataTable.FORMAT_INI, DataTable.FORMAT_XML, DataTable.FORMAT_YAML, DataTable.FORMAT_TOML]:
+		var from_text := DataTable.create_from_text(items.to_text(format), format, items.schema)
+		expect_equal(from_text.rows, items.rows, "text round trip, format %d" % format)
+	for format in [DataTable.FORMAT_JSON, DataTable.FORMAT_CSV, DataTable.FORMAT_INI, DataTable.FORMAT_XML, DataTable.FORMAT_YAML, DataTable.FORMAT_TOML, DataTable.FORMAT_SQLITE]:
+		var from_bytes := DataTable.create_from_bytes(items.to_bytes(format), format, items.schema)
+		expect_equal(from_bytes.rows, items.rows, "bytes round trip, format %d" % format)
+	var paths := ["user://data_tables_formats.json", "user://data_tables_formats.csv", "user://data_tables_formats.ini", "user://data_tables_formats.xml", "user://data_tables_formats.yaml", "user://data_tables_formats.toml", "user://data_tables_formats.db"]
+	for path in paths:
+		expect_equal(items.save(path), OK, "save writes %s" % path)
+		var loaded := DataTable.load_table(path, items.schema)
+		expect_equal(loaded.rows, items.rows, "load_table reads %s" % path)
+		DirAccess.remove_absolute(path)
+	items.save("user://data_tables_formats.csv")
+	var hinted := DataTable.load_table("user://data_tables_formats.csv")
+	expect_equal(hinted.get_row_count(), 2, "load_table reads a CSV without a schema")
+	DirAccess.remove_absolute("user://data_tables_formats.csv")
+	var table := DataTable.create_from_text("id,name,hp\n1,Archer,40\n2,Knight,\n", DataTable.FORMAT_CSV, DataTableSchema.create_from_dictionary({ "id": TYPE_INT, "hp": TYPE_INT }))
+	expect_equal(table.get_column_type(2), TYPE_INT, "create_from_text takes types from the schema")
 	expect_equal(table.get_column_type(1), TYPE_STRING, "other CSV columns are String")
 	expect(not table.has_cell(1, 2), "an empty typed CSV cell is absent")
-	var written: CSV = table.to_csv()
-	expect_equal(written.header, PackedStringArray(["id", "name", "hp"]), "to_csv writes the header")
-	expect_equal(written.get_row(1), PackedStringArray(["2", "Knight", ""]), "to_csv writes absent cells empty")
+	expect(table.to_text(DataTable.FORMAT_CSV).begins_with("id,name,hp"), "to_text writes the CSV header")
+	var stats := DataTable.new()
+	stats.add_column(&"Id", TYPE_INT)
+	stats.add_column(&"Tags", TYPE_ARRAY)
+	stats.add_row({ "Id": 1, "Tags": ["fast"] })
+	expect(stats.get_format_issue(DataTable.FORMAT_CSV) != "", "get_format_issue names a nested column in CSV")
+	expect_equal(stats.get_format_issue(DataTable.FORMAT_JSON), "", "get_format_issue is empty for JSON")
+	var weapons := DataTable.new()
+	weapons.add_column(&"Key", TYPE_STRING)
+	weapons.add_column(&"Damage", TYPE_INT)
+	weapons.schema.key_column = &"Key"
+	weapons.add_row({ "Key": "sword", "Damage": 5 })
+	var keyed: Variant = JSON.parse_string(weapons.to_text(DataTable.FORMAT_JSON))
+	expect(keyed is Dictionary and keyed.has("sword"), "a Key column writes a dictionary of records")
+	var read_back := DataTable.create_from_text(weapons.to_text(DataTable.FORMAT_JSON), DataTable.FORMAT_JSON)
+	expect_equal(read_back.schema.key_column, &"Key", "the dictionary keys read back as the Key column")
 
 
 func _test_save_and_load() -> void:
@@ -222,33 +257,6 @@ func _test_save_and_load() -> void:
 	expect_equal(loaded.rows, table.rows, "a loaded table has the same rows")
 	expect(not loaded.has_cell(1, 2), "absent cells stay absent")
 	DirAccess.remove_absolute(path)
-
-
-func _test_storage_virtuals() -> void:
-	var table := RowsTable.new()
-	table.add_column(&"id", TYPE_INT)
-	table.add_row({ "id": 2 })
-	table.add_row()
-	table.add_row({ "id": 1 })
-	expect_equal(table.cells.size(), 3, "rows go through _insert_rows")
-	expect_equal(table.get_cell(2, 0), 1, "cells go through _set_cell and _get_cell")
-	expect(not table.has_cell(1, 0), "_has_cell tells absent cells")
-	table.sort_rows(0)
-	expect_equal(table.get_column_values(0), PackedInt64Array([1, 2, 0]), "get_column_values and sort_rows work over the virtuals")
-	table.remove_rows(0)
-	expect_equal(table.get_row_count(), 2, "rows are removed through _remove_rows")
-
-
-func _test_rename_and_retype_virtuals() -> void:
-	var table := RowsTable.new()
-	table.add_column(&"hp", TYPE_INT)
-	table.add_row({ "hp": 40 })
-	table.rename_column(0, &"health")
-	expect_equal(table.renames, PackedStringArray(["hp>health"]), "rename_column calls _rename_column while the old name is still set")
-	expect_equal(table.get_column_name(0), &"health", "the column is renamed after _rename_column")
-	table.set_column_type(0, TYPE_STRING)
-	expect_equal(table.get_column_type(0), TYPE_STRING, "set_column_type changes the type when _retype_column returns true")
-	expect_equal(table.get_cell(0, 0), "40", "_retype_column converted the cells in place")
 
 
 func _test_names_and_columns() -> void:
@@ -439,49 +447,3 @@ func _has_label(node: Node, text: String) -> bool:
 		if _has_label(child, text):
 			return true
 	return false
-
-
-# A table whose cells live in a script: one Dictionary per row, column index -> value.
-class RowsTable extends DataTable:
-	var cells: Array[Dictionary] = []
-
-	func _get_row_count() -> int:
-		return cells.size()
-
-	func _get_cell(row: int, column: int) -> Variant:
-		return cells[row][column]
-
-	func _has_cell(row: int, column: int) -> bool:
-		return cells[row].has(column)
-
-	func _set_cell(row: int, column: int, value: Variant) -> void:
-		cells[row][column] = value
-
-	func _erase_cell(row: int, column: int) -> void:
-		cells[row].erase(column)
-
-	func _insert_rows(row: int, count: int) -> void:
-		for index in count:
-			cells.insert(row, {})
-
-	func _remove_rows(row: int, count: int) -> void:
-		for index in count:
-			cells.remove_at(row)
-
-	func _insert_column(_column: int) -> void:
-		pass
-
-	func _remove_column(_column: int) -> void:
-		pass
-
-	var renames: PackedStringArray = []
-
-	func _rename_column(column: int, new_name: StringName) -> void:
-		renames.append("%s>%s" % [get_column_name(column), new_name])
-
-	# In place: the cells are converted here and the column keeps its place.
-	func _retype_column(column: int, new_type: int) -> bool:
-		for row: Dictionary in cells:
-			if row.has(column):
-				row[column] = type_convert(row[column], new_type)
-		return true

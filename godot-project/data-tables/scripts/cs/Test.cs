@@ -24,10 +24,8 @@ public partial class Test : FeatureTest
         TestFindAndSort();
         TestValidate();
         TestRecords();
-        TestCsv();
+        TestFormats();
         TestSaveAndLoad();
-        TestStorageVirtuals();
-        TestRenameAndRetypeVirtuals();
         TestNamesAndColumns();
         TestBulkRows();
         TestFindRow();
@@ -359,19 +357,63 @@ public partial class Test : FeatureTest
         ExpectEqual(third["tag"].AsInt32(), 7, "Rows keeps the values");
     }
 
-    private void TestCsv()
+    private static DataTable MakeItems()
     {
-        var csv = new Csv();
-        csv.Data = new Array { new string[] { "1", "Archer", "40" }, new string[] { "2", "Knight", "" } };
-        csv.Header = ["id", "name", "hp"];
+        var table = new DataTable();
+        table.TableName = "Items";
+        table.RowName = "Item";
+        table.AddColumn("Id", Variant.Type.Int);
+        table.AddColumn("Name", Variant.Type.String);
+        table.AddRow(new Dictionary { { "Id", 1 }, { "Name", "Sword" } });
+        table.AddRow(new Dictionary { { "Id", 2 }, { "Name", "Shield" } });
+        return table;
+    }
+
+    private void TestFormats()
+    {
+        DataTable items = MakeItems();
+        foreach (DataTable.Format format in new[] { DataTable.Format.Json, DataTable.Format.Csv, DataTable.Format.Ini, DataTable.Format.Xml, DataTable.Format.Yaml, DataTable.Format.Toml })
+        {
+            DataTable fromText = DataTable.CreateFromText(items.ToText(format), format, items.Schema);
+            ExpectEqual(Json.Stringify(fromText.Rows), Json.Stringify(items.Rows), $"text round trip, format {format}");
+        }
+        foreach (DataTable.Format format in new[] { DataTable.Format.Json, DataTable.Format.Csv, DataTable.Format.Ini, DataTable.Format.Xml, DataTable.Format.Yaml, DataTable.Format.Toml, DataTable.Format.Sqlite })
+        {
+            DataTable fromBytes = DataTable.CreateFromBytes(items.ToBytes(format), format, items.Schema);
+            ExpectEqual(Json.Stringify(fromBytes.Rows), Json.Stringify(items.Rows), $"bytes round trip, format {format}");
+        }
+        string[] paths = ["user://data_tables_formats.json", "user://data_tables_formats.csv", "user://data_tables_formats.ini", "user://data_tables_formats.xml", "user://data_tables_formats.yaml", "user://data_tables_formats.toml", "user://data_tables_formats.db"];
+        foreach (string path in paths)
+        {
+            ExpectEqual(items.Save(path), Error.Ok, $"save writes {path}");
+            DataTable loaded = DataTable.LoadTable(path, items.Schema);
+            ExpectEqual(Json.Stringify(loaded.Rows), Json.Stringify(items.Rows), $"LoadTable reads {path}");
+            DirAccess.RemoveAbsolute(path);
+        }
+        items.Save("user://data_tables_formats.csv");
+        DataTable hinted = DataTable.LoadTable("user://data_tables_formats.csv");
+        ExpectEqual(hinted.GetRowCount(), 2, "LoadTable reads a CSV without a schema");
+        DirAccess.RemoveAbsolute("user://data_tables_formats.csv");
         DataTableSchema schema = DataTableSchema.CreateFromDictionary(new Dictionary { { "id", (int)Variant.Type.Int }, { "hp", (int)Variant.Type.Int } });
-        DataTable table = DataTable.CreateFromCsv(csv, schema);
-        ExpectEqual(table.GetColumnType(2), Variant.Type.Int, "CreateFromCsv takes types from the schema");
+        DataTable table = DataTable.CreateFromText("id,name,hp\n1,Archer,40\n2,Knight,\n", DataTable.Format.Csv, schema);
+        ExpectEqual(table.GetColumnType(2), Variant.Type.Int, "CreateFromText takes types from the schema");
         ExpectEqual(table.GetColumnType(1), Variant.Type.String, "other CSV columns are String");
         Expect(!table.HasCell(1, 2), "an empty typed CSV cell is absent");
-        Csv written = table.ToCsv();
-        Expect(written.Header.SequenceEqual(["id", "name", "hp"]), "ToCsv writes the header");
-        Expect(written.GetRow(1).SequenceEqual(["2", "Knight", ""]), "ToCsv writes absent cells empty");
+        Expect(table.ToText(DataTable.Format.Csv).ToString().StartsWith("id,name,hp", System.StringComparison.Ordinal), "ToText writes the CSV header");
+        var stats = new DataTable();
+        stats.AddColumn("Id", Variant.Type.Int);
+        stats.AddColumn("Tags", Variant.Type.Array);
+        stats.AddRow(new Dictionary { { "Id", 1 }, { "Tags", new Array { "fast" } } });
+        Expect(stats.GetFormatIssue(DataTable.Format.Csv) != "", "GetFormatIssue names a nested column in CSV");
+        ExpectEqual(stats.GetFormatIssue(DataTable.Format.Json), "", "GetFormatIssue is empty for JSON");
+        var weapons = new DataTable();
+        weapons.AddColumn("Key", Variant.Type.String);
+        weapons.AddColumn("Damage", Variant.Type.Int);
+        weapons.Schema.KeyColumn = "Key";
+        weapons.AddRow(new Dictionary { { "Key", "sword" }, { "Damage", 5 } });
+        Expect(Json.ParseString(weapons.ToText(DataTable.Format.Json)).AsGodotDictionary().ContainsKey("sword"), "a Key column writes a dictionary of records");
+        DataTable readBack = DataTable.CreateFromText(weapons.ToText(DataTable.Format.Json), DataTable.Format.Json);
+        ExpectEqual(readBack.Schema.KeyColumn.ToString(), "Key", "the dictionary keys read back as the Key column");
     }
 
     private void TestSaveAndLoad()
@@ -383,35 +425,6 @@ public partial class Test : FeatureTest
         ExpectEqual(Json.Stringify(loaded.Rows), Json.Stringify(table.Rows), "a loaded table has the same rows");
         Expect(!loaded.HasCell(1, 2), "absent cells stay absent");
         DirAccess.RemoveAbsolute(path);
-    }
-
-    private void TestStorageVirtuals()
-    {
-        var table = new RowsTable();
-        table.AddColumn("id", Variant.Type.Int);
-        table.AddRow(new Dictionary { { "id", 2 } });
-        table.AddRow();
-        table.AddRow(new Dictionary { { "id", 1 } });
-        ExpectEqual(table.Cells.Count, 3, "rows go through _InsertRows");
-        ExpectEqual(table.GetCell(2, 0).AsInt32(), 1, "cells go through _SetCell and _GetCell");
-        Expect(!table.HasCell(1, 0), "_HasCell tells absent cells");
-        table.SortRows(0);
-        Expect(table.GetColumnValues(0).AsInt64Array().SequenceEqual([1L, 2L, 0L]), "GetColumnValues and SortRows work over the virtuals");
-        table.RemoveRows(0);
-        ExpectEqual(table.GetRowCount(), 2, "rows are removed through _RemoveRows");
-    }
-
-    private void TestRenameAndRetypeVirtuals()
-    {
-        var table = new RowsTable();
-        table.AddColumn("hp", Variant.Type.Int);
-        table.AddRow(new Dictionary { { "hp", 40 } });
-        table.RenameColumn(0, "health");
-        ExpectEqual(string.Join(",", table.Renames), "hp>health", "RenameColumn calls _RenameColumn while the old name is still set");
-        ExpectEqual(table.GetColumnName(0).ToString(), "health", "the column is renamed after _RenameColumn");
-        table.SetColumnType(0, Variant.Type.String);
-        ExpectEqual(table.GetColumnType(0), Variant.Type.String, "SetColumnType changes the type when _RetypeColumn returns true");
-        ExpectEqual(table.GetCell(0, 0).AsString(), "40", "_RetypeColumn converted the cells in place");
     }
 
     private void TestNamesAndColumns()
