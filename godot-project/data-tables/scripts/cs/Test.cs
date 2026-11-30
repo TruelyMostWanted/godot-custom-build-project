@@ -32,6 +32,7 @@ public partial class Test : FeatureTest
         TestCreateFromClass();
         TestArrays();
         TestPlainClasses();
+        TestPlainClassEdgeCases();
         TestTableGrid();
         TestTableContainer();
         return Task.CompletedTask;
@@ -105,6 +106,40 @@ public partial class Test : FeatureTest
         ExpectEqual(loaded!.Count, 2, "LoadList gives one item per row");
         ExpectEqual(loaded[0].Name, "Archer", "LoadList sets the properties");
         ExpectEqual(loaded[0].Hp, 40, "LoadList converts the cells");
+    }
+    private void TestPlainClassEdgeCases()
+    {
+        // Nullable<T> is a column; null is an absent cell. A property that is no Variant type is not a column.
+        var extras = new List<UnitExtra> { new() { Id = 1, Level = 3 }, new() { Id = 2 } };
+        DataTable table = extras.FromEnumerable();
+        ExpectEqual(table.GetColumnCount(), 2, "the DateTime property is no column");
+        Expect(table.HasCell(0, table.FindColumn("Level")), "a value of a nullable property is a cell");
+        Expect(!table.HasCell(1, table.FindColumn("Level")), "null is an absent cell");
+        List<UnitExtra> back = table.ToList<UnitExtra>();
+        ExpectEqual(back[0].Level, 3, "a nullable property is read back");
+        Expect(back[1].Level is null, "an absent cell keeps null");
+
+        // A cell that does not convert keeps the value of the constructor.
+        var texts = new DataTable();
+        texts.AddColumn("Id", Variant.Type.String);
+        texts.AddRow(new Dictionary { { "Id", "12" } });
+        texts.AddRow(new Dictionary { { "Id", "abc" } });
+        List<UnitExtra> converted = texts.ToList<UnitExtra>();
+        ExpectEqual(converted[0].Id, 12L, "a text cell is converted");
+        ExpectEqual(converted[1].Id, 99L, "a cell that does not convert keeps the default");
+        Expect(texts.GetColumnType(0) == Variant.Type.String, "ToList leaves the table as it is");
+
+        // No usable property: an error instead of an empty table.
+        bool thrown = false;
+        try
+        {
+            _ = new List<UnitNothing>().FromEnumerable();
+        }
+        catch (System.InvalidOperationException)
+        {
+            thrown = true;
+        }
+        Expect(thrown, "a class without a Variant property throws");
     }
     private void TestTableGrid()
     {
