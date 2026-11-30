@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Godot;
 using Godot.Collections;
 
@@ -169,6 +170,20 @@ public partial class Example : Node
         box.UndoRedo = null;
         history.Dispose();
 
+        // Arrays: a typed array of resources is a table, and the other way round.
+        var squad = new Array<UnitRecord>();
+        for (int index = 0; index < 2; index++)
+        {
+            squad.Add(new UnitRecord { Id = index + 1, Name = $"Unit {index + 1}" });
+        }
+        DataTable squadTable = DataTable.CreateFromArray((Godot.Collections.Array)squad);
+        GD.Print("Squad rows: ", squadTable.GetRowCount());
+
+        // Plain C# classes: DataTableExtensions.
+        var plainSquad = new List<UnitPoco> { new() { Id = 1, Name = "Unit 1", Hp = 40 } };
+        plainSquad.SaveList("user://squad.csv");
+        List<UnitPoco>? loadedSquad = DataTableExtensions.LoadList<UnitPoco>("user://squad.csv");
+        GD.Print("Loaded units: ", loadedSquad?.Count);
         GetTree().Quit();
     }
 

@@ -166,6 +166,19 @@ func _ready() -> void:
 	box.undo_redo = null
 	history.free()
 
+	# Arrays: a typed array of resources is a table, and the other way round.
+	var squad: Array[DataTableUnit] = []
+	for index in 2:
+		var unit := DataTableUnit.new()
+		unit.id = index + 1
+		unit.name = "Unit %d" % (index + 1)
+		squad.append(unit)
+	var squad_table := DataTable.create_from_array(squad)
+	print("Squad rows: ", squad_table.get_row_count())
+	DataTable.save_array(squad, "user://squad.csv")
+	var loaded_squad: Array[DataTableUnit] = []
+	DataTable.load_array("user://squad.csv", loaded_squad)
+	print("Loaded units: ", loaded_squad.size())
 	get_tree().quit()
 
 

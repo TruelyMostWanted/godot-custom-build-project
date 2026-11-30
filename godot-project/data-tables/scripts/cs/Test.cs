@@ -30,11 +30,117 @@ public partial class Test : FeatureTest
         TestBulkRows();
         TestFindRow();
         TestCreateFromClass();
+        TestArrays();
+        TestPlainClasses();
+        TestPlainClassEdgeCases();
         TestTableGrid();
         TestTableContainer();
         return Task.CompletedTask;
     }
 
+    private void TestArrays()
+    {
+        var units = new Array<UnitRecord>();
+        string[] names = ["Archer", "Knight", "Mage"];
+        for (int index = 0; index < 3; index++)
+        {
+            units.Add(new UnitRecord { Id = index + 1, Name = names[index], Hp = 40 + index });
+        }
+        DataTable table = DataTable.CreateFromArray((Godot.Collections.Array)units);
+        ExpectEqual(table.GetRowCount(), 3, "one row per element");
+        ExpectEqual(table.GetColumnCount(), 3, "one column per exported property");
+        ExpectEqual(table.GetCell(1, table.FindColumn("Name")).AsString(), "Knight", "a cell is the property of the element");
+        var back = new Array<UnitRecord>();
+        ExpectEqual(table.FillArray((Godot.Collections.Array)back), Error.Ok, "FillArray fills a typed array");
+        ExpectEqual(back.Count, 3, "one element per row");
+        ExpectEqual(back[2].Hp, 42L, "the element has the cells as properties");
+
+        var empty = new Array<UnitRecord>();
+        DataTable emptyTable = DataTable.CreateFromArray((Godot.Collections.Array)empty);
+        ExpectEqual(emptyTable.GetRowCount(), 0, "an empty typed array has no rows");
+        Expect(emptyTable.FindColumn("Hp") != -1, "an empty typed array still has the columns of its class");
+
+        var partial = new DataTable();
+        partial.AddColumn("Id", Variant.Type.Int);
+        partial.AddColumn("Hp", Variant.Type.String);
+        partial.AddRow(new Dictionary { { "Id", 7 } });
+        partial.AddRow(new Dictionary { { "Id", 8 }, { "Hp", "55" } });
+        var partialUnits = new Array<UnitRecord>();
+        partial.FillArray((Godot.Collections.Array)partialUnits);
+        ExpectEqual(partialUnits[0].Hp, 0L, "an absent cell keeps the default");
+        ExpectEqual(partialUnits[1].Hp, 55L, "a text cell is converted to the property type");
+
+        foreach (string extension in new[] { "csv", "json", "ini", "xml", "yaml", "toml" })
+        {
+            string path = "user://data_tables_units_cs." + extension;
+            ExpectEqual(DataTable.SaveArray((Godot.Collections.Array)units, path), Error.Ok, "SaveArray writes " + extension);
+            var loaded = new Array<UnitRecord>();
+            ExpectEqual(DataTable.LoadArray(path, (Godot.Collections.Array)loaded), Error.Ok, "LoadArray reads " + extension);
+            ExpectEqual(loaded.Count, 3, "all rows of " + extension);
+            ExpectEqual(loaded[1].Name, "Knight", "the text of " + extension);
+            ExpectEqual(loaded[2].Hp, 42L, "the numbers of " + extension);
+        }
+    }
+
+    private void TestPlainClasses()
+    {
+        var items = new List<UnitPoco>
+        {
+            new() { Id = 1, Name = "Archer", Hp = 40 },
+            new() { Id = 2, Name = "Knight", Hp = 55 },
+        };
+        DataTable table = items.FromEnumerable();
+        ExpectEqual(table.GetRowCount(), 2, "one row per item");
+        ExpectEqual(table.GetColumnCount(), 3, "one column per public property");
+        ExpectEqual(table.GetColumnName(1).ToString(), "Name", "the columns are in declaration order");
+        ExpectEqual(table.RowName.ToString(), "UnitPoco", "the row name is the class name");
+        List<UnitPoco> back = table.ToList<UnitPoco>();
+        ExpectEqual(back.Count, 2, "ToList gives one item per row");
+        ExpectEqual(back[1].Name, "Knight", "a property is the cell");
+        ExpectEqual(back[1].Hp, 55, "an int property is the cell");
+
+        string path = "user://data_tables_poco.csv";
+        ExpectEqual(items.SaveList(path), Error.Ok, "SaveList writes the file");
+        List<UnitPoco>? loaded = DataTableExtensions.LoadList<UnitPoco>(path);
+        Expect(loaded is not null, "LoadList reads the file");
+        ExpectEqual(loaded!.Count, 2, "LoadList gives one item per row");
+        ExpectEqual(loaded[0].Name, "Archer", "LoadList sets the properties");
+        ExpectEqual(loaded[0].Hp, 40, "LoadList converts the cells");
+    }
+    private void TestPlainClassEdgeCases()
+    {
+        // Nullable<T> is a column; null is an absent cell. A property that is no Variant type is not a column.
+        var extras = new List<UnitExtra> { new() { Id = 1, Level = 3 }, new() { Id = 2 } };
+        DataTable table = extras.FromEnumerable();
+        ExpectEqual(table.GetColumnCount(), 2, "the DateTime property is no column");
+        Expect(table.HasCell(0, table.FindColumn("Level")), "a value of a nullable property is a cell");
+        Expect(!table.HasCell(1, table.FindColumn("Level")), "null is an absent cell");
+        List<UnitExtra> back = table.ToList<UnitExtra>();
+        ExpectEqual(back[0].Level, 3, "a nullable property is read back");
+        Expect(back[1].Level is null, "an absent cell keeps null");
+
+        // A cell that does not convert keeps the value of the constructor.
+        var texts = new DataTable();
+        texts.AddColumn("Id", Variant.Type.String);
+        texts.AddRow(new Dictionary { { "Id", "12" } });
+        texts.AddRow(new Dictionary { { "Id", "abc" } });
+        List<UnitExtra> converted = texts.ToList<UnitExtra>();
+        ExpectEqual(converted[0].Id, 12L, "a text cell is converted");
+        ExpectEqual(converted[1].Id, 99L, "a cell that does not convert keeps the default");
+        Expect(texts.GetColumnType(0) == Variant.Type.String, "ToList leaves the table as it is");
+
+        // No usable property: an error instead of an empty table.
+        bool thrown = false;
+        try
+        {
+            _ = new List<UnitNothing>().FromEnumerable();
+        }
+        catch (System.InvalidOperationException)
+        {
+            thrown = true;
+        }
+        Expect(thrown, "a class without a Variant property throws");
+    }
     private void TestTableGrid()
     {
         var table = MakeUnits();
