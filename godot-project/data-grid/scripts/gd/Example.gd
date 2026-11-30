@@ -1,5 +1,5 @@
 extends Node
-## Minimal example of Data Grid: the snippets of the wiki guide, in order.
+## Minimal example of DataTableGrid: the snippets of the wiki guide, in order.
 ## Wiki: https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/Data-Grid
 
 
@@ -12,7 +12,7 @@ func _ready() -> void:
 	table.add_row({ "name": "Archer", "hp": 40, "alive": true })
 	table.add_row({ "name": "Knight", "hp": 55, "alive": true })
 	table.add_row({ "name": "Mage", "hp": 30, "alive": false })
-	var grid := DataGrid.new()
+	var grid := DataTableGrid.new()
 	grid.table = table
 	grid.custom_minimum_size = Vector2(400, 200)
 	add_child(grid)
@@ -38,7 +38,7 @@ func _ready() -> void:
 	print("Knight hp stays: ", table.get_cell(1, 1))
 
 	# Selection in table rows.
-	grid.select_mode = DataGrid.SELECT_MODE_ROWS
+	grid.select_mode = DataTableGrid.SELECT_MODE_ROWS
 	grid.select_row(0)
 	grid.select_row(2, false)
 	print("Selected rows: ", grid.get_selected_rows())

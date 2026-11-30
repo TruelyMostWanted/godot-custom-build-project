@@ -1,9 +1,9 @@
 using Godot;
 using Godot.Collections;
 
-namespace TruelyInteractive.DataGridGuide;
+namespace TruelyInteractive.DataTableGridGuide;
 
-/// <summary>Minimal example of Data Grid: the snippets of the wiki guide, in order. Same as scripts/gd/Example.gd.</summary>
+/// <summary>Minimal example of DataTableGrid: the snippets of the wiki guide, in order. Same as scripts/gd/Example.gd.</summary>
 public partial class Example : Node
 {
     public override void _Ready()
@@ -16,7 +16,7 @@ public partial class Example : Node
         table.AddRow(new Dictionary { { "name", "Archer" }, { "hp", 40 }, { "alive", true } });
         table.AddRow(new Dictionary { { "name", "Knight" }, { "hp", 55 }, { "alive", true } });
         table.AddRow(new Dictionary { { "name", "Mage" }, { "hp", 30 }, { "alive", false } });
-        var grid = new DataGrid();
+        var grid = new DataTableGrid();
         grid.Table = table;
         grid.CustomMinimumSize = new Vector2(400, 200);
         AddChild(grid);
@@ -42,14 +42,14 @@ public partial class Example : Node
         GD.Print("Knight hp stays: ", table.GetCell(1, 1));
 
         // Selection in table rows.
-        grid.SelectMode = DataGrid.SelectModeEnum.Rows;
+        grid.SelectMode = DataTableGrid.SelectModeEnum.Rows;
         grid.SelectRow(0);
         grid.SelectRow(2, false);
         GD.Print("Selected rows: ", string.Join(", ", grid.GetSelectedRows()));
 
         // Requests: the grid asks, the owner removes.
         grid.RowsRemovalRequested += rows => table.RemoveRows(rows[0], rows.Length);
-        grid.EmitSignal(DataGrid.SignalName.RowsRemovalRequested, new int[] { 2 });
+        grid.EmitSignal(DataTableGrid.SignalName.RowsRemovalRequested, new int[] { 2 });
         GD.Print("Rows left: ", table.GetRowCount());
 
         grid.QueueFree();

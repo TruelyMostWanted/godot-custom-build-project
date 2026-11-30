@@ -85,6 +85,30 @@ public partial class Example : Node
         DataTableSchema fromClass = DataTableSchema.CreateFromClass(new Array<UnitRecord>());
         GD.Print("Class columns: ", fromClass.Columns.Count);
 
+        // Show the table in a grid, and let the user rename and retype columns.
+        var grid = new DataTableGrid();
+        grid.Table = units;
+        grid.CustomMinimumSize = new Vector2(400, 200);
+        AddChild(grid);
+        grid.ColumnEdit = DataTableGrid.ColumnEditEnum.Rename | DataTableGrid.ColumnEditEnum.Retype;
+        grid.ApplyColumnEdit(1, DataTableGrid.ColumnAction.Rename, "title");
+        GD.Print("Column 1 is now: ", units.GetColumnName(1));
+
+        // Filter the view: the table keeps all rows.
+        grid.SetFilter("ight", units.FindColumn("title"));
+        GD.Print("Rows shown: ", grid.GetShownRowCount(), " of ", units.GetRowCount());
+        grid.FilterText = "";
+
+        // An enum column: the editor is an OptionButton.
+        units.AddColumn("rank", Variant.Type.String);
+        units.Schema.GetColumn("rank").SetEnumValues(new[] { "bronze", "silver", "gold" });
+        grid.EditCell(0, units.FindColumn("rank"));
+        grid.SubmitCellEdit("gold");
+        GD.Print("Archer rank: ", units.GetCell(0, units.FindColumn("rank")));
+
+        // A read-only list: clicks are reported, nothing gets selected.
+        grid.SelectMode = DataTableGrid.SelectModeEnum.None;
+
         GetTree().Quit();
     }
 

@@ -3,9 +3,9 @@ using Godot;
 using Godot.Collections;
 using TruelyInteractive.Checks;
 
-namespace TruelyInteractive.DataGridGuide;
+namespace TruelyInteractive.DataTableGridGuide;
 
-/// <summary>Full API test of Data Grid (DataGrid, plus DataTable.GetSortedRows). Same tests as scripts/gd/Test.gd.</summary>
+/// <summary>Full API test of DataTableGrid (DataTableGrid, plus DataTable.GetSortedRows). Same tests as scripts/gd/Test.gd.</summary>
 public partial class Test : FeatureTest
 {
     private static DataTable MakeTable(int rows)
@@ -24,7 +24,7 @@ public partial class Test : FeatureTest
     protected override Task RunTests()
     {
         var table = MakeTable(1000);
-        var grid = new DataGrid();
+        var grid = new DataTableGrid();
         grid.Size = new Vector2(400, 300);
         grid.Table = table;
         AddChild(grid);
@@ -36,8 +36,8 @@ public partial class Test : FeatureTest
         Expect(grid.RowNumbersVisible, "row numbers visible by default");
         Expect(grid.ColumnTitlesVisible, "column titles visible by default");
         Expect(grid.ColumnTypesVisible, "column types visible by default");
-        Expect(grid.SelectMode == DataGrid.SelectModeEnum.Rows, "Rows by default");
-        Expect(grid.SortColumn == DataGrid.SortColumnNone, "unsorted by default");
+        Expect(grid.SelectMode == DataTableGrid.SelectModeEnum.Rows, "Rows by default");
+        Expect(grid.SortColumn == DataTableGrid.SortColumnNone, "unsorted by default");
         Expect(grid.SortOrder == DataTable.SortOrder.Ascending, "ascending by default");
 
         // View mapping.
@@ -48,7 +48,7 @@ public partial class Test : FeatureTest
         Expect(table.GetSortedRows(0)[0] == 999, "DataTable.GetSortedRows gives the same order");
         grid.SortOrder = DataTable.SortOrder.Descending;
         Expect(grid.GetTableRow(0) == 0, "descending puts id 1000 first");
-        grid.SortColumn = (int)DataGrid.SortColumnNone;
+        grid.SortColumn = (int)DataTableGrid.SortColumnNone;
 
         // Columns.
         grid.SetColumnWidth(1, 150);
@@ -70,13 +70,13 @@ public partial class Test : FeatureTest
         grid.SelectRow(7, false);
         int[] rows = grid.GetSelectedRows();
         Expect(rows.Length == 2 && rows[0] == 5 && rows[1] == 7, "rows added to the selection");
-        grid.SelectMode = DataGrid.SelectModeEnum.Cells;
+        grid.SelectMode = DataTableGrid.SelectModeEnum.Cells;
         grid.SelectRow(3);
         Expect(grid.GetSelectedRows().Length == 1, "cells mode selects the cells of row 3");
         grid.DeselectAll();
         Expect(grid.GetSelectedRows().Length == 0, "nothing selected");
         Expect(changes >= 4, "SelectionChanged emitted");
-        grid.SelectMode = DataGrid.SelectModeEnum.Rows;
+        grid.SelectMode = DataTableGrid.SelectModeEnum.Rows;
 
         // Selection follows inserted and removed rows.
         grid.SelectRow(10);
@@ -112,11 +112,11 @@ public partial class Test : FeatureTest
         // New signals.
         int pastedCells = 0;
         grid.CellsPasted += (pastedRows, pastedColumns, values) => pastedCells += pastedRows.Length + pastedColumns.Length + values.Count;
-        grid.EmitSignal(DataGrid.SignalName.CellsPasted, new int[] { 1 }, new int[] { 1 }, new Array { "Pasted" });
+        grid.EmitSignal(DataTableGrid.SignalName.CellsPasted, new int[] { 1 }, new int[] { 1 }, new Array { "Pasted" });
         Expect(pastedCells == 3, "CellsPasted carries rows, columns and values");
         int emptyClicks = 0;
         grid.EmptyClicked += (atPosition, mouseButtonIndex) => emptyClicks++;
-        grid.EmitSignal(DataGrid.SignalName.EmptyClicked, new Vector2(10, 10), (long)MouseButton.Right);
+        grid.EmitSignal(DataTableGrid.SignalName.EmptyClicked, new Vector2(10, 10), (long)MouseButton.Right);
         Expect(emptyClicks == 1, "EmptyClicked emitted");
 
         // Custom storage sorting (DataTable._GetSortedRows).

@@ -82,6 +82,30 @@ func _ready() -> void:
 	var from_class := DataTableSchema.create_from_class(typed)
 	print("Class columns: ", from_class.columns.size())
 
+	# Show the table in a grid, and let the user rename and retype columns.
+	var grid := DataTableGrid.new()
+	grid.table = units
+	grid.custom_minimum_size = Vector2(400, 200)
+	add_child(grid)
+	grid.column_edit = DataTableGrid.COLUMN_EDIT_RENAME | DataTableGrid.COLUMN_EDIT_RETYPE
+	grid.apply_column_edit(1, DataTableGrid.COLUMN_ACTION_RENAME, "title")
+	print("Column 1 is now: ", units.get_column_name(1))
+
+	# Filter the view: the table keeps all rows.
+	grid.set_filter("ight", units.find_column(&"title"))
+	print("Rows shown: ", grid.get_shown_row_count(), " of ", units.get_row_count())
+	grid.filter_text = ""
+
+	# An enum column: the editor is an OptionButton.
+	units.add_column(&"rank", TYPE_STRING)
+	units.schema.get_column(&"rank").set_enum_values(["bronze", "silver", "gold"])
+	grid.edit_cell(0, units.find_column(&"rank"))
+	grid.submit_cell_edit("gold")
+	print("Archer rank: ", units.get_cell(0, units.find_column(&"rank")))
+
+	# A read-only list: clicks are reported, nothing gets selected.
+	grid.select_mode = DataTableGrid.SELECT_MODE_NONE
+
 	get_tree().quit()
 
 
