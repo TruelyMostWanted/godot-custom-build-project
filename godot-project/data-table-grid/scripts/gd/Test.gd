@@ -1,5 +1,13 @@
-extends FeatureTest
+﻿extends FeatureTest
 ## Full API test of DataTableGrid (DataTableGrid, plus DataTable.get_sorted_rows). Same tests as scripts/cs/Test.cs.
+
+
+class MillisecondGrid extends DataTableGrid:
+	func _get_cell_text(row: int, column: int) -> String:
+		return "%dms" % roundi(float(table.get_cell(row, column)) * 1000.0) if column == 0 else str(table.get_cell(row, column))
+
+	func _parse_cell_text(_row: int, column: int, text: String) -> Variant:
+		return text.trim_suffix("ms").to_float() / 1000.0 if column == 0 and text.ends_with("ms") else null
 
 
 func _make_table(rows: int) -> DataTable:
@@ -132,5 +140,24 @@ func _run_tests() -> void:
 	expect(grid.has_theme_stylebox(&"selected_focus"), "theme stylebox selected_focus")
 	expect(grid.has_theme_icon(&"sort_ascending"), "theme icon sort_ascending")
 	expect(grid.has_theme_color(&"guide_color"), "theme color guide_color")
+
+	# Own text format (DataTableGrid._get_cell_text, _parse_cell_text).
+	var seconds := DataTable.new()
+	seconds.add_column(&"time", TYPE_FLOAT)
+	seconds.add_row({ "time": 1.5 })
+	var ms_grid := MillisecondGrid.new()
+	ms_grid.size = Vector2(300, 100)
+	ms_grid.table = seconds
+	add_child(ms_grid)
+	expect(ms_grid.get_tooltip(ms_grid.get_cell_rect(0, 0).get_center()) == "1500ms", "_get_cell_text is shown")
+	ms_grid.edit_cell(0, 0)
+	var editor: LineEdit = ms_grid.find_children("*", "LineEdit", true, false)[0]
+	expect(editor.text == "1500ms", "the editor starts with the text of _get_cell_text")
+	editor.text = "2500ms"
+	editor.text_changed.emit("2500ms")
+	ms_grid.edit_cell(0, 0) # Opening an editor applies the open one.
+	ms_grid.cancel_cell_edit()
+	expect(is_equal_approx(float(seconds.get_cell(0, 0)), 2.5), "_parse_cell_text reads the typed text")
+	ms_grid.queue_free()
 
 	grid.queue_free()

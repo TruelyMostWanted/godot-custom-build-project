@@ -407,6 +407,7 @@ public partial class Test : FeatureTest
         TestShiftAndSync();
         TestSplit();
         TestMerge();
+        TestDataTable();
     }
 
     private static SubtitleSegment SegmentDockTools(double start, double end, string text)
@@ -499,5 +500,49 @@ public partial class Test : FeatureTest
         Expect(subtitle.GetSegmentCount() == 1, "MergeSegments(): one segment is left");
         Expect(subtitle.GetSegment(0).EndTime == 6.0, "MergeSegments(): the merged segment ends at the last end");
         Expect(subtitle.GetSegment(0).Text == "a\nb\nc\nd", "MergeSegments(): all texts are kept");
+    }
+
+    private void TestDataTable()
+    {
+        var subtitle = new Subtitle();
+        var first = SegmentDockTools(1.25, 3.5, "Hello\nworld");
+        first.Kind = SubtitleSegment.KindEnum.Music;
+        first.Speaker = "hero";
+        first.OffScreen = true;
+        first.Placement = SubtitleSegment.PlacementEnum.Top;
+        first.TranslationContext = "intro";
+        subtitle.AddSegment(first);
+        subtitle.AddSegment(SegmentDockTools(4.0, 5.0, "Second"));
+        DataTable table = subtitle.ToDataTable();
+        Expect(table.GetRowCount() == 2, "ToDataTable(): one row per segment");
+        Expect(table.GetColumnCount() == 8, "ToDataTable(): one column per segment property");
+        Expect(table.GetColumnType(table.FindColumn("start_time")) == Variant.Type.Float, "ToDataTable(): times are floats");
+        Expect((string)table.GetCell(0, table.FindColumn("text")) == "Hello\nworld", "ToDataTable(): the text is a cell");
+        Expect((int)table.GetCell(0, table.FindColumn("kind")) == (int)SubtitleSegment.KindEnum.Music, "ToDataTable(): the kind is an int");
+        var kindColumn = table.Columns[table.FindColumn("kind")];
+        Expect(kindColumn.Hint == PropertyHint.Enum, "ToDataTable(): the kind column has an enum hint");
+        table.SetCell(1, table.FindColumn("text"), "Edited");
+        var copy = new Subtitle();
+        Expect(copy.SetFromDataTable(table) == Error.Ok, "SetFromDataTable(): reads the rows");
+        Expect(copy.GetSegmentCount() == 2, "SetFromDataTable(): one segment per row");
+        Expect(copy.GetSegment(0) != first, "SetFromDataTable(): the segments are new");
+        var read = copy.GetSegment(0);
+        Expect(read.StartTime == 1.25, "SetFromDataTable(): start_time");
+        Expect(read.EndTime == 3.5, "SetFromDataTable(): end_time");
+        Expect(read.Text == "Hello\nworld", "SetFromDataTable(): text");
+        Expect(read.Kind == SubtitleSegment.KindEnum.Music, "SetFromDataTable(): kind");
+        Expect(read.Speaker == "hero", "SetFromDataTable(): speaker");
+        Expect(read.OffScreen, "SetFromDataTable(): off_screen");
+        Expect(read.Placement == SubtitleSegment.PlacementEnum.Top, "SetFromDataTable(): placement");
+        Expect(read.TranslationContext == "intro", "SetFromDataTable(): translation_context");
+        Expect(copy.GetSegment(1).Text == "Edited", "SetFromDataTable(): edited cells reach the segments");
+        Expect(subtitle.GetSegment(1).Text == "Second", "ToDataTable(): the table is a copy");
+        var sparse = new DataTable();
+        sparse.AddColumn("text", Variant.Type.String);
+        sparse.AddColumn("kind", Variant.Type.Int);
+        sparse.AddRow(new Godot.Collections.Dictionary { { "text", "only text" }, { "kind", 99 } });
+        Expect(subtitle.SetFromDataTable(sparse) == Error.Ok, "SetFromDataTable(): accepts a table with fewer columns");
+        Expect(subtitle.GetSegment(0).Kind == SubtitleSegment.KindEnum.OnScreenText, "SetFromDataTable(): a kind out of range is clamped");
+        Expect(subtitle.GetSegment(0).EndTime == 0.0, "SetFromDataTable(): a missing column keeps the default");
     }
 }

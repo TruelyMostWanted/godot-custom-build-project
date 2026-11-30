@@ -144,7 +144,37 @@ public partial class Test : FeatureTest
         Expect(grid.HasThemeIcon("sort_ascending"), "theme icon sort_ascending");
         Expect(grid.HasThemeColor("guide_color"), "theme color guide_color");
 
+        // Own text format (DataTableGrid._GetCellText, _ParseCellText).
+        var seconds = new DataTable();
+        seconds.AddColumn("time", Variant.Type.Float);
+        seconds.AddRow(new Dictionary { { "time", 1.5 } });
+        var msGrid = new MillisecondGrid { Size = new Vector2(300, 100), Table = seconds };
+        AddChild(msGrid);
+        Expect(msGrid.GetTooltip(msGrid.GetCellRect(0, 0).GetCenter()) == "1500ms", "_GetCellText is shown");
+        msGrid.EditCell(0, 0);
+        var editor = (LineEdit)msGrid.FindChildren("*", "LineEdit", true, false)[0];
+        Expect(editor.Text == "1500ms", "the editor starts with the text of _GetCellText");
+        editor.Text = "2500ms";
+        editor.EmitSignal(LineEdit.SignalName.TextChanged, "2500ms");
+        msGrid.EditCell(0, 0); // Opening an editor applies the open one.
+        msGrid.CancelCellEdit();
+        Expect(Mathf.IsEqualApprox((float)seconds.GetCell(0, 0).AsDouble(), 2.5f), "_ParseCellText reads the typed text");
+        msGrid.QueueFree();
+
         grid.QueueFree();
         return Task.CompletedTask;
+    }
+}
+
+public partial class MillisecondGrid : DataTableGrid
+{
+    public override string _GetCellText(int row, int column)
+    {
+        return column == 0 ? $"{Mathf.RoundToInt(Table.GetCell(row, column).AsDouble() * 1000.0)}ms" : Table.GetCell(row, column).ToString();
+    }
+
+    public override Variant _ParseCellText(int row, int column, string text)
+    {
+        return column == 0 && text.EndsWith("ms") ? double.Parse(text[..^2], System.Globalization.CultureInfo.InvariantCulture) / 1000.0 : default;
     }
 }
