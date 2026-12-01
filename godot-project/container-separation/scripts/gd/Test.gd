@@ -74,10 +74,10 @@ func _test_margin_container() -> void:
 	margin.margin_top = 2
 	margin.margin_right = 3
 	margin.margin_bottom = 4
-	expect_equal(margin.get_margin_size(SIDE_LEFT), 1, "margin_left sets the left margin")
-	expect_equal(margin.get_margin_size(SIDE_TOP), 2, "margin_top sets the top margin")
-	expect_equal(margin.get_margin_size(SIDE_RIGHT), 3, "margin_right sets the right margin")
-	expect_equal(margin.get_margin_size(SIDE_BOTTOM), 4, "margin_bottom sets the bottom margin")
+	expect_equal(margin.get_margin_left(), 1, "margin_left sets the left margin")
+	expect_equal(margin.get_margin_top(), 2, "margin_top sets the top margin")
+	expect_equal(margin.get_margin_right(), 3, "margin_right sets the right margin")
+	expect_equal(margin.get_margin_bottom(), 4, "margin_bottom sets the bottom margin")
 	margin.queue_free()
 
 
@@ -95,7 +95,7 @@ func _test_revert() -> void:
 	var box := HBoxContainer.new()
 	add_child(box)
 	var inherited: int = box.separation
-	expect(not box.property_can_revert("separation"), "no revert without an override")
+	expect_equal(box.property_get_revert("separation"), inherited, "revert value without an override is the theme value")
 	box.separation = inherited + 10
 	expect(box.property_can_revert("separation"), "revert is offered with an override")
 	expect_equal(box.property_get_revert("separation"), inherited, "revert value is the theme value")

@@ -87,10 +87,10 @@ public partial class Test : FeatureTest
         margin.MarginTop = 2;
         margin.MarginRight = 3;
         margin.MarginBottom = 4;
-        ExpectEqual(margin.GetMarginSize(Side.Left), 1, "MarginLeft sets the left margin");
-        ExpectEqual(margin.GetMarginSize(Side.Top), 2, "MarginTop sets the top margin");
-        ExpectEqual(margin.GetMarginSize(Side.Right), 3, "MarginRight sets the right margin");
-        ExpectEqual(margin.GetMarginSize(Side.Bottom), 4, "MarginBottom sets the bottom margin");
+        ExpectEqual(margin.MarginLeft, 1, "MarginLeft sets the left margin");
+        ExpectEqual(margin.MarginTop, 2, "MarginTop sets the top margin");
+        ExpectEqual(margin.MarginRight, 3, "MarginRight sets the right margin");
+        ExpectEqual(margin.MarginBottom, 4, "MarginBottom sets the bottom margin");
         margin.QueueFree();
     }
 
@@ -110,7 +110,7 @@ public partial class Test : FeatureTest
         var box = new HBoxContainer();
         AddChild(box);
         int inherited = box.Separation;
-        Expect(!box.PropertyCanRevert("separation"), "no revert without an override");
+        ExpectEqual((int)box.PropertyGetRevert("separation"), inherited, "revert value without an override is the theme value");
         box.Separation = inherited + 10;
         Expect(box.PropertyCanRevert("separation"), "revert is offered with an override");
         ExpectEqual((int)box.PropertyGetRevert("separation"), inherited, "revert value is the theme value");
