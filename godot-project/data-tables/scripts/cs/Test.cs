@@ -12,7 +12,7 @@ public partial class Test : FeatureTest
 {
     private readonly List<string> _signals = [];
 
-    protected override Task RunTests()
+    protected override async Task RunTests()
     {
         TestColumns();
         TestRowsAndCells();
@@ -36,7 +36,7 @@ public partial class Test : FeatureTest
         TestPlainClassEdgeCases();
         TestTableGrid();
         TestTableContainer();
-        return Task.CompletedTask;
+        await TestLoadTable();
     }
 
     private void TestArrays()
@@ -262,6 +262,46 @@ public partial class Test : FeatureTest
         box.SetRedoEnabled(false);
 
         box.QueueFree();
+    }
+
+    private async Task TestLoadTable()
+    {
+        const string path = "user://load_table_200.csv";
+        var text = new System.Text.StringBuilder("id,name\n");
+        for (int i = 1; i <= 200; i++)
+        {
+            text.Append($"{i},Unit {i}\n");
+        }
+        var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
+        file.StoreString(text.ToString());
+
+        var box = new DataTableContainer();
+        AddChild(box);
+        var results = new List<int>();
+        box.LoadFinished += (error) => results.Add((int)error);
+        ExpectEqual(box.LoadTable(path), Error.Ok, "LoadTable opens the file");
+        Expect(box.IsLoading(), "IsLoading is true while the load runs");
+        while (box.IsLoading())
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        ExpectEqual(results[^1], (int)Error.Ok, "LoadFinished reports Ok");
+        ExpectEqual(box.Table.GetRowCount(), 200, "LoadTable loads 200 rows");
+        Expect(!box.IsLoading(), "IsLoading is false after the load");
+        ExpectEqual(box.GetLoadProgress(), 1.0f, "GetLoadProgress is 1.0 after the load");
+
+        results.Clear();
+        ExpectEqual(box.LoadTable(path), Error.Ok, "a second LoadTable opens the file");
+        box.CancelLoad();
+        while (box.IsLoading())
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        ExpectEqual(results[^1], (int)Error.Skip, "CancelLoad finishes with Error.Skip");
+        Expect(!box.IsLoading(), "IsLoading is false after CancelLoad");
+
+        box.QueueFree();
+        DirAccess.RemoveAbsolute(path);
     }
 
     private static bool HasLabel(Node node, string text)

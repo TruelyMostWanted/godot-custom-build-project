@@ -139,17 +139,18 @@ public partial class Test : FeatureTest
         ExpectEqual(reader.GetRowIndex(), 1L, "row index after one row");
         Dictionary second = reader.ReadRow();
         ExpectEqual(second.ContainsKey("hp"), false, "absent cell is not in the row");
-        Array<Dictionary> rest = reader.ReadRows(5);
-        ExpectEqual(rest.Count, 1, "read_rows stops at the end");
+        var rest = new DataTable();
+        ExpectEqual(reader.ReadRows(rest, 5), Error.FileEof, "read_rows at the end of the file");
+        ExpectEqual(rest.GetRowCount(), 1L, "read_rows stops at the end");
         ExpectEqual(reader.IsEof(), true, "eof after the last row");
         ExpectEqual(reader.ReadRow().Count, 0, "read_row at the end is empty");
-        ExpectEqual(reader.ReadInto(new BinaryTableItem()), Error.FileEof, "read_into at the end");
+        ExpectEqual(reader.ReadObject(new BinaryTableItem()), Error.FileEof, "read_object at the end");
         ExpectEqual(reader.SeekRow(0), Error.Ok, "seek back to row 0");
         var item = new BinaryTableItem();
-        ExpectEqual(reader.ReadInto(item), Error.Ok, "read_into sets the properties");
-        ExpectEqual(item.id, 1L, "read_into: id");
-        ExpectEqual(item.name, "Archer", "read_into: name");
-        ExpectEqual(item.hp, 40L, "read_into: hp");
+        ExpectEqual(reader.ReadObject(item), Error.Ok, "read_object sets the properties");
+        ExpectEqual(item.id, 1L, "read_object: id");
+        ExpectEqual(item.name, "Archer", "read_object: name");
+        ExpectEqual(item.hp, 40L, "read_object: hp");
         ExpectEqual(reader.SeekRow(2), Error.Ok, "seek forward to row 2");
         ExpectEqual(reader.ReadRow()["id"].AsInt32(), 3, "row 2 after seek forward");
         // Expected error: seeking after the end fails.
