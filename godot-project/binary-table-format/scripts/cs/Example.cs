@@ -29,7 +29,7 @@ public partial class Example : Node
 
         // Raw layout: no header, the schema is needed to read the bytes.
         var rawOptions = new SerializerOptions { BinaryLayout = SerializerOptions.BinaryLayoutEnum.Raw };
-        PackedByteArray rawBytes = items.ToBytes(DataTable.Format.Binary, rawOptions);
+        byte[] rawBytes = items.ToBytes(DataTable.Format.Binary, rawOptions);
         DataTable fromRaw = DataTable.CreateFromBytes(rawBytes, DataTable.Format.Binary, items.Schema, rawOptions);
         GD.Print("Raw bytes: ", rawBytes.Length, " rows: ", fromRaw.GetRowCount());
 

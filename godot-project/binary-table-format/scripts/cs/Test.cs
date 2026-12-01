@@ -47,7 +47,7 @@ public partial class Test : FeatureTest
             ExpectEqual(table.GetCell(0, table.FindColumn("name")).AsString(), "Archer", $"binary round trip, {layout}: string cell");
             ExpectEqual(table.GetCell(0, table.FindColumn("hp")).AsInt32(), 40, $"binary round trip, {layout}: int cell");
             ExpectEqual(table.HasCell(1, table.FindColumn("hp")), false, $"binary round trip, {layout}: absent cell");
-            ExpectEqual(table.TableName, "Items", $"binary round trip, {layout}: table name");
+            ExpectEqual(table.TableName.ToString(), "Items", $"binary round trip, {layout}: table name");
         }
         const string path = "user://binary_round_trip.gdtable";
         MakeItems().Save(path);
@@ -57,27 +57,27 @@ public partial class Test : FeatureTest
 
     private void TestHeader()
     {
-        PackedByteArray bytes = MakeItems().ToBytes(DataTable.Format.Binary, null);
-        ExpectEqual(bytes.Slice(0, 4).GetStringFromAscii(), "GDTB", "header magic");
-        ExpectEqual(bytes.DecodeU16(4), (ushort)1, "header major version is 1");
-        ExpectEqual(bytes.DecodeU16(6), (ushort)0, "header minor version is 0");
+        byte[] bytes = MakeItems().ToBytes(DataTable.Format.Binary, null);
+        ExpectEqual(System.Text.Encoding.ASCII.GetString(bytes, 0, 4), "GDTB", "header magic");
+        ExpectEqual(System.BitConverter.ToUInt16(bytes, 4), (ushort)1, "header major version is 1");
+        ExpectEqual(System.BitConverter.ToUInt16(bytes, 6), (ushort)0, "header minor version is 0");
     }
 
     private void TestVersion()
     {
-        PackedByteArray newerMajor = MakeItems().ToBytes(DataTable.Format.Binary, null);
-        newerMajor.EncodeU16(4, 2);
+        byte[] newerMajor = MakeItems().ToBytes(DataTable.Format.Binary, null);
+        newerMajor[4] = 2;
         // Expected error: a higher major version is refused.
         Expect(DataTable.CreateFromBytes(newerMajor, DataTable.Format.Binary, null, null) == null, "higher major version gives null");
-        PackedByteArray newerMinor = MakeItems().ToBytes(DataTable.Format.Binary, null);
-        newerMinor.EncodeU16(6, 5);
+        byte[] newerMinor = MakeItems().ToBytes(DataTable.Format.Binary, null);
+        newerMinor[6] = 5;
         ExpectEqual(DataTable.CreateFromBytes(newerMinor, DataTable.Format.Binary, null, null).GetRowCount(), 3L, "higher minor version is read");
     }
 
     private void TestStreamedRows()
     {
-        PackedByteArray bytes = MakeItems().ToBytes(DataTable.Format.Binary, null);
-        bytes.EncodeU32(16, 0xFFFFFFFF);
+        byte[] bytes = MakeItems().ToBytes(DataTable.Format.Binary, null);
+        System.Array.Fill(bytes, (byte)0xFF, 16, 4);
         ExpectEqual(DataTable.CreateFromBytes(bytes, DataTable.Format.Binary, null, null).GetRowCount(), 3L, "streamed row count (0xFFFFFFFF) reads to the end");
         const string path = "user://binary_streamed.gdtable";
         FileAccess file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
@@ -97,8 +97,8 @@ public partial class Test : FeatureTest
         table.AddColumn("Name", Variant.Type.String);
         table.AddRow(new Dictionary { { "Id", 7 }, { "Name", "ab" } });
         var options = new SerializerOptions { BinaryLayout = SerializerOptions.BinaryLayoutEnum.Raw };
-        PackedByteArray bytes = table.ToBytes(DataTable.Format.Binary, options);
-        Expect(bytes.ToArray().SequenceEqual(new byte[] { 1, 0, 0, 0, 7, 0, 0, 0, 2, 0, 0, 0, 97, 98 }), "raw bytes of Id=7, Name=ab");
+        byte[] bytes = table.ToBytes(DataTable.Format.Binary, options);
+        Expect(System.Linq.Enumerable.SequenceEqual(bytes, new byte[] { 1, 0, 0, 0, 7, 0, 0, 0, 2, 0, 0, 0, 97, 98 }), "raw bytes of Id=7, Name=ab");
         DataTable fromRaw = DataTable.CreateFromBytes(bytes, DataTable.Format.Binary, table.Schema, options);
         ExpectEqual(fromRaw.GetCell(0, 0).AsInt32(), 7, "raw read with schema: Id");
         ExpectEqual(fromRaw.GetCell(0, 1).AsString(), "ab", "raw read with schema: Name");
@@ -182,7 +182,7 @@ public partial class Test : FeatureTest
         ExpectEqual(reader.GetRowCount(), -1L, "csv row count is unknown");
         Dictionary row = reader.ReadRow();
         ExpectEqual(row["id"].AsInt32(), 1, "csv int cell value");
-        Expect(row["id"].Obj is long, "csv int cell is typed by infer_types");
+        Expect(row["id"].VariantType == Variant.Type.Int, "csv int cell is typed by infer_types");
         reader.Close();
         DirAccess.RemoveAbsolute(path);
     }
