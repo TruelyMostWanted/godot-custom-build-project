@@ -8,6 +8,7 @@ func _run_tests() -> void:
 	for extension in EXTENSIONS:
 		_test_round_trip(extension)
 		_test_buffer(extension)
+		_test_fast_scan(extension)
 	_test_early_stop()
 	_test_atomic_save()
 	_test_writer_options()
@@ -148,6 +149,34 @@ func _test_buffer(extension: String) -> void:
 	expect_equal(str(reader.read_record()["Name"]), "Item 0", label + ": first record")
 	expect_equal(str(reader.read_record()["Name"]), "Item 1", label + ": second record")
 	expect_equal(reader.is_eof(), true, label + ": eof")
+
+
+func _test_fast_scan(extension: String) -> void:
+	# 700 records are more than one read-ahead of the fast scanners: the same values come back as from the generic readers.
+	var label := "fast scan " + extension
+	var path := "user://record_readers_fast_%s.%s" % [extension, extension]
+	var odd := "He said \"hi\", \ Zürich 日本"
+	var writer := _open_writer(extension, path)
+	for index in 700:
+		var text := odd if index == 3 else "Item %d" % index
+		writer.write_record({"Id": index, "Name": text, "Price": index * 0.25 + 1.5, "Flag": index % 3 == 0, "Rarity": "common" if index % 2 == 0 else "rare"})
+	expect_equal(writer.close(), OK, label + ": close")
+	var reader := _open_reader(extension, path)
+	expect_equal(reader.is_streamed(), true, label + ": streamed")
+	var records := reader.read_records(1000)
+	expect_equal(records.size(), 700, label + ": all records")
+	expect_equal(reader.is_eof(), true, label + ": at the end")
+	expect_equal(str(records[3]["Name"]), odd, label + ": quotes, comma, backslash and unicode are kept")
+	expect_equal(str(records[4]["Name"]), "Item 4", label + ": plain text")
+	expect_equal(int(records[650]["Id"]), 650, label + ": number")
+	expect_equal(is_equal_approx(float(records[650]["Price"]), 650 * 0.25 + 1.5), true, label + ": float")
+	expect_equal(str(records[650]["Flag"]).to_lower(), "false", label + ": bool false")
+	expect_equal(str(records[651]["Flag"]).to_lower(), "true", label + ": bool true")
+	expect_equal(str(records[651]["Rarity"]), "rare", label + ": plain word")
+	expect_equal(reader.seek_record(5), OK, label + ": seek")
+	expect_equal(int(reader.read_record()["Id"]), 5, label + ": record after a seek")
+	reader.close()
+	expect_equal(DirAccess.remove_absolute(path), OK, label + ": remove the file")
 
 
 func _test_early_stop() -> void:
