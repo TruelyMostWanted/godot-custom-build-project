@@ -48,6 +48,7 @@ func _run_tests() -> void:
 	grid.sort_order = DataTable.SORT_ORDER_DESCENDING
 	expect(grid.get_table_row(0) == 0, "descending puts id 1000 first")
 	grid.sort_column = DataTableGrid.SORT_COLUMN_NONE
+	grid.sort_order = DataTable.SORT_ORDER_ASCENDING
 
 	# Columns.
 	grid.set_column_width(1, 150)

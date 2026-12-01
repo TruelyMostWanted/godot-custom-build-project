@@ -49,6 +49,7 @@ public partial class Test : FeatureTest
         grid.SortOrder = DataTable.SortOrder.Descending;
         Expect(grid.GetTableRow(0) == 0, "descending puts id 1000 first");
         grid.SortColumn = (int)DataTableGrid.SortColumnNone;
+        grid.SortOrder = DataTable.SortOrder.Ascending;
 
         // Columns.
         grid.SetColumnWidth(1, 150);
@@ -149,7 +150,7 @@ public partial class Test : FeatureTest
         grid.SortColumn = 0;
         grid.RowOffset = 300;
         Expect(grid.GetTableRow(300) == 699, "a page is a window of the sorted order");
-        grid.SortColumn = DataTableGrid.SortColumnNone;
+        grid.SortColumn = (int)DataTableGrid.SortColumnNone;
         grid.RowOffset = 0;
         grid.SelectRow(3);
         grid.SelectRow(950, false);
