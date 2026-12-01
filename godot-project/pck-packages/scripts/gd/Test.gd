@@ -30,6 +30,7 @@ func _run_tests() -> void:
 	_test_resource_loading()
 	_test_description()
 	_test_inspector_data()
+	_test_data_table()
 	_test_sample_files()
 	_test_extract()
 	_test_exporter_bindings()
@@ -74,7 +75,7 @@ func _test_open_and_read() -> void:
 	expect(not package.has_file("res://pck/none.txt"), "has_file is false for a missing file")
 	var entries: Array = package.get_entries()
 	var entry: PCKPackageEntry = entries[0]
-	expect_equal(entry.path, "res://pck/a.txt", "PCKPackageEntry.path")
+	expect_equal(entry.destination_path, "res://pck/a.txt", "PCKPackageEntry.path")
 	expect_equal(entry.size, 5, "PCKPackageEntry.size")
 	expect_equal(entry.md5, "Alpha".md5_text(), "PCKPackageEntry.md5")
 	expect(entry.offset > 0, "PCKPackageEntry.offset")
@@ -191,7 +192,7 @@ func _test_description() -> void:
 	expect_equal(description.add_file("res://pck/later.txt", later), OK, "add_file with a missing source")
 	description.add_file_from_buffer("res://pck/data.txt", "Data".to_utf8_buffer())
 	var files: Array = description.files
-	files.append({ "path": "pck/from_base.txt", "from_pack": "pck/c.txt" })
+	files.append({ "destination_path": "pck/from_base.txt", "from_pack": "pck/c.txt" })
 	description.files = files
 	description.add_removal("res://pck/old.txt")
 	var entries: Array = description.get_entries()
@@ -203,7 +204,7 @@ func _test_description() -> void:
 	expect_equal(entries[3].source_type, PCKPackage.SOURCE_PACK, "SOURCE_PACK")
 	expect_equal(entries[3].source, "res://pck/c.txt", "PCKPackageEntry.source of a pack file")
 	expect(entries[4].removal, "add_removal adds a removal entry")
-	expect_equal(entries[4].path, "res://pck/old.txt", "the removal path")
+	expect_equal(entries[4].destination_path, "res://pck/old.txt", "the removal path")
 	var tres: String = ROOT + "description.tres"
 	expect_equal(ResourceSaver.save(description, tres), OK, "ResourceSaver saves a description as .tres")
 	var text: String = FileAccess.get_file_as_string(tres)
@@ -229,19 +230,55 @@ func _test_description() -> void:
 
 
 # The Inspector edits the storage properties `files` and `removals` as snapshots.
+func _test_data_table() -> void:
+	_write_file(ROOT + "table_source.txt", "12345")
+	var package := PCKPackage.new()
+	package.add_file("res://pck/b.txt", ROOT + "table_source.txt", true)
+	package.add_file_from_buffer("res://pck/a.bin", "abc".to_utf8_buffer())
+	package.add_removal("res://pck/old.txt")
+	var table: DataTable = package.to_data_table()
+	expect_equal(table.get_row_count(), 2, "to_data_table: one row per file, without removals")
+	expect_equal(table.find_column("source_path"), 0, "to_data_table: source_path column")
+	expect_equal(table.find_column("size"), 1, "to_data_table: size column")
+	expect_equal(table.find_column("destination_path"), 2, "to_data_table: destination_path column")
+	expect_equal(table.find_column("encrypted"), 3, "to_data_table: encrypted column")
+	expect_equal(table.get_cell(0, 0), ROOT + "table_source.txt", "to_data_table: the source file")
+	expect_equal(table.get_cell(0, 1), 5, "to_data_table: the size of the source file")
+	expect_equal(table.get_cell(0, 2), "res://pck/b.txt", "to_data_table: the destination path")
+	expect(table.get_cell(0, 3), "to_data_table: encrypted")
+	expect(not table.has_cell(1, 0), "to_data_table: data in memory has no source")
+	expect_equal(table.get_cell(1, 1), 3, "to_data_table: the size of data in memory")
+	expect_equal(package.set_from_data_table(table), OK, "set_from_data_table: the unchanged table")
+	expect_equal(package.get_file_paths(), PackedStringArray(["res://pck/b.txt", "res://pck/a.bin"]), "set_from_data_table keeps the files")
+	expect(package.has_file("res://pck/old.txt"), "set_from_data_table keeps the removal")
+	expect_equal(package.get_entries()[1].source_type, PCKPackage.SOURCE_DATA, "set_from_data_table keeps data in memory")
+	table.set_cell(1, 2, "res://dlc/a.bin")
+	table.set_cell(0, 0, ROOT + "other.txt")
+	table.set_cell(0, 3, false)
+	expect_equal(package.set_from_data_table(table), OK, "set_from_data_table: an edited table")
+	expect(package.has_file("res://dlc/a.bin"), "set_from_data_table: a new destination path")
+	expect(not package.has_file("res://pck/a.bin"), "set_from_data_table: the old destination path is gone")
+	expect_equal(package.get_entries()[0].source, ROOT + "other.txt", "set_from_data_table: a new source")
+	expect(not package.get_entries()[0].encrypted, "set_from_data_table: encrypted off")
+	var missing := DataTable.new()
+	missing.add_column("source_path", TYPE_STRING)
+	expect_equal(package.set_from_data_table(missing), ERR_INVALID_DATA, "set_from_data_table: a table without destination_path")
+	expect_equal(package.get_file_count(), 3, "set_from_data_table: an invalid table changes nothing")
+
+
 func _test_inspector_data() -> void:
 	_write_file(ROOT + "inspector_source.txt", "Alpha")
 	var description := PCKPackage.new()
 	description.set("files", [
-		{ "path": "pck/a.txt", "source": ROOT + "inspector_source.txt" },
-		{ "path": "pck/data.txt", "data": "Data".to_utf8_buffer() },
+		{ "destination_path": "pck/a.txt", "source": ROOT + "inspector_source.txt" },
+		{ "destination_path": "pck/data.txt", "data": "Data".to_utf8_buffer() },
 	])
 	description.set("removals", PackedStringArray(["pck/old.txt"]))
 	expect_equal(description.get_file_paths(), PackedStringArray(["res://pck/a.txt", "res://pck/data.txt"]), "files set as a property are listed in order")
 	var before: Array = description.get("files").duplicate(true)
 	var files: Array = description.get("files")
 	var first: Dictionary = files[0]
-	first["path"] = "pck/renamed/a.txt"
+	first["destination_path"] = "pck/renamed/a.txt"
 	description.set("files", files)
 	expect(description.has_file("res://pck/renamed/a.txt"), "a rename through the snapshot")
 	description.set("files", before)

@@ -55,7 +55,7 @@ public partial class Example : Node
         }
         foreach (PckPackageEntry entry in package.GetEntries())
         {
-            GD.Print(entry.Path, " ", entry.Size);
+            GD.Print(entry.DestinationPath, " ", entry.Size);
         }
         string readme = PckPackageServer.ReadFile(package, "res://levels/readme.txt").GetStringFromUtf8();
         bool intact = PckPackageServer.Verify(package) == Error.Ok;

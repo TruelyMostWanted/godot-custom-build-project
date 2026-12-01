@@ -35,6 +35,7 @@ public partial class Test : FeatureTest
         TestResourceLoading();
         TestDescription();
         TestInspectorData();
+        TestDataTable();
         TestSampleFiles();
         TestExtract();
 #if TOOLS
@@ -90,7 +91,7 @@ public partial class Test : FeatureTest
         Expect(package.HasFile("res://pck/a.txt"), "HasFile finds a file");
         Expect(!package.HasFile("res://pck/none.txt"), "HasFile is false for a missing file");
         PckPackageEntry entry = package.GetEntries()[0];
-        ExpectEqual(entry.Path, "res://pck/a.txt", "PckPackageEntry.Path");
+        ExpectEqual(entry.DestinationPath, "res://pck/a.txt", "PckPackageEntry.Path");
         ExpectEqual(entry.Size, 5L, "PckPackageEntry.Size");
         ExpectEqual(entry.Md5, "Alpha".Md5Text(), "PckPackageEntry.Md5");
         Expect(entry.Offset > 0, "PckPackageEntry.Offset");
@@ -212,7 +213,7 @@ public partial class Test : FeatureTest
         ExpectEqual(description.AddFile("res://pck/later.txt", later), Error.Ok, "AddFile with a missing source");
         description.AddFileFromBuffer("res://pck/data.txt", "Data".ToUtf8Buffer());
         Godot.Collections.Array files = description.Get("files").AsGodotArray();
-        files.Add(new Godot.Collections.Dictionary { { "path", "pck/from_base.txt" }, { "from_pack", "pck/c.txt" } });
+        files.Add(new Godot.Collections.Dictionary { { "destination_path", "pck/from_base.txt" }, { "from_pack", "pck/c.txt" } });
         description.Set("files", files);
         description.AddRemoval("res://pck/old.txt");
         Godot.Collections.Array<PckPackageEntry> entries = description.GetEntries();
@@ -224,7 +225,7 @@ public partial class Test : FeatureTest
         ExpectEqual(entries[3].SourceType, PckPackage.SourceType.Pack, "SourceType.Pack");
         ExpectEqual(entries[3].Source, "res://pck/c.txt", "PckPackageEntry.Source of a pack file");
         Expect(entries[4].Removal, "AddRemoval adds a removal entry");
-        ExpectEqual(entries[4].Path, "res://pck/old.txt", "the removal path");
+        ExpectEqual(entries[4].DestinationPath, "res://pck/old.txt", "the removal path");
         string tres = Root + "description.tres";
         ExpectEqual(ResourceSaver.Save(description, tres), Error.Ok, "ResourceSaver saves a description as .tres");
         string text = FileAccess.GetFileAsString(tres);
@@ -250,21 +251,58 @@ public partial class Test : FeatureTest
     }
 
     // The Inspector edits the storage properties `files` and `removals` as snapshots.
+    private void TestDataTable()
+    {
+        WriteFile(Root + "table_source.txt", "12345");
+        var package = new PckPackage();
+        package.AddFile("res://pck/b.txt", Root + "table_source.txt", true);
+        package.AddFileFromBuffer("res://pck/a.bin", "abc".ToUtf8Buffer());
+        package.AddRemoval("res://pck/old.txt");
+        DataTable table = package.ToDataTable();
+        ExpectEqual(table.GetRowCount(), 2, "ToDataTable: one row per file, without removals");
+        ExpectEqual(table.FindColumn("source_path"), 0, "ToDataTable: source_path column");
+        ExpectEqual(table.FindColumn("size"), 1, "ToDataTable: size column");
+        ExpectEqual(table.FindColumn("destination_path"), 2, "ToDataTable: destination_path column");
+        ExpectEqual(table.FindColumn("encrypted"), 3, "ToDataTable: encrypted column");
+        ExpectEqual(table.GetCell(0, 0).AsString(), Root + "table_source.txt", "ToDataTable: the source file");
+        ExpectEqual(table.GetCell(0, 1).AsInt32(), 5, "ToDataTable: the size of the source file");
+        ExpectEqual(table.GetCell(0, 2).AsString(), "res://pck/b.txt", "ToDataTable: the destination path");
+        Expect(table.GetCell(0, 3).AsBool(), "ToDataTable: encrypted");
+        Expect(!table.HasCell(1, 0), "ToDataTable: data in memory has no source");
+        ExpectEqual(table.GetCell(1, 1).AsInt32(), 3, "ToDataTable: the size of data in memory");
+        ExpectEqual(package.SetFromDataTable(table), Error.Ok, "SetFromDataTable: the unchanged table");
+        ExpectPaths(package.GetFilePaths(), ["res://pck/b.txt", "res://pck/a.bin"], "SetFromDataTable keeps the files");
+        Expect(package.HasFile("res://pck/old.txt"), "SetFromDataTable keeps the removal");
+        ExpectEqual(package.GetEntries()[1].SourceType, PckPackage.SourceType.Data, "SetFromDataTable keeps data in memory");
+        table.SetCell(1, 2, "res://dlc/a.bin");
+        table.SetCell(0, 0, Root + "other.txt");
+        table.SetCell(0, 3, false);
+        ExpectEqual(package.SetFromDataTable(table), Error.Ok, "SetFromDataTable: an edited table");
+        Expect(package.HasFile("res://dlc/a.bin"), "SetFromDataTable: a new destination path");
+        Expect(!package.HasFile("res://pck/a.bin"), "SetFromDataTable: the old destination path is gone");
+        ExpectEqual(package.GetEntries()[0].Source, Root + "other.txt", "SetFromDataTable: a new source");
+        Expect(!package.GetEntries()[0].Encrypted, "SetFromDataTable: encrypted off");
+        var missing = new DataTable();
+        missing.AddColumn("source_path", Variant.Type.String);
+        ExpectEqual(package.SetFromDataTable(missing), Error.InvalidData, "SetFromDataTable: a table without destination_path");
+        ExpectEqual(package.GetFileCount(), 3, "SetFromDataTable: an invalid table changes nothing");
+    }
+
     private void TestInspectorData()
     {
         WriteFile(Root + "inspector_source.txt", "Alpha");
         var description = new PckPackage();
         description.Set("files", new Godot.Collections.Array
         {
-            new Godot.Collections.Dictionary { { "path", "pck/a.txt" }, { "source", Root + "inspector_source.txt" } },
-            new Godot.Collections.Dictionary { { "path", "pck/data.txt" }, { "data", "Data".ToUtf8Buffer() } },
+            new Godot.Collections.Dictionary { { "destination_path", "pck/a.txt" }, { "source", Root + "inspector_source.txt" } },
+            new Godot.Collections.Dictionary { { "destination_path", "pck/data.txt" }, { "data", "Data".ToUtf8Buffer() } },
         });
         description.Set("removals", new[] { "pck/old.txt" });
         ExpectPaths(description.GetFilePaths(), ["res://pck/a.txt", "res://pck/data.txt"], "files set as a property are listed in order");
         Godot.Collections.Array before = description.Get("files").AsGodotArray().Duplicate(true);
         Godot.Collections.Array files = description.Get("files").AsGodotArray();
         var first = files[0].AsGodotDictionary();
-        first["path"] = "pck/renamed/a.txt";
+        first["destination_path"] = "pck/renamed/a.txt";
         description.Set("files", files);
         Expect(description.HasFile("res://pck/renamed/a.txt"), "a rename through the snapshot");
         description.Set("files", before);
