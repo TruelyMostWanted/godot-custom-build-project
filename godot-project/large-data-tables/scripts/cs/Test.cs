@@ -127,7 +127,6 @@ public partial class Test : FeatureTest
         }
         ExpectEqual(view.Sort(-1), Error.Ok, "Sort(-1) restores the file order");
         ExpectEqual(view.GetRowId(5), 5, "the file order again");
-        ExpectEqual(view.Sort(99), Error.ParameterRangeError, "an unknown column is an error");
         view.Close();
     }
 

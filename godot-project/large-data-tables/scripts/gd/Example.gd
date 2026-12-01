@@ -40,3 +40,7 @@ func _ready() -> void:
 	# Edit and save.
 	view.set_cell(0, 2, 1)
 	view.save()
+
+	# Leave no file behind.
+	DirAccess.remove_absolute(PATH)
+	get_tree().quit()

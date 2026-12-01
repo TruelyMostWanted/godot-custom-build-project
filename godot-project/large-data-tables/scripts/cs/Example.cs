@@ -46,6 +46,10 @@ public partial class Example : Node
         // Edit and save.
         view.SetCell(0, 2, 1);
         view.Save();
+
+        // Leave no file behind.
+        DirAccess.RemoveAbsolute(Path);
+        GetTree().Quit();
     }
 
     private async Task WaitReady(DataTableView view)

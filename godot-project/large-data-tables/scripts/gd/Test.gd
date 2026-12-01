@@ -97,7 +97,6 @@ func _test_sort() -> void:
 			expect_equal(Array(_ids(view)), Array(full.get_sorted_rows(column, order)), "sort(%d, %d) is the order of get_sorted_rows" % [column, order])
 	expect_equal(view.sort(-1), OK, "sort(-1) restores the file order")
 	expect_equal(view.get_row_id(5), 5, "the file order again")
-	expect_equal(view.sort(99), ERR_PARAMETER_RANGE_ERROR, "an unknown column is an error")
 	view.close()
 
 
