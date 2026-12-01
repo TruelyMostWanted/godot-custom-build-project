@@ -21,6 +21,7 @@ public partial class Test : FeatureTest
         TestReaderErrors();
         TestReaderCsv();
         TestReaderFree();
+        TestResourceLoader();
         return Task.CompletedTask;
     }
 
@@ -196,5 +197,23 @@ public partial class Test : FeatureTest
         reader.ReadRow();
         reader.Dispose();
         ExpectEqual(DirAccess.RemoveAbsolute(path), Error.Ok, "file deleted after the reader is freed mid-file");
+    }
+
+    private void TestResourceLoader()
+    {
+        const string path = "user://binary_resource.gdtable";
+        ExpectEqual(ResourceSaver.Save(MakeItems(), path), Error.Ok, "ResourceSaver writes a .gdtable file");
+        ExpectEqual(ResourceLoader.GetResourceType(path), "DataTable", "the loader types a .gdtable file as DataTable");
+        var loaded = GD.Load<DataTable>(path);
+        Expect(loaded != null, "GD.Load of a .gdtable file gives a DataTable");
+        ExpectEqual(loaded.GetRowCount(), 3L, "loaded table: row count");
+        ExpectEqual(loaded.GetCell(0, loaded.FindColumn("name")).AsString(), "Archer", "loaded table: string cell");
+        ExpectEqual(loaded.HasCell(1, loaded.FindColumn("hp")), false, "loaded table: absent cell");
+        ExpectEqual(loaded.TableName.ToString(), "Items", "loaded table: table name");
+        DirAccess.RemoveAbsolute(path);
+        if (FileAccess.FileExists(path + ".uid"))
+        {
+            DirAccess.RemoveAbsolute(path + ".uid");
+        }
     }
 }

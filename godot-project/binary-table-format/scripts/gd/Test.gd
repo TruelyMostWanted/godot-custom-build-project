@@ -13,6 +13,7 @@ func _run_tests() -> void:
 	_test_reader_errors()
 	_test_reader_csv()
 	_test_reader_free()
+	_test_resource_loader()
 
 
 func _make_items() -> DataTable:
@@ -181,3 +182,18 @@ func _test_reader_free() -> void:
 	reader.read_row()
 	reader = null
 	expect_equal(DirAccess.remove_absolute(path), OK, "file deleted after the reader is freed mid-file")
+
+
+func _test_resource_loader() -> void:
+	var path := "user://binary_resource.gdtable"
+	expect_equal(ResourceSaver.save(_make_items(), path), OK, "ResourceSaver writes a .gdtable file")
+	expect_equal(ResourceLoader.get_resource_type(path), "DataTable", "the loader types a .gdtable file as DataTable")
+	var loaded = load(path)
+	expect(loaded is DataTable, "load() of a .gdtable file gives a DataTable")
+	expect_equal(loaded.get_row_count(), 3, "loaded table: row count")
+	expect_equal(loaded.get_cell(0, loaded.find_column("name")), "Archer", "loaded table: string cell")
+	expect_equal(loaded.has_cell(1, loaded.find_column("hp")), false, "loaded table: absent cell")
+	expect_equal(loaded.table_name, "Items", "loaded table: table name")
+	DirAccess.remove_absolute(path)
+	if FileAccess.file_exists(path + ".uid"):
+		DirAccess.remove_absolute(path + ".uid")

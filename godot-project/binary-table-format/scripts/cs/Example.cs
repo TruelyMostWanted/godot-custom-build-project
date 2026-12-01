@@ -21,6 +21,11 @@ public partial class Example : Node
         DataTable loaded = DataTable.LoadTable("user://items.gdtable");
         GD.Print("Loaded rows: ", loaded.GetRowCount());
 
+        // A .gdtable file is a DataTable resource: GD.Load and ResourceSaver work too.
+        var resource = GD.Load<DataTable>("user://items.gdtable");
+        GD.Print("Loaded with GD.Load: ", resource.GetRowCount());
+        ResourceSaver.Save(resource, "user://items_copy.gdtable");
+
         // Save in the columns layout.
         var columnsOptions = new SerializerOptions { BinaryLayout = SerializerOptions.TableLayout.Columns };
         items.Save("user://items_columns.gdtable", columnsOptions);
@@ -56,6 +61,7 @@ public partial class Example : Node
         // Remove the files of this example.
         DirAccess.RemoveAbsolute("user://items.gdtable");
         DirAccess.RemoveAbsolute("user://items_columns.gdtable");
+        DirAccess.RemoveAbsolute("user://items_copy.gdtable");
         GetTree().Quit();
     }
 }

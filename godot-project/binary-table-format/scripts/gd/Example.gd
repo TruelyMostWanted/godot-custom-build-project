@@ -16,6 +16,11 @@ func _ready() -> void:
 	var loaded := DataTable.load_table("user://items.gdtable")
 	print("Loaded rows: ", loaded.get_row_count())
 
+	# A .gdtable file is a DataTable resource: load() and ResourceSaver work too.
+	var resource: DataTable = load("user://items.gdtable")
+	print("Loaded with load(): ", resource.get_row_count())
+	ResourceSaver.save(resource, "user://items_copy.gdtable")
+
 	# Save in the columns layout.
 	var columns_options := SerializerOptions.new()
 	columns_options.binary_layout = SerializerOptions.TABLE_LAYOUT_COLUMNS
@@ -51,4 +56,5 @@ func _ready() -> void:
 	# Remove the files of this example.
 	DirAccess.remove_absolute("user://items.gdtable")
 	DirAccess.remove_absolute("user://items_columns.gdtable")
+	DirAccess.remove_absolute("user://items_copy.gdtable")
 	get_tree().quit()
