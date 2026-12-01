@@ -36,7 +36,7 @@ public partial class Test : FeatureTest
         Expect(grid.RowNumbersVisible, "row numbers visible by default");
         Expect(grid.ColumnTitlesVisible, "column titles visible by default");
         Expect(grid.ColumnTypesVisible, "column types visible by default");
-        Expect(grid.SelectMode == DataTableGrid.SelectModeEnum.Rows, "Rows by default");
+        Expect(grid.SelectMode == DataTableGrid.SelectionKind.Rows, "Rows by default");
         Expect(grid.SortColumn == DataTableGrid.SortColumnNone, "unsorted by default");
         Expect(grid.SortOrder == DataTable.SortOrder.Ascending, "ascending by default");
 
@@ -71,13 +71,13 @@ public partial class Test : FeatureTest
         grid.SelectRow(7, false);
         int[] rows = grid.GetSelectedRows();
         Expect(rows.Length == 2 && rows[0] == 5 && rows[1] == 7, "rows added to the selection");
-        grid.SelectMode = DataTableGrid.SelectModeEnum.Cells;
+        grid.SelectMode = DataTableGrid.SelectionKind.Cells;
         grid.SelectRow(3);
         Expect(grid.GetSelectedRows().Length == 1, "cells mode selects the cells of row 3");
         grid.DeselectAll();
         Expect(grid.GetSelectedRows().Length == 0, "nothing selected");
         Expect(changes >= 4, "SelectionChanged emitted");
-        grid.SelectMode = DataTableGrid.SelectModeEnum.Rows;
+        grid.SelectMode = DataTableGrid.SelectionKind.Rows;
 
         // Selection follows inserted and removed rows.
         grid.SelectRow(10);

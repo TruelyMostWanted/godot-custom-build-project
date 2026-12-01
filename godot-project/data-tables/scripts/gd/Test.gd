@@ -379,14 +379,14 @@ func _test_table_grid() -> void:
 	add_child(grid)
 
 	# Header editing.
-	expect_equal(grid.column_edit, DataTableGrid.COLUMN_EDIT_RESIZE, "only resizing by default")
-	expect(not grid.apply_column_edit(1, DataTableGrid.COLUMN_ACTION_RENAME, "title"), "rename refused without COLUMN_EDIT_RENAME")
-	grid.column_edit = DataTableGrid.COLUMN_EDIT_RENAME | DataTableGrid.COLUMN_EDIT_RETYPE
+	expect_equal(grid.column_edit, DataTableGrid.COLUMN_PERMISSION_RESIZE, "only resizing by default")
+	expect(not grid.apply_column_edit(1, DataTableGrid.COLUMN_ACTION_RENAME, "title"), "rename refused without COLUMN_PERMISSION_RENAME")
+	grid.column_edit = DataTableGrid.COLUMN_PERMISSION_RENAME | DataTableGrid.COLUMN_PERMISSION_RETYPE
 	expect(grid.apply_column_edit(1, DataTableGrid.COLUMN_ACTION_RENAME, "title"), "rename applies")
 	expect_equal(table.get_column_name(1), &"title", "rename changes the table")
 	expect(not grid.apply_column_edit(1, DataTableGrid.COLUMN_ACTION_RENAME, "id"), "a name the table has is refused")
 	expect(not grid.apply_column_edit(1, DataTableGrid.COLUMN_ACTION_RENAME, ""), "an empty name is refused")
-	expect(not grid.apply_column_edit(2, DataTableGrid.COLUMN_ACTION_INSERT), "insert needs COLUMN_EDIT_STRUCTURE")
+	expect(not grid.apply_column_edit(2, DataTableGrid.COLUMN_ACTION_INSERT), "insert needs COLUMN_PERMISSION_STRUCTURE")
 	expect(grid.apply_column_edit(2, DataTableGrid.COLUMN_ACTION_RETYPE, TYPE_STRING), "retype applies")
 	expect_equal(table.get_column_type(2), TYPE_STRING, "retype changes the table")
 	expect(not grid.apply_column_edit(2, DataTableGrid.COLUMN_ACTION_RETYPE, TYPE_STRING), "the same type is refused")
@@ -401,9 +401,9 @@ func _test_table_grid() -> void:
 	expect_equal(grid.get_shown_row_count(), 3, "an empty filter shows every row again")
 
 	# Selection without selection.
-	grid.select_mode = DataTableGrid.SELECT_MODE_NONE
-	expect_equal(grid.select_mode, DataTableGrid.SELECT_MODE_NONE, "SELECT_MODE_NONE set")
-	grid.select_mode = DataTableGrid.SELECT_MODE_ROWS
+	grid.select_mode = DataTableGrid.SELECTION_KIND_NONE
+	expect_equal(grid.select_mode, DataTableGrid.SELECTION_KIND_NONE, "SELECTION_KIND_NONE set")
+	grid.select_mode = DataTableGrid.SELECTION_KIND_ROWS
 
 	# Enum column: an OptionButton is the editor.
 	table.add_column(&"rank", TYPE_STRING)

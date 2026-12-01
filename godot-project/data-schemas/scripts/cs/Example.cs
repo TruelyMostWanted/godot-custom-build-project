@@ -70,7 +70,7 @@ public partial class Example : Node
             Type = Variant.Type.Dictionary,
             Schema = DataTableSchema.CreateFromDictionary(new Dictionary { { "hp", (int)Variant.Type.Int }, { "name", (int)Variant.Type.String } }),
         };
-        var schema = new DataTableSchema { ExtraColumns = DataTableSchema.ExtraColumnsEnum.MatchTemplate, ExtraColumnTemplate = section };
+        var schema = new DataTableSchema { ExtraColumns = DataTableSchema.ExtraColumnPolicy.MatchTemplate, ExtraColumnTemplate = section };
         DataTableValidation result = GD.Load<Ini>("res://data-schemas/resources/monsters.ini").Validate(schema);
         for (int i = 0; i < result.GetIssueCount(); i++)
             GD.Print(result.GetIssuePath(i), ": ", result.GetIssueMessage(i));
@@ -95,8 +95,8 @@ public partial class Example : Node
     {
         var enemy = new Dictionary { { "name", (int)Variant.Type.String }, { "hp", (int)Variant.Type.Int } };
         var schema = DataTableSchema.CreateFromDictionary(new Dictionary { { "enemies", new Array { enemy } } });
-        schema.ExtraColumns = DataTableSchema.ExtraColumnsEnum.Allow;
-        schema.GetColumn("enemies").ElementSchema.ExtraColumns = DataTableSchema.ExtraColumnsEnum.Allow;
+        schema.ExtraColumns = DataTableSchema.ExtraColumnPolicy.Allow;
+        schema.GetColumn("enemies").ElementSchema.ExtraColumns = DataTableSchema.ExtraColumnPolicy.Allow;
         var options = new DataTableValidationOptions();
         DataTableValidation result = GD.Load<Yaml>("res://yaml/resources/enemies.yaml").Validate(schema, options);
         GD.Print("enemies.yaml valid: ", result.IsValid());

@@ -81,8 +81,8 @@ public partial class Example : Node
         GD.Print(reader.GetHeader());
         GD.Print(reader.ReadRow());
         GD.Print(reader.ReadRecord());
-        GD.Print(reader.CountRows());
-        reader.SeekRow(2);
+        GD.Print(reader.CountRecords());
+        reader.SeekRecord(2);
         GD.Print(reader.ReadRows(1));
         reader.Close();
         GetTree().Quit();
