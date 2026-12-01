@@ -15,6 +15,7 @@ func _run_tests() -> void:
 	_test_csv_reader_rows()
 	_test_errors()
 	_test_data_table_reader()
+	_test_load_without_schema()
 	_test_xml_elements()
 	_test_cleanup()
 
@@ -292,6 +293,23 @@ func _test_data_table_reader() -> void:
 		var loaded := DataTable.load_table(path)
 		expect_equal(loaded.get_row_count(), 4, "table " + extension + ": load")
 		DirAccess.remove_absolute(path)
+
+
+func _test_load_without_schema() -> void:
+	var path := "user://record_readers_untyped.csv"
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("a,b,c,d\n1,1.50,true,1\n2,2,false,2.5\n3,x,true,3\n")
+	file.close()
+	var table := DataTable.load_table(path)
+	expect_equal(table.get_row_count(), 3, "untyped load: rows")
+	expect_equal(table.get_column_type(table.find_column(&"a")), TYPE_INT, "untyped load: whole numbers are int")
+	expect_equal(table.get_column_type(table.find_column(&"b")), TYPE_STRING, "untyped load: numbers and a text make a text column")
+	expect_equal(table.get_cell(0, table.find_column(&"b")), "1.50", "untyped load: the text of an earlier cell is kept")
+	expect_equal(table.get_cell(1, table.find_column(&"b")), "2", "untyped load: a whole number keeps its text")
+	expect_equal(table.get_column_type(table.find_column(&"c")), TYPE_BOOL, "untyped load: true and false are bool")
+	expect_equal(table.get_column_type(table.find_column(&"d")), TYPE_FLOAT, "untyped load: int and float make float")
+	expect_equal(table.get_cell(0, table.find_column(&"d")), 1.0, "untyped load: the int is a float")
+	DirAccess.remove_absolute(path)
 
 
 func _test_xml_elements() -> void:

@@ -25,6 +25,7 @@ public partial class Test : FeatureTest
         TestCsvReaderRows();
         TestErrors();
         TestDataTableReader();
+        TestLoadWithoutSchema();
         TestXmlElements();
         TestCleanup();
         return Task.CompletedTask;
@@ -319,6 +320,24 @@ public partial class Test : FeatureTest
             ExpectEqual(loaded.GetRowCount(), 4, $"table {extension}: load");
             DirAccess.RemoveAbsolute(path);
         }
+    }
+
+    private void TestLoadWithoutSchema()
+    {
+        string path = "user://record_readers_untyped.csv";
+        FileAccess file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
+        file.StoreString("a,b,c,d\n1,1.50,true,1\n2,2,false,2.5\n3,x,true,3\n");
+        file.Close();
+        DataTable table = DataTable.LoadTable(path);
+        ExpectEqual(table.GetRowCount(), 3, "untyped load: rows");
+        ExpectEqual(table.GetColumnType(table.FindColumn("a")), Variant.Type.Int, "untyped load: whole numbers are int");
+        ExpectEqual(table.GetColumnType(table.FindColumn("b")), Variant.Type.String, "untyped load: numbers and a text make a text column");
+        ExpectEqual(table.GetCell(0, table.FindColumn("b")).AsString(), "1.50", "untyped load: the text of an earlier cell is kept");
+        ExpectEqual(table.GetCell(1, table.FindColumn("b")).AsString(), "2", "untyped load: a whole number keeps its text");
+        ExpectEqual(table.GetColumnType(table.FindColumn("c")), Variant.Type.Bool, "untyped load: true and false are bool");
+        ExpectEqual(table.GetColumnType(table.FindColumn("d")), Variant.Type.Float, "untyped load: int and float make float");
+        ExpectEqual(table.GetCell(0, table.FindColumn("d")).AsDouble(), 1.0, "untyped load: the int is a float");
+        DirAccess.RemoveAbsolute(path);
     }
 
     private void TestXmlElements()
