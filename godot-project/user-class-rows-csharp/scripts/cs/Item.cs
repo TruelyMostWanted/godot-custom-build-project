@@ -48,3 +48,24 @@ public partial class ItemResource : Resource
     [Export]
     public Rarity Rarity;
 }
+
+/// <summary>A plain base class: its members are columns of the derived row class, before the members of that class.</summary>
+public class ItemBase
+{
+    public long Id;
+    public string Name = "";
+}
+
+[DataTableRow(KeyColumn = nameof(Id))]
+public partial class Weapon : ItemBase
+{
+    public int Damage;
+    public double Speed = 1.0;
+}
+
+/// <summary>A row class without a key column.</summary>
+[DataTableRow]
+public partial class NoKeyRow
+{
+    public long Id;
+}
