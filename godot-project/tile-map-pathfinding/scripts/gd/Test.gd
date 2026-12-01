@@ -35,6 +35,7 @@ func _run_tests() -> void:
 	_test_corners()
 	_test_empty_cells()
 	_test_virtuals()
+	_test_neighbors()
 
 
 ## A copy of resources/ground.tres with another shape. swapped = swap_x_and_y_axis and flip_y.
@@ -210,6 +211,68 @@ func _test_virtuals() -> void:
 	expect_equal(graph.get_cell_cost(Vector2i(1, 0)), 2.0, "_get_cell_cost(): shallow water costs 2")
 	expect_equal(graph.get_cell_cost(Vector2i(0, 1)), 1.0, "_get_cell_cost(): floor costs 1")
 	layer.free()
+
+
+## #512: neighbor masks per cell. Example of the guide first, then the rest of the API.
+func _test_neighbors() -> void:
+	# Example: a ledge tile from the data layer, a painted cell and a door at run time.
+	var tile_set := _tile_set(TileSet.TILE_SHAPE_SQUARE, TileSet.TILE_LAYOUT_STACKED, false)
+	tile_set.add_custom_data_layer()
+	tile_set.set_custom_data_layer_name(2, "neighbors")
+	tile_set.set_custom_data_layer_type(2, TYPE_INT)
+	var atlas := tile_set.get_source(0) as TileSetAtlasSource
+	var ledge := TileMapPathGraph.NEIGHBORS_ALL & ~TileMapPathGraph.NEIGHBOR_0
+	atlas.get_tile_data(MUD, 0).set_custom_data("neighbors", ledge)
+	var layer := _layer(tile_set, Rect2i(0, 0, 3, 1))
+	layer.set_cell(Vector2i(1, 0), 0, MUD)
+	var options: TileMapPathGraphOptions = OPTIONS.duplicate()
+	options.neighbors_data_layer = "neighbors"
+	var graph := TileMapPathGraph.create(layer, options)
+	expect_equal(graph.get_cell_neighbors(Vector2i(1, 0)), ledge, "neighbors: the mask comes from the data layer")
+	expect_equal(graph.get_cell_neighbors(Vector2i(0, 0)), TileMapPathGraph.NEIGHBORS_ALL, "neighbors: unpainted data means all exits")
+	expect(graph.get_cell_path(Vector2i(0, 0), Vector2i(2, 0)).is_empty(), "neighbors: the ledge can't be left to the right")
+	expect_equal(graph.get_cell_path(Vector2i(2, 0), Vector2i(0, 0)).size(), 3, "neighbors: the ledge can be left to the left")
+
+	layer.set_meta("path_graph_neighbors", {Vector2i(1, 0): TileMapPathGraph.NEIGHBORS_ALL})
+	graph.update_all()
+	expect_equal(graph.get_cell_path(Vector2i(0, 0), Vector2i(2, 0)).size(), 3, "neighbors: a painted cell replaces the data layer")
+
+	var updates := [0]
+	graph.updated.connect(func() -> void: updates[0] += 1)
+	var east := graph.get_neighbor_bit(TileSet.CELL_NEIGHBOR_RIGHT_SIDE)
+	graph.set_cell_neighbors(Vector2i(0, 0), graph.get_cell_neighbors(Vector2i(0, 0)) & ~east)
+	expect(graph.get_cell_path(Vector2i(0, 0), Vector2i(2, 0)).is_empty(), "neighbors: set_cell_neighbors() closes the door")
+	expect_equal(updates[0], 1, "neighbors: set_cell_neighbors() emits updated")
+	graph.update_cells([Vector2i(0, 0)])
+	expect_equal(graph.get_cell_neighbors(Vector2i(0, 0)), TileMapPathGraph.NEIGHBORS_ALL, "neighbors: update_cells() reads the sources again")
+
+	# Bits of the tile shape.
+	expect_equal(east, TileMapPathGraph.NEIGHBOR_0, "neighbors: square bit 0 is the right side")
+	expect_equal(graph.get_bit_neighbor(TileMapPathGraph.NEIGHBOR_6), TileSet.CELL_NEIGHBOR_TOP_SIDE, "neighbors: square bit 6 is the top side")
+	expect_equal(graph.get_neighbor_bit(TileSet.CELL_NEIGHBOR_TOP_CORNER), 0, "neighbors: no bit for a neighbor the shape doesn't have")
+	expect_equal(graph.get_cell_neighbors(Vector2i(9, 9)), 0, "neighbors: no mask outside the region")
+	layer.free()
+
+	# Graph backend: one-way AStar2D connections on a hexagon map.
+	var hex_layer := _layer(_tile_set(TileSet.TILE_SHAPE_HEXAGON, TileSet.TILE_LAYOUT_STACKED, false), Rect2i(0, 0, 3, 3))
+	var hex_graph := TileMapPathGraph.create(hex_layer)
+	var a := Vector2i(1, 1)
+	var b := hex_layer.get_neighbor_cell(a, TileSet.CELL_NEIGHBOR_RIGHT_SIDE)
+	hex_graph.set_cell_neighbors(a, TileMapPathGraph.NEIGHBORS_ALL & ~hex_graph.get_neighbor_bit(TileSet.CELL_NEIGHBOR_RIGHT_SIDE))
+	expect(hex_graph.get_cell_path(a, b).size() > 2, "neighbors: hexagon one-way edge goes around")
+	expect_equal(hex_graph.get_cell_path(b, a).size(), 2, "neighbors: hexagon way back is direct")
+	expect_equal(hex_graph.get_bit_neighbor(TileMapPathGraph.NEIGHBOR_6), 16, "neighbors: hexagons have 6 bits")
+	hex_layer.free()
+
+	# AStarGrid2D masks, also without a tile map.
+	var grid := AStarGrid2D.new()
+	grid.region = Rect2i(0, 0, 3, 1)
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
+	grid.update()
+	expect_equal(grid.get_point_neighbors(Vector2i(1, 0)), AStarGrid2D.NEIGHBORS_ALL, "AStarGrid2D: all neighbors by default")
+	grid.set_point_neighbors(Vector2i(1, 0), AStarGrid2D.NEIGHBORS_ALL & ~AStarGrid2D.NEIGHBOR_RIGHT)
+	expect(grid.get_id_path(Vector2i(0, 0), Vector2i(2, 0)).is_empty(), "AStarGrid2D: a point is not left towards a cleared neighbor")
+	expect_equal(grid.get_id_path(Vector2i(2, 0), Vector2i(0, 0)).size(), 3, "AStarGrid2D: the way back is open")
 
 
 func _on_updated() -> void:
