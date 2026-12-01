@@ -5,10 +5,10 @@ using TruelyInteractive.Checks;
 
 namespace TruelyInteractive.UserClassRows;
 
-/// <summary>Full API test of typed rows: DataTable.LoadArray() into your own classes and DataTableArrayIndex. Same tests as scripts/gd/Test.gd.</summary>
+/// <summary>Full API test of typed rows: DataTable.LoadArray() into your own classes and DataTableArrayIndex. Same tests as scripts/gd/Test.gd, except hot reload: that is GDScript-only.</summary>
 public partial class Test : FeatureTest
 {
-    private static readonly string[] Formats = { "json", "csv", "ini", "xml", "yaml", "toml", "gdtable" };
+    private static readonly string[] Formats = { "csv", "tsv", "json", "ini", "xml", "yaml", "toml", "gdtable", "sqlite" };
 
     protected override Task RunTests()
     {
@@ -20,6 +20,7 @@ public partial class Test : FeatureTest
         TestKeys();
         TestEachInto();
         TestColumnHooks();
+        TestEmpty();
         TestErrors();
         return Task.CompletedTask;
     }
@@ -236,6 +237,24 @@ public partial class Test : FeatureTest
         var absent = table.GetAbsentCells(1);
         Expect(absent.Length == 1 && absent[0] == 2, "hooks: GetAbsentCells");
         ExpectEqual(table.GetAbsentCells(0).Length, 0, "hooks: a column without absent cells");
+        DirAccess.RemoveAbsolute(path);
+    }
+
+    private void TestEmpty()
+    {
+        var path = "user://user_class_rows_cs_empty.csv";
+        var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
+        file.StoreString("");
+        file.Close();
+        var loaded = MakeItems();
+        ExpectEqual(DataTable.LoadArray(path, (Godot.Collections.Array)loaded), Error.Ok, "an empty file: LoadArray");
+        ExpectEqual(loaded.Count, 0, "an empty file gives no rows");
+        file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
+        file.StoreString("id,item_name\n");
+        file.Close();
+        loaded = MakeItems();
+        ExpectEqual(DataTable.LoadArray(path, (Godot.Collections.Array)loaded), Error.Ok, "a file with only a header: LoadArray");
+        ExpectEqual(loaded.Count, 0, "a file with only a header gives no rows");
         DirAccess.RemoveAbsolute(path);
     }
 
