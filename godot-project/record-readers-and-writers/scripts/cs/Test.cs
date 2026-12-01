@@ -17,6 +17,7 @@ public partial class Test : FeatureTest
         {
             TestRoundTrip(extension);
             TestBuffer(extension);
+            TestFastScan(extension);
         }
         TestEarlyStop();
         TestAtomicSave();
@@ -156,6 +157,37 @@ public partial class Test : FeatureTest
         ExpectEqual(reader.ReadRecord()["Name"].AsString(), "Item 0", label + ": first record");
         ExpectEqual(reader.ReadRecord()["Name"].AsString(), "Item 1", label + ": second record");
         ExpectEqual(reader.IsEof(), true, label + ": eof");
+    }
+
+    private void TestFastScan(string extension)
+    {
+        // 700 records are more than one read-ahead of the fast scanners: the same values come back as from the generic readers.
+        string label = "fast scan " + extension;
+        string path = $"user://record_readers_fast_{extension}.{extension}";
+        string odd = "He said \"hi\", \ Zürich 日本";
+        RecordWriter writer = OpenWriter(extension, path);
+        for (int index = 0; index < 700; index++)
+        {
+            string text = index == 3 ? odd : $"Item {index}";
+            writer.WriteRecord(new Dictionary { { "Id", index }, { "Name", text }, { "Price", index * 0.25 + 1.5 }, { "Flag", index % 3 == 0 }, { "Rarity", index % 2 == 0 ? "common" : "rare" } });
+        }
+        ExpectEqual(writer.Close(), Error.Ok, label + ": close");
+        RecordReader reader = OpenReader(extension, path);
+        ExpectEqual(reader.IsStreamed(), true, label + ": streamed");
+        Godot.Collections.Array records = reader.ReadRecords(1000);
+        ExpectEqual(records.Count, 700, label + ": all records");
+        ExpectEqual(reader.IsEof(), true, label + ": at the end");
+        ExpectEqual(records[3].AsGodotDictionary()["Name"].AsString(), odd, label + ": quotes, comma, backslash and unicode are kept");
+        ExpectEqual(records[4].AsGodotDictionary()["Name"].AsString(), "Item 4", label + ": plain text");
+        ExpectEqual(records[650].AsGodotDictionary()["Id"].AsInt32(), 650, label + ": number");
+        ExpectEqual(Mathf.IsEqualApprox(records[650].AsGodotDictionary()["Price"].AsDouble(), 650 * 0.25 + 1.5), true, label + ": float");
+        ExpectEqual(records[650].AsGodotDictionary()["Flag"].AsString().ToLower(), "false", label + ": bool false");
+        ExpectEqual(records[651].AsGodotDictionary()["Flag"].AsString().ToLower(), "true", label + ": bool true");
+        ExpectEqual(records[651].AsGodotDictionary()["Rarity"].AsString(), "rare", label + ": plain word");
+        ExpectEqual(reader.SeekRecord(5), Error.Ok, label + ": seek");
+        ExpectEqual(reader.ReadRecord()["Id"].AsInt32(), 5, label + ": record after a seek");
+        reader.Close();
+        ExpectEqual(DirAccess.RemoveAbsolute(path), Error.Ok, label + ": remove the file");
     }
 
     private void TestEarlyStop()
