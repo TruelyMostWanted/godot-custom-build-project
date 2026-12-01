@@ -274,6 +274,7 @@ public partial class Test : FeatureTest
         }
         var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
         file.StoreString(text.ToString());
+        file.Close();
 
         var box = new DataTableContainer();
         AddChild(box);
