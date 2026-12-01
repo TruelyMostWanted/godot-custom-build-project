@@ -68,8 +68,8 @@ func _ready() -> void:
 	print(reader.get_header())
 	print(reader.read_row())
 	print(reader.read_record())
-	print(reader.count_rows())
-	reader.seek_row(2)
+	print(reader.count_records())
+	reader.seek_record(2)
 	print(reader.read_rows(1))
 	reader.close()
 
