@@ -187,6 +187,13 @@ public partial class Test : FeatureTest
         ulong stepUsec = Time.GetTicksUsec() - started;
         Expect(stepUsec < 16000, $"a page step takes under 16 ms ({stepUsec} us)");
         Expect(bigGrid.GetSelectedRowCount() == 100000, "the selection is kept over a page step");
+        bigGrid.RowOffset = 98000;
+        for (int i = 0; i < 3; i++)
+        {
+            Input.ParseInputEvent(new InputEventKey { Keycode = Key.Pagedown, CtrlPressed = true, Pressed = true });
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        Expect(bigGrid.RowOffset == 99000, "Ctrl+PageDown stops on the last page");
         bigGrid.QueueFree();
 
         // Display options.

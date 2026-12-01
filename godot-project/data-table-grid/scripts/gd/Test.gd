@@ -187,6 +187,15 @@ func _run_tests() -> void:
 	var step_usec := Time.get_ticks_usec() - started
 	expect(step_usec < 16000, "a page step takes under 16 ms (%d us)" % step_usec)
 	expect(big_grid.get_selected_row_count() == 100000, "the selection is kept over a page step")
+	var page_down := InputEventKey.new()
+	page_down.keycode = KEY_PAGEDOWN
+	page_down.ctrl_pressed = true
+	page_down.pressed = true
+	big_grid.row_offset = 98000
+	for i in 3:
+		Input.parse_input_event(page_down)
+		await get_tree().process_frame
+	expect(big_grid.row_offset == 99000, "Ctrl+PageDown stops on the last page")
 	big_grid.queue_free()
 
 	# Display options.
