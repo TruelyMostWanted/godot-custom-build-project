@@ -31,7 +31,7 @@ func _run_tests() -> void:
 	expect(grid.editable, "editable by default")
 	expect(grid.commit_edits, "commit_edits by default")
 	expect(grid.sortable, "sortable by default")
-	expect(grid.row_numbers_visible, "row numbers visible by default")
+	expect_equal(grid.row_header, DataTableGrid.ROW_HEADER_AUTO, "row header is automatic by default")
 	expect(grid.column_titles_visible, "column titles visible by default")
 	expect(grid.column_types_visible, "column types visible by default")
 	expect(grid.select_mode == DataTableGrid.SELECTION_KIND_ROWS, "SELECTION_KIND_ROWS by default")
@@ -199,10 +199,11 @@ func _run_tests() -> void:
 	big_grid.queue_free()
 
 	# Display options.
-	grid.row_numbers_visible = false
+	grid.row_header = DataTableGrid.ROW_HEADER_NONE
+	expect_equal(grid.row_header, DataTableGrid.ROW_HEADER_NONE, "row_header is set and read back")
 	grid.column_titles_visible = false
 	grid.column_types_visible = false
-	expect(not grid.row_numbers_visible and not grid.column_titles_visible and not grid.column_types_visible, "display options off")
+	expect(grid.row_header == DataTableGrid.ROW_HEADER_NONE and not grid.column_titles_visible and not grid.column_types_visible, "display options off")
 
 	# Theme items of the default theme.
 	expect(grid.has_theme_stylebox(&"selected_focus"), "theme stylebox selected_focus")

@@ -29,6 +29,7 @@ public partial class Test : FeatureTest
         TestNamesAndColumns();
         TestBulkRows();
         TestFindRow();
+        TestRowHeaderAndMatrix();
         TestCreateFromClass();
         TestArrays();
         TestPlainClasses();
@@ -582,6 +583,52 @@ public partial class Test : FeatureTest
         ExpectEqual(table.FindRow(9), -1, "FindRow returns -1 for a missing key");
         table.InsertRows(0, new Array<Dictionary> { new Dictionary { { "id", 5 }, { "name", "Mage" } } });
         ExpectEqual(table.FindRow(2), 2, "FindRow follows inserted rows");
+    }
+
+    private void TestRowHeaderAndMatrix()
+    {
+        DataTable levels = DataTable.CreateMatrix(new Array { 1, 2, 3 }, new[] { "hp", "attack" }, Variant.Type.Int, 0, "Level", Variant.Type.Int);
+        ExpectEqual(levels.GetRowCount(), 3, "CreateMatrix adds a row per row key");
+        ExpectEqual(levels.GetColumnName(0).ToString(), "Level", "CreateMatrix names the key column");
+        ExpectEqual(levels.GetColumnType(0), Variant.Type.Int, "the key column has the key type");
+        ExpectEqual(levels.GetColumnType(2), Variant.Type.Int, "the matrix columns have the value type");
+        ExpectEqual(levels.GetValue(2, "hp").AsInt32(), 0, "CreateMatrix fills the cells with the default");
+        Expect(levels.HasValue(2, "attack"), "HasValue is true for a filled cell");
+        levels.SetValue(3, "hp", 30);
+        ExpectEqual(levels.GetValue(3, "hp").AsInt32(), 30, "SetValue writes the matrix cell");
+        ExpectEqual(levels.GetValue("3", "hp").AsInt32(), 30, "a text key finds the int key");
+        ExpectEqual(levels.GetValue(9, "hp", -1).AsInt32(), -1, "GetValue returns the default for a missing row");
+        Expect(!levels.HasValue(9, "hp"), "HasValue is false for a missing row");
+        levels.SetValue(4, "hp", 50);
+        ExpectEqual(levels.GetRowCount(), 4, "SetValue with a new key adds a row");
+        levels.SetValue(1, "speed", 7);
+        ExpectEqual(levels.FindColumn("speed"), 3, "SetValue adds an unknown matrix column");
+        ExpectEqual(levels.GetValue(1, "speed").AsInt32(), 7, "the new matrix column keeps the value");
+        DataTable texts = DataTable.CreateMatrix(new Array { "sword", "shield" }, new[] { "en", "de" }, Variant.Type.String, "", "", Variant.Type.String);
+        ExpectEqual(texts.GetColumnName(0).ToString(), "Key", "the default key column is named Key");
+        ExpectEqual(texts.GetColumnType(0), Variant.Type.String, "a String key is the default key type");
+        texts.SetValue("shield", "de", "Schild");
+        ExpectEqual(texts.GetValue("shield", "de").AsString(), "Schild", "SetValue writes a String key");
+        ExpectEqual(texts.GetValue("sword", "de").AsString(), "", "a default String cell is empty");
+        string jsonText = levels.ToText(DataTable.Format.Json);
+        DataTable fromJson = DataTable.CreateFromText(jsonText, DataTable.Format.Json, levels.Schema);
+        ExpectEqual(fromJson.Schema.KeyColumn.ToString(), "Level", "JSON keeps the key column of the schema");
+        ExpectEqual(fromJson.GetValue(3, "hp").AsInt32(), 30, "JSON keeps the int keys");
+        DataTable bare = DataTable.CreateFromText(jsonText, DataTable.Format.Json);
+        ExpectEqual(bare.Schema.KeyColumn.ToString(), "Key", "without a schema the JSON key column is named Key");
+        ExpectEqual(bare.GetValue(3, "hp").AsInt32(), 30, "without a schema the text keys become int");
+        DataTable csv = DataTable.CreateFromText(",en,de\nsword,Schwert,Sword\n", DataTable.Format.Csv);
+        ExpectEqual(csv.Schema.KeyColumn.ToString(), "Key", "an empty first CSV header cell marks the key column");
+        ExpectEqual(csv.GetValue("sword", "de").AsString(), "Sword", "CSV rows are found by the key column");
+        var items = new DataTable();
+        items.AddColumns(new Dictionary { { "id", (int)Variant.Type.Int }, { "name", (int)Variant.Type.String } });
+        items.AddRows(new Array<Dictionary> { new Dictionary { { "id", 1 }, { "name", "Archer" } }, new Dictionary { { "id", 2 }, { "name", "Knight" } } });
+        items.KeyColumn = "id";
+        ExpectEqual(items.KeyColumn.ToString(), "id", "KeyColumn is stored on the table");
+        items.RenameColumn(0, "code");
+        ExpectEqual(items.KeyColumn.ToString(), "code", "RenameColumn follows the key column");
+        ExpectEqual(items.FindRow(2), 1, "FindRow uses the renamed key");
+        ExpectEqual(items.GetValue(2, "name").AsString(), "Knight", "GetValue reads the row of the key");
     }
 
     private void TestCreateFromClass()

@@ -184,6 +184,27 @@ public partial class Example : Node
         plainSquad.SaveList("user://squad.csv");
         List<UnitPoco>? loadedSquad = DataTableExtensions.LoadList<UnitPoco>("user://squad.csv");
         GD.Print("Loaded units: ", loadedSquad?.Count);
+
+        // Row header and matrix: a levels x stats matrix with int keys.
+        DataTable levels = DataTable.CreateMatrix(new Array { 1, 2, 3 }, new[] { "hp", "attack" }, Variant.Type.Int, 0, "Level", Variant.Type.Int);
+        levels.SetValue(2, "attack", 12);
+        int attack = levels.GetValue(2, "attack").AsInt32();
+        GD.Print("Level 2 attack: ", attack);
+
+        // Item ids x locales: String keys.
+        DataTable texts = DataTable.CreateMatrix(new Array { "sword", "shield" }, new[] { "en", "de" }, Variant.Type.String, "", "", Variant.Type.String);
+        texts.SetValue("shield", "de", "Schild");
+        string shieldDe = texts.GetValue("shield", "de").AsString();
+        GD.Print("Shield (de): ", shieldDe);
+
+        // A key column on a normal table: GetValue reads the row of the key.
+        var monsters = new DataTable();
+        monsters.AddColumns(new Dictionary { { "id", (int)Variant.Type.Int }, { "name", (int)Variant.Type.String } });
+        monsters.AddRow(new Dictionary { { "id", 1 }, { "name", "Slime" } });
+        monsters.AddRow(new Dictionary { { "id", 2 }, { "name", "Orc" } });
+        monsters.KeyColumn = "id";
+        string orcName = monsters.GetValue(2, "name").AsString();
+        GD.Print("Monster 2: ", orcName);
         GetTree().Quit();
     }
 

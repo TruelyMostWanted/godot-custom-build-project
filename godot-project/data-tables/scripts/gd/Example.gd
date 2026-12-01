@@ -179,6 +179,27 @@ func _ready() -> void:
 	var loaded_squad: Array[DataTableUnit] = []
 	DataTable.load_array("user://squad.csv", loaded_squad)
 	print("Loaded units: ", loaded_squad.size())
+
+	# Row header and matrix: a levels x stats matrix with int keys.
+	var levels: DataTable = DataTable.create_matrix(range(1, 4), ["hp", "attack"], TYPE_INT, 0, &"Level", TYPE_INT)
+	levels.set_value(2, &"attack", 12)
+	var attack: int = levels.get_value(2, &"attack")
+	print("Level 2 attack: ", attack)
+
+	# Item ids x locales: String keys.
+	var texts: DataTable = DataTable.create_matrix(["sword", "shield"], ["en", "de"], TYPE_STRING, "")
+	texts.set_value("shield", &"de", "Schild")
+	var shield_de: String = texts.get_value("shield", &"de")
+	print("Shield (de): ", shield_de)
+
+	# A key column on a normal table: get_value reads the row of the key.
+	var monsters: DataTable = DataTable.new()
+	monsters.add_columns({ "id": TYPE_INT, "name": TYPE_STRING })
+	monsters.add_row({ "id": 1, "name": "Slime" })
+	monsters.add_row({ "id": 2, "name": "Orc" })
+	monsters.key_column = &"id"
+	var orc_name: String = monsters.get_value(2, &"name")
+	print("Monster 2: ", orc_name)
 	get_tree().quit()
 
 
