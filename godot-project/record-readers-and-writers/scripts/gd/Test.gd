@@ -155,7 +155,7 @@ func _test_fast_scan(extension: String) -> void:
 	# 700 records are more than one read-ahead of the fast scanners: the same values come back as from the generic readers.
 	var label := "fast scan " + extension
 	var path := "user://record_readers_fast_%s.%s" % [extension, extension]
-	var odd := "He said \"hi\", \ Zürich 日本"
+	var odd := "He said \"hi\", \\ Zürich 日本"
 	var writer := _open_writer(extension, path)
 	for index in 700:
 		var text := odd if index == 3 else "Item %d" % index
