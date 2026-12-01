@@ -270,10 +270,10 @@ public partial class Test : FeatureTest
         Expect(options.Defaults == null, "Defaults defaults to null");
         ExpectEqual(options.CsvDelimiter, ",", "CsvDelimiter defaults to ','");
         Expect(options.CsvHeaders, "CsvHeaders defaults to true");
-        ExpectEqual(options.IniValueStyle, SerializerOptions.IniValueStyleEnum.GodotVariant, "IniValueStyle defaults to GodotVariant");
+        ExpectEqual(options.IniValueStyle, SerializerOptions.IniValueSyntax.GodotVariant, "IniValueSyntax defaults to GodotVariant");
         Expect(options.XmlDeclaration, "XmlDeclaration defaults to true");
-        ExpectEqual((int)SerializerOptions.IniValueStyleEnum.Plain, 0, "IniValueStyle.Plain is 0");
-        ExpectEqual((int)SerializerOptions.IniValueStyleEnum.Max, 2, "IniValueStyle.Max is 2");
+        ExpectEqual((int)SerializerOptions.IniValueSyntax.Plain, 0, "IniValueSyntax.Plain is 0");
+        ExpectEqual((int)SerializerOptions.IniValueSyntax.Max, 2, "IniValueSyntax.Max is 2");
         string text = ResourceTextSerializer.Serialize(MakeSword(), ResourceTextSerializer.Format.Json, options);
         ExpectEqual(text, SwordJson, "new options give the same text as null (project settings)");
     }
@@ -321,10 +321,10 @@ public partial class Test : FeatureTest
         var rowEntries = (Array)fromRows.Get("entries");
         ExpectEqual((string)rowEntries[0].As<Resource>().Get("code"), "007", "CsvHeaders = false reads back with the same options");
 
-        options = new SerializerOptions { IniValueStyle = SerializerOptions.IniValueStyleEnum.Plain };
+        options = new SerializerOptions { IniValueStyle = SerializerOptions.IniValueSyntax.Plain };
         string plain = ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Ini, options);
-        Expect(plain.Contains("name=Sword\n"), "IniValueStyle Plain writes strings without quotes");
-        Expect(plain.Contains("code=\"007\""), "IniValueStyle Plain quotes a string that looks like a number");
+        Expect(plain.Contains("name=Sword\n"), "IniValueSyntax Plain writes strings without quotes");
+        Expect(plain.Contains("code=\"007\""), "IniValueSyntax Plain quotes a string that looks like a number");
         Resource fromPlain = ResourceTextSerializer.Deserialize(plain, ResourceTextSerializer.Format.Ini);
         Expect(((Vector2)fromPlain.Get("offset")).IsEqualApprox(new Vector2(0.5f, -2.0f)), "plain INI reads back");
 
@@ -352,7 +352,7 @@ public partial class Test : FeatureTest
         ExpectEqual((bool)ProjectSettings.GetSetting(Settings + "full_precision_floats"), false, "project setting full_precision_floats");
         ExpectEqual((string)ProjectSettings.GetSetting(Settings + "csv_delimiter"), ",", "project setting csv_delimiter");
         ExpectEqual((bool)ProjectSettings.GetSetting(Settings + "csv_headers"), true, "project setting csv_headers");
-        ExpectEqual((int)ProjectSettings.GetSetting(Settings + "ini_value_style"), (int)SerializerOptions.IniValueStyleEnum.GodotVariant, "project setting ini_value_style");
+        ExpectEqual((int)ProjectSettings.GetSetting(Settings + "ini_value_style"), (int)SerializerOptions.IniValueSyntax.GodotVariant, "project setting ini_value_style");
         ExpectEqual((bool)ProjectSettings.GetSetting(Settings + "xml_declaration"), true, "project setting xml_declaration");
         Expect(!ProjectSettings.HasSetting(Settings + "ini_plain_values"), "the old bool ini_plain_values is not registered");
     }
