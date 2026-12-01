@@ -171,7 +171,7 @@ public partial class Test : FeatureTest
         Expect(!table.HasCell(3, 2), "the cell is absent");
         ExpectEqual(view.SetRowCell(3, 2, 7), Error.Ok, "SetRowCell by row id");
         ExpectEqual(view.GetRowValues(3)["score"].AsInt32(), 7, "GetRowValues has the edits");
-        ExpectEqual(view.RestoreRows(removed, [5, 6]), Error.Ok, "RestoreRows brings removed rows back");
+        ExpectEqual(view.RestoreRows(removed, new int[] { 5, 6 }), Error.Ok, "RestoreRows brings removed rows back");
         ExpectEqual(view.GetRowCount(), Rows + 1, "the rows are back");
         ExpectEqual(view.FindViewRow(4), 5, "FindViewRow");
         view.RemoveRows([5, 6]);
