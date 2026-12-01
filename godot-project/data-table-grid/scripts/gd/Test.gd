@@ -34,7 +34,7 @@ func _run_tests() -> void:
 	expect(grid.row_numbers_visible, "row numbers visible by default")
 	expect(grid.column_titles_visible, "column titles visible by default")
 	expect(grid.column_types_visible, "column types visible by default")
-	expect(grid.select_mode == DataTableGrid.SELECT_MODE_ROWS, "SELECT_MODE_ROWS by default")
+	expect(grid.select_mode == DataTableGrid.SELECTION_KIND_ROWS, "SELECTION_KIND_ROWS by default")
 	expect(grid.sort_column == DataTableGrid.SORT_COLUMN_NONE, "unsorted by default")
 	expect(grid.sort_order == DataTable.SORT_ORDER_ASCENDING, "ascending by default")
 	expect(DataTableGrid.SORT_COLUMN_NONE == -1, "SORT_COLUMN_NONE is -1")
@@ -48,6 +48,7 @@ func _run_tests() -> void:
 	grid.sort_order = DataTable.SORT_ORDER_DESCENDING
 	expect(grid.get_table_row(0) == 0, "descending puts id 1000 first")
 	grid.sort_column = DataTableGrid.SORT_COLUMN_NONE
+	grid.sort_order = DataTable.SORT_ORDER_ASCENDING
 
 	# Columns.
 	grid.set_column_width(1, 150)
@@ -68,13 +69,13 @@ func _run_tests() -> void:
 	expect(grid.is_row_selected(5), "its row is selected")
 	grid.select_row(7, false)
 	expect(grid.get_selected_rows() == PackedInt32Array([5, 7]), "rows added to the selection")
-	grid.select_mode = DataTableGrid.SELECT_MODE_CELLS
+	grid.select_mode = DataTableGrid.SELECTION_KIND_CELLS
 	grid.select_row(3)
 	expect(grid.get_selected_rows() == PackedInt32Array([3]), "cells mode selects the cells of row 3")
 	grid.deselect_all()
 	expect(grid.get_selected_rows().is_empty(), "nothing selected")
 	expect(changes[0] >= 4, "selection_changed emitted")
-	grid.select_mode = DataTableGrid.SELECT_MODE_ROWS
+	grid.select_mode = DataTableGrid.SELECTION_KIND_ROWS
 
 	# Selection follows inserted and removed rows.
 	grid.select_row(10)
@@ -129,6 +130,73 @@ func _run_tests() -> void:
 	grid.ensure_cell_visible(990, 1)
 	var rect := grid.get_cell_rect(990, 1)
 	expect(rect.position.y >= 0.0 and rect.end.y <= grid.size.y, "row 990 scrolled into view")
+
+	# Paging: row_offset and row_limit show a page of the sorted, filtered view.
+	grid.deselect_all()
+	var page_changes := [0]
+	grid.row_range_changed.connect(func() -> void: page_changes[0] += 1)
+	expect(grid.row_offset == 0 and grid.row_limit == 0, "no paging by default")
+	grid.row_limit = 100
+	grid.row_offset = 200
+	expect(page_changes[0] == 2, "row_range_changed per change")
+	expect(grid.get_shown_row_count() == 1000, "paging keeps every row in the view")
+	var page_top := grid.get_cell_rect(200, 1)
+	expect(page_top.position.y < grid.get_cell_rect(201, 1).position.y and page_top.position.y < 100.0, "the first row of the page is at the top")
+	grid.ensure_cell_visible(5, 1)
+	expect(grid.row_offset == 0, "ensure_cell_visible shows the page of the row")
+	grid.sort_column = 0
+	grid.row_offset = 300
+	expect(grid.get_table_row(300) == 699, "a page is a window of the sorted order")
+	grid.sort_column = DataTableGrid.SORT_COLUMN_NONE
+	grid.row_offset = 0
+	grid.select_row(3)
+	grid.select_row(950, false)
+	grid.row_offset = 100
+	expect(grid.get_selected_row_count() == 2, "the selection stays in table rows across pages")
+	expect(grid.get_selected_rows() == PackedInt32Array([3, 950]), "and lists them")
+	grid.row_limit = 0
+	grid.row_offset = 0
+	grid.deselect_all()
+
+	# Select all and paging at 100,000 rows: the count and a page step do not depend on the row count.
+	var big := DataTable.new()
+	big.add_column(&"id", TYPE_INT)
+	var big_rows: Array[Dictionary] = []
+	for i in 100000:
+		big_rows.append({ "id": i })
+	big.add_rows(big_rows)
+	var big_grid := DataTableGrid.new()
+	big_grid.size = Vector2(400, 300)
+	big_grid.table = big
+	add_child(big_grid)
+	big_grid.grab_focus()
+	var select_all := InputEventKey.new()
+	select_all.keycode = KEY_A
+	select_all.ctrl_pressed = true
+	select_all.pressed = true
+	Input.parse_input_event(select_all)
+	await get_tree().process_frame
+	var started := Time.get_ticks_usec()
+	var selected_count := big_grid.get_selected_row_count()
+	var count_usec := Time.get_ticks_usec() - started
+	expect(selected_count == 100000, "Ctrl+A selects all 100,000 rows")
+	expect(count_usec < 1000, "get_selected_row_count takes under 1 ms (%d us)" % count_usec)
+	big_grid.row_limit = 1000
+	started = Time.get_ticks_usec()
+	big_grid.row_offset = 50000
+	var step_usec := Time.get_ticks_usec() - started
+	expect(step_usec < 16000, "a page step takes under 16 ms (%d us)" % step_usec)
+	expect(big_grid.get_selected_row_count() == 100000, "the selection is kept over a page step")
+	var page_down := InputEventKey.new()
+	page_down.keycode = KEY_PAGEDOWN
+	page_down.ctrl_pressed = true
+	page_down.pressed = true
+	big_grid.row_offset = 98000
+	for i in 3:
+		Input.parse_input_event(page_down)
+		await get_tree().process_frame
+	expect(big_grid.row_offset == 99000, "Ctrl+PageDown stops on the last page")
+	big_grid.queue_free()
 
 	# Display options.
 	grid.row_numbers_visible = false

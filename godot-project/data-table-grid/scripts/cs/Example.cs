@@ -42,10 +42,17 @@ public partial class Example : Node
         GD.Print("Knight hp stays: ", table.GetCell(1, 1));
 
         // Selection in table rows.
-        grid.SelectMode = DataTableGrid.SelectModeEnum.Rows;
+        grid.SelectMode = DataTableGrid.SelectionKind.Rows;
         grid.SelectRow(0);
         grid.SelectRow(2, false);
         GD.Print("Selected rows: ", string.Join(", ", grid.GetSelectedRows()));
+
+        // Page the view: two rows per page, the second page. The selection stays in table rows.
+        grid.RowLimit = 2;
+        grid.RowOffset = 2;
+        GD.Print("Rows in the view: ", grid.GetShownRowCount(), ", selected: ", grid.GetSelectedRowCount());
+        grid.RowLimit = 0;
+        grid.RowOffset = 0;
 
         // Requests: the grid asks, the owner removes.
         grid.RowsRemovalRequested += rows => table.RemoveRows(rows[0], rows.Length);

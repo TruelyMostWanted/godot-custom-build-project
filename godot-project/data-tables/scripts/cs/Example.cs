@@ -129,7 +129,7 @@ public partial class Example : Node
         grid.Table = units;
         grid.CustomMinimumSize = new Vector2(400, 200);
         AddChild(grid);
-        grid.ColumnEdit = DataTableGrid.ColumnEditEnum.Rename | DataTableGrid.ColumnEditEnum.Retype;
+        grid.ColumnEdit = DataTableGrid.ColumnPermission.Rename | DataTableGrid.ColumnPermission.Retype;
         grid.ApplyColumnEdit(1, DataTableGrid.ColumnAction.Rename, "title");
         GD.Print("Column 1 is now: ", units.GetColumnName(1));
 
@@ -146,7 +146,7 @@ public partial class Example : Node
         GD.Print("Archer rank: ", units.GetCell(0, units.FindColumn("rank")));
 
         // A read-only list: clicks are reported, nothing gets selected.
-        grid.SelectMode = DataTableGrid.SelectModeEnum.None;
+        grid.SelectMode = DataTableGrid.SelectionKind.None;
 
         // A container: the grid with a toolbar, a search field and a status bar.
         var box = new DataTableContainer();
