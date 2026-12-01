@@ -197,6 +197,11 @@ public partial class Test : FeatureTest
         Expect(box.ToolbarVisible, "the toolbar is shown by default");
         Expect(box.SearchVisible, "the search field is shown by default");
         Expect(box.StatusBarVisible, "the status bar is shown by default");
+        Expect(box.PageSize == 100, "pages of 100 rows by default");
+        Expect(box.GetGrid().RowLimit == 100, "the grid shows pages of 100 rows");
+        box.PageSize = 0;
+        Expect(box.GetGrid().RowLimit == 0, "PageSize 0 shows all rows");
+        box.PageSize = 100;
         box.ToolbarVisible = false;
         Expect(!box.IsToolbarVisible(), "ToolbarVisible hides the toolbar");
         box.ToolbarVisible = true;
