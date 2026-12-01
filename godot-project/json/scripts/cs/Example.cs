@@ -43,8 +43,8 @@ public partial class Example : Node
         Variant data = Json.ParseString(body.GetStringFromUtf8());
         if (code != 200 || data.VariantType == Variant.Type.Nil)
             return;
-        var schema = GD.Load<DataSchema>("res://json/resources/enemies_schema.tres");
-        DataValidation check = schema.Validate(data);
+        var schema = GD.Load<DataTableSchema>("res://json/resources/enemies_schema.tres");
+        DataTableValidation check = schema.Validate(data);
         if (!check.IsValid())
         {
             GD.PushWarning(check.GetIssueMessage(0));

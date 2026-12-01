@@ -33,11 +33,11 @@ func _using_the_api() -> void:
 	catalog.set_note(&"menu.play", "12", &"", &"max_length")
 	print(catalog.get_note(&"menu.play"))
 
-	var options := DataValidationOptions.new()
+	var options := DataTableValidationOptions.new()
 	options.max_issues = -1
-	var result: DataValidation = catalog.validate(options)
+	var result: DataTableValidation = catalog.validate(options)
 	for i: int in result.get_issue_count():
-		print(result.get_issue_path(i), " ", result.get_issue_field(i), " line ", result.get_issue_line(i))
+		print(result.get_issue_path(i), " ", result.get_issue_column_name(i), " line ", result.get_issue_line(i))
 
 	var csv_options := SerializerOptions.new()
 	csv_options.csv_delimiter = ";"

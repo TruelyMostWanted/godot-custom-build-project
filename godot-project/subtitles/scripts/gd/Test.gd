@@ -376,6 +376,7 @@ func _test_dock_tools() -> void:
 	_test_shift_and_sync()
 	_test_split()
 	_test_merge()
+	_test_data_table()
 
 
 func _segment_dock_tools(start: float, end: float, text: String) -> SubtitleSegment:
@@ -462,3 +463,46 @@ func _test_merge() -> void:
 	expect_equal(subtitle.get_segment_count(), 1, "merge_segments(): one segment is left")
 	expect_equal(subtitle.get_segment(0).end_time, 6.0, "merge_segments(): the merged segment ends at the last end")
 	expect_equal(subtitle.get_segment(0).text, "a\nb\nc\nd", "merge_segments(): all texts are kept")
+
+
+func _test_data_table() -> void:
+	var subtitle := Subtitle.new()
+	var first := _segment_dock_tools(1.25, 3.5, "Hello\nworld")
+	first.kind = SubtitleSegment.KIND_MUSIC
+	first.speaker = &"hero"
+	first.off_screen = true
+	first.placement = SubtitleSegment.PLACEMENT_TOP
+	first.translation_context = &"intro"
+	subtitle.add_segment(first)
+	subtitle.add_segment(_segment_dock_tools(4.0, 5.0, "Second"))
+	var table: DataTable = subtitle.to_data_table()
+	expect_equal(table.get_row_count(), 2, "to_data_table(): one row per segment")
+	expect_equal(table.get_column_count(), 8, "to_data_table(): one column per segment property")
+	expect_equal(table.get_column_type(table.find_column("start_time")), TYPE_FLOAT, "to_data_table(): times are floats")
+	expect_equal(table.get_cell(0, table.find_column("text")), "Hello\nworld", "to_data_table(): the text is a cell")
+	expect_equal(table.get_cell(0, table.find_column("kind")), SubtitleSegment.KIND_MUSIC, "to_data_table(): the kind is an int")
+	var kind_column: DataTableColumn = table.columns[table.find_column("kind")]
+	expect_equal(kind_column.hint, PROPERTY_HINT_ENUM, "to_data_table(): the kind column has an enum hint")
+	table.set_cell(1, table.find_column("text"), "Edited")
+	var copy := Subtitle.new()
+	expect_equal(copy.set_from_data_table(table), OK, "set_from_data_table(): reads the rows")
+	expect_equal(copy.get_segment_count(), 2, "set_from_data_table(): one segment per row")
+	expect(copy.get_segment(0) != first, "set_from_data_table(): the segments are new")
+	var read := copy.get_segment(0)
+	expect_equal(read.start_time, 1.25, "set_from_data_table(): start_time")
+	expect_equal(read.end_time, 3.5, "set_from_data_table(): end_time")
+	expect_equal(read.text, "Hello\nworld", "set_from_data_table(): text")
+	expect_equal(read.kind, SubtitleSegment.KIND_MUSIC, "set_from_data_table(): kind")
+	expect_equal(read.speaker, &"hero", "set_from_data_table(): speaker")
+	expect(read.off_screen, "set_from_data_table(): off_screen")
+	expect_equal(read.placement, SubtitleSegment.PLACEMENT_TOP, "set_from_data_table(): placement")
+	expect_equal(read.translation_context, &"intro", "set_from_data_table(): translation_context")
+	expect_equal(copy.get_segment(1).text, "Edited", "set_from_data_table(): edited cells reach the segments")
+	expect_equal(subtitle.get_segment(1).text, "Second", "to_data_table(): the table is a copy")
+	var sparse := DataTable.new()
+	sparse.add_column("text", TYPE_STRING)
+	sparse.add_column("kind", TYPE_INT)
+	sparse.add_row({"text": "only text", "kind": 99})
+	expect_equal(subtitle.set_from_data_table(sparse), OK, "set_from_data_table(): accepts a table with fewer columns")
+	expect_equal(subtitle.get_segment(0).kind, SubtitleSegment.KIND_ON_SCREEN_TEXT, "set_from_data_table(): a kind out of range is clamped")
+	expect_equal(subtitle.get_segment(0).end_time, 0.0, "set_from_data_table(): a missing column keeps the default")

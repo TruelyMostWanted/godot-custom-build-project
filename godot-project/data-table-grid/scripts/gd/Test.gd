@@ -1,13 +1,13 @@
-extends FeatureTest
-## Full API test of Data Grid (DataGrid, plus DataTable.get_sorted_rows). Same tests as scripts/cs/Test.cs.
+﻿extends FeatureTest
+## Full API test of DataTableGrid (DataTableGrid, plus DataTable.get_sorted_rows). Same tests as scripts/cs/Test.cs.
 
 
-class ReversedTable extends DataTable:
-	func _get_sorted_rows(_column: int, _order: int) -> PackedInt32Array:
-		var rows := PackedInt32Array()
-		for row in get_row_count():
-			rows.append(get_row_count() - 1 - row)
-		return rows
+class MillisecondGrid extends DataTableGrid:
+	func _get_cell_text(row: int, column: int) -> String:
+		return "%dms" % roundi(float(table.get_cell(row, column)) * 1000.0) if column == 0 else str(table.get_cell(row, column))
+
+	func _parse_cell_text(_row: int, column: int, text: String) -> Variant:
+		return text.trim_suffix("ms").to_float() / 1000.0 if column == 0 and text.ends_with("ms") else null
 
 
 func _make_table(rows: int) -> DataTable:
@@ -22,7 +22,7 @@ func _make_table(rows: int) -> DataTable:
 
 func _run_tests() -> void:
 	var table := _make_table(1000)
-	var grid := DataGrid.new()
+	var grid := DataTableGrid.new()
 	grid.size = Vector2(400, 300)
 	grid.table = table
 	add_child(grid)
@@ -34,10 +34,10 @@ func _run_tests() -> void:
 	expect(grid.row_numbers_visible, "row numbers visible by default")
 	expect(grid.column_titles_visible, "column titles visible by default")
 	expect(grid.column_types_visible, "column types visible by default")
-	expect(grid.select_mode == DataGrid.SELECT_MODE_ROWS, "SELECT_MODE_ROWS by default")
-	expect(grid.sort_column == DataGrid.SORT_COLUMN_NONE, "unsorted by default")
+	expect(grid.select_mode == DataTableGrid.SELECT_MODE_ROWS, "SELECT_MODE_ROWS by default")
+	expect(grid.sort_column == DataTableGrid.SORT_COLUMN_NONE, "unsorted by default")
 	expect(grid.sort_order == DataTable.SORT_ORDER_ASCENDING, "ascending by default")
-	expect(DataGrid.SORT_COLUMN_NONE == -1, "SORT_COLUMN_NONE is -1")
+	expect(DataTableGrid.SORT_COLUMN_NONE == -1, "SORT_COLUMN_NONE is -1")
 
 	# View mapping.
 	expect(grid.get_table_row(10) == 10, "identity without sorting")
@@ -47,7 +47,7 @@ func _run_tests() -> void:
 	expect(table.get_sorted_rows(0)[0] == 999, "DataTable.get_sorted_rows gives the same order")
 	grid.sort_order = DataTable.SORT_ORDER_DESCENDING
 	expect(grid.get_table_row(0) == 0, "descending puts id 1000 first")
-	grid.sort_column = DataGrid.SORT_COLUMN_NONE
+	grid.sort_column = DataTableGrid.SORT_COLUMN_NONE
 
 	# Columns.
 	grid.set_column_width(1, 150)
@@ -68,13 +68,13 @@ func _run_tests() -> void:
 	expect(grid.is_row_selected(5), "its row is selected")
 	grid.select_row(7, false)
 	expect(grid.get_selected_rows() == PackedInt32Array([5, 7]), "rows added to the selection")
-	grid.select_mode = DataGrid.SELECT_MODE_CELLS
+	grid.select_mode = DataTableGrid.SELECT_MODE_CELLS
 	grid.select_row(3)
 	expect(grid.get_selected_rows() == PackedInt32Array([3]), "cells mode selects the cells of row 3")
 	grid.deselect_all()
 	expect(grid.get_selected_rows().is_empty(), "nothing selected")
 	expect(changes[0] >= 4, "selection_changed emitted")
-	grid.select_mode = DataGrid.SELECT_MODE_ROWS
+	grid.select_mode = DataTableGrid.SELECT_MODE_ROWS
 
 	# Selection follows inserted and removed rows.
 	grid.select_row(10)
@@ -117,13 +117,13 @@ func _run_tests() -> void:
 	grid.empty_clicked.emit(Vector2(10, 10), MOUSE_BUTTON_RIGHT)
 	expect(empty_clicks[0] == 1, "empty_clicked emitted")
 
-	# Custom storage sorting (DataTable._get_sorted_rows).
-	var reversed := ReversedTable.new()
-	reversed.add_column(&"id", TYPE_INT)
-	reversed.add_row({ "id": 1 })
-	reversed.add_row({ "id": 2 })
-	reversed.add_row({ "id": 3 })
-	expect(reversed.get_sorted_rows(0) == PackedInt32Array([2, 1, 0]), "get_sorted_rows uses the override")
+	# Sorted order of the rows as a view of the table.
+	var sorted := DataTable.new()
+	sorted.add_column(&"id", TYPE_INT)
+	sorted.add_row({ "id": 3 })
+	sorted.add_row({ "id": 1 })
+	sorted.add_row({ "id": 2 })
+	expect(sorted.get_sorted_rows(0) == PackedInt32Array([1, 2, 0]), "get_sorted_rows gives the ascending order")
 
 	# Scrolling.
 	grid.ensure_cell_visible(990, 1)
@@ -140,5 +140,24 @@ func _run_tests() -> void:
 	expect(grid.has_theme_stylebox(&"selected_focus"), "theme stylebox selected_focus")
 	expect(grid.has_theme_icon(&"sort_ascending"), "theme icon sort_ascending")
 	expect(grid.has_theme_color(&"guide_color"), "theme color guide_color")
+
+	# Own text format (DataTableGrid._get_cell_text, _parse_cell_text).
+	var seconds := DataTable.new()
+	seconds.add_column(&"time", TYPE_FLOAT)
+	seconds.add_row({ "time": 1.5 })
+	var ms_grid := MillisecondGrid.new()
+	ms_grid.size = Vector2(300, 100)
+	ms_grid.table = seconds
+	add_child(ms_grid)
+	expect(ms_grid.get_tooltip(ms_grid.get_cell_rect(0, 0).get_center()) == "1500ms", "_get_cell_text is shown")
+	ms_grid.edit_cell(0, 0)
+	var editor: LineEdit = ms_grid.find_children("*", "LineEdit", true, false)[0]
+	expect(editor.text == "1500ms", "the editor starts with the text of _get_cell_text")
+	editor.text = "2500ms"
+	editor.text_changed.emit("2500ms")
+	ms_grid.edit_cell(0, 0) # Opening an editor applies the open one.
+	ms_grid.cancel_cell_edit()
+	expect(is_equal_approx(float(seconds.get_cell(0, 0)), 2.5), "_parse_cell_text reads the typed text")
+	ms_grid.queue_free()
 
 	grid.queue_free()

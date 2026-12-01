@@ -1,5 +1,5 @@
 extends FeatureTest
-## Full API test of Load Requests (LoadRequest, LoadRequestObserver): every method, property, signal and enum value. Same tests as scripts/cs/Test.cs.
+## Full API test of Load Requests (LoadRequest, LoadRequestObserver): every method, property, signal and enum value, and the loading cases of the guide. Same tests as scripts/cs/Test.cs.
 ## Signals are emitted on the main thread after the message queue flushed, so the tests wait for frames.
 
 const DIR := "user://load_requests"
@@ -12,6 +12,13 @@ const SCENE_PATH := "user://load_requests/scene.tscn"
 const SCENE_CHILDREN := 40
 const BUDGET_SETTING := "application/run/load_request_frame_budget_msec"
 const MAX_FRAMES := 600
+const UNIT_PATH := "res://load-requests/resources/unit.tscn"
+const MENU_PATH := "res://load-requests/resources/menu.tscn"
+const CHUNK_PATH := "res://load-requests/resources/chunk.tscn"
+const ARENA_PATH := "res://load-requests/resources/arena.tscn"
+const BOOT_MANIFEST_PATH := "res://load-requests/resources/boot.manifest.tres"
+const BATTLE_PRELOADS_PATH := "res://load-requests/resources/battle.preloads.tres"
+const BATTLE_TIMING_PATH := "user://load_requests/battle.timing"
 
 var _watched: LoadRequest
 var _ratios: Array[float] = []
@@ -50,6 +57,11 @@ func _run_tests() -> void:
 	await _test_observer_visibility()
 	await _test_observer_route()
 	await _test_observer_smoothing()
+	# The loading cases of the guide as a whole. The level change is checked in res://scene-transitions/
+	# (live request, custom steps, observers of the template); the Web case needs a build without threads.
+	await _test_case_boot()
+	await _test_case_streaming()
+	await _test_case_combined()
 
 
 func _write_resources() -> void:
@@ -811,3 +823,100 @@ func _test_observer_smoothing() -> void:
 	expect(not observer.is_processing_internal(), "no processing once the ratio is reached")
 	request.cancel()
 	bar.free()
+
+
+# Loading cases
+
+
+## Boot: a manifest and the main menu in one request; the menu is built outside the tree for change_scene_to_node().
+func _test_case_boot() -> void:
+	var bar := ProgressBar.new()
+	add_child(bar)
+	var observer := LoadRequestObserver.new()
+	bar.add_child(observer)
+	var boot := LoadRequest.new()
+	var assets := boot.add_manifest(load(BOOT_MANIFEST_PATH), &"assets")
+	var menu_step := boot.add_scene(MENU_PATH, null, &"menu")
+	observer.progress = boot
+	_watch(boot)
+	boot.start()
+	await _wait(boot)
+	expect(boot.is_finished(), "boot: the request finished")
+	expect_equal(assets.get_completed_count(), 2, "boot: both files of the manifest are loaded")
+	var menu := menu_step.get_node()
+	expect(menu != null and not menu.is_inside_tree(), "boot: the menu is built outside the tree")
+	expect(menu != null and menu.get_node_or_null(^"Title") != null, "boot: the menu is built with its children")
+	expect(boot.get_step(&"menu") == menu_step, "boot: get_step() finds the menu step by name")
+	expect(_is_monotonic(_ratios), "boot: the ratio never goes back")
+	expect(is_equal_approx(bar.value, 100.0), "boot: the observer filled the bar")
+	_unwatch()
+	if menu != null:
+		menu.free()
+	bar.free()
+
+
+## Background streaming: chunk scenes are built into their parent and leave the request; a corner indicator follows the bursts.
+func _test_case_streaming() -> void:
+	var corner := Control.new()
+	add_child(corner)
+	var observer := LoadRequestObserver.new()
+	corner.add_child(observer)
+	var chunks := Node2D.new()
+	add_child(chunks)
+	var streaming := LoadRequest.new()
+	streaming.keep_finished_steps = false
+	observer.progress = streaming
+	streaming.add_scene(CHUNK_PATH, chunks, &"chunk_0_0")
+	streaming.add_scene(CHUNK_PATH, chunks, &"chunk_1_0")
+	streaming.start()
+	expect(corner.visible, "streaming: the indicator is visible while chunks load")
+	await _wait(streaming)
+	expect(streaming.is_finished(), "streaming: the first burst finished")
+	expect_equal(chunks.get_child_count(), 2, "streaming: both chunks are in their parent")
+	expect_equal(streaming.get_steps().size(), 0, "streaming: finished chunks left the request")
+	expect(not corner.visible, "streaming: the indicator hides when the burst finished")
+	streaming.add_scene(CHUNK_PATH, chunks, &"chunk_0_1")
+	streaming.start()
+	expect(corner.visible, "streaming: the indicator shows again for the next chunk")
+	await _wait(streaming)
+	expect_equal(chunks.get_child_count(), 3, "streaming: the next chunk is in its parent")
+	expect(not corner.visible, "streaming: the indicator hides again")
+	corner.free()
+	chunks.free()
+
+
+## Combined: preloads, a scene, 5000 spawns and a custom step completed by the scene step, weighted by a timing profile.
+func _test_case_combined() -> void:
+	DirAccess.remove_absolute(BATTLE_TIMING_PATH)
+	var world := Node2D.new()
+	add_child(world)
+	var units := Node2D.new()
+	world.add_child(units)
+	for run: int in 2:
+		var battle := LoadRequest.new()
+		battle.timing_profile = BATTLE_TIMING_PATH
+		battle.weight_mode = LoadRequest.WEIGHT_MODE_PROFILE
+		battle.add_preloads(load(BATTLE_PRELOADS_PATH), &"assets")
+		var arena := battle.add_scene(ARENA_PATH, world, &"arena")
+		var soldiers := battle.add_spawn(load(UNIT_PATH), 5000, units, Callable(), &"soldiers")
+		var navigation := battle.add_custom(&"navigation")
+		arena.finished.connect(navigation.complete_unit)
+		_watch(battle)
+		battle.start()
+		var frames: int = 0
+		while battle.is_running() and frames < MAX_FRAMES:
+			await get_tree().process_frame
+			frames += 1
+		var label := "combined run %d: " % (run + 1)
+		expect(battle.is_finished(), label + "the request finished")
+		expect(frames > 1, label + "the request ran over several frames")
+		expect(arena.get_node() != null and arena.get_node().get_parent() == world, label + "the arena is in its parent")
+		expect_equal(soldiers.get_completed_count(), 5000, label + "every soldier is spawned")
+		expect_equal(units.get_child_count(), 5000 * (run + 1), label + "the soldiers are in their parent")
+		expect(navigation.is_finished(), label + "the custom step finished after the arena")
+		expect(FileAccess.file_exists(BATTLE_TIMING_PATH), label + "the timing profile is saved")
+		expect(_is_monotonic(_ratios), label + "the ratio never goes back")
+		expect(is_equal_approx(battle.get_ratio(), 1.0), label + "the ratio is 1.0 when finished")
+		_unwatch()
+	world.free()
+	DirAccess.remove_absolute(BATTLE_TIMING_PATH)

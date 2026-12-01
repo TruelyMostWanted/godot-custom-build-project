@@ -47,6 +47,7 @@ public partial class Test : FeatureTest
         TestCorners();
         TestEmptyCells();
         TestVirtuals();
+        TestNeighbors();
         return Task.CompletedTask;
     }
 
@@ -255,6 +256,67 @@ public partial class Test : FeatureTest
         ExpectEqual(graph.GetCellCost(new Vector2I(1, 0)), 2.0f, "_GetCellCost(): shallow water costs 2");
         ExpectEqual(graph.GetCellCost(new Vector2I(0, 1)), 1.0f, "_GetCellCost(): floor costs 1");
         layer.Free();
+    }
+
+    // #512: neighbor masks per cell. Example of the guide first, then the rest of the API.
+    private void TestNeighbors()
+    {
+        // Example: a ledge tile from the data layer, a painted cell and a door at run time.
+        TileSet tileSet = MakeTileSet(TileSet.TileShapeEnum.Square, TileSet.TileLayoutEnum.Stacked, false);
+        tileSet.AddCustomDataLayer();
+        tileSet.SetCustomDataLayerName(2, "neighbors");
+        tileSet.SetCustomDataLayerType(2, Variant.Type.Int);
+        var atlas = (TileSetAtlasSource)tileSet.GetSource(0);
+        var ledge = TileMapPathGraph.Neighbors.NeighborsAll & ~TileMapPathGraph.Neighbors.Neighbor0;
+        atlas.GetTileData(Mud, 0).SetCustomData("neighbors", (int)ledge);
+        TileMapLayer layer = MakeLayer(tileSet, new Rect2I(0, 0, 3, 1));
+        layer.SetCell(new Vector2I(1, 0), 0, Mud);
+        var options = (TileMapPathGraphOptions)_options.Duplicate();
+        options.NeighborsDataLayer = "neighbors";
+        TileMapPathGraph graph = TileMapPathGraph.Create(layer, options);
+        ExpectEqual(graph.GetCellNeighbors(new Vector2I(1, 0)), ledge, "neighbors: the mask comes from the data layer");
+        ExpectEqual(graph.GetCellNeighbors(new Vector2I(0, 0)), TileMapPathGraph.Neighbors.NeighborsAll, "neighbors: unpainted data means all exits");
+        Expect(graph.GetCellPath(new Vector2I(0, 0), new Vector2I(2, 0)).Count == 0, "neighbors: the ledge can't be left to the right");
+        ExpectEqual(graph.GetCellPath(new Vector2I(2, 0), new Vector2I(0, 0)).Count, 3, "neighbors: the ledge can be left to the left");
+
+        layer.SetMeta("path_graph_neighbors", new Dictionary { { new Vector2I(1, 0), (int)TileMapPathGraph.Neighbors.NeighborsAll } });
+        graph.UpdateAll();
+        ExpectEqual(graph.GetCellPath(new Vector2I(0, 0), new Vector2I(2, 0)).Count, 3, "neighbors: a painted cell replaces the data layer");
+
+        int updates = 0;
+        graph.Updated += () => updates++;
+        TileMapPathGraph.Neighbors east = graph.GetNeighborBit(TileSet.CellNeighbor.RightSide);
+        graph.SetCellNeighbors(new Vector2I(0, 0), graph.GetCellNeighbors(new Vector2I(0, 0)) & ~east);
+        Expect(graph.GetCellPath(new Vector2I(0, 0), new Vector2I(2, 0)).Count == 0, "neighbors: SetCellNeighbors() closes the door");
+        ExpectEqual(updates, 1, "neighbors: SetCellNeighbors() emits Updated");
+        graph.UpdateCells(new Array<Vector2I> { new Vector2I(0, 0) });
+        ExpectEqual(graph.GetCellNeighbors(new Vector2I(0, 0)), TileMapPathGraph.Neighbors.NeighborsAll, "neighbors: UpdateCells() reads the sources again");
+
+        // Bits of the tile shape.
+        ExpectEqual(east, TileMapPathGraph.Neighbors.Neighbor0, "neighbors: square bit 0 is the right side");
+        ExpectEqual(graph.GetBitNeighbor(TileMapPathGraph.Neighbors.Neighbor6), TileSet.CellNeighbor.TopSide, "neighbors: square bit 6 is the top side");
+        ExpectEqual((int)graph.GetNeighborBit(TileSet.CellNeighbor.TopCorner), 0, "neighbors: no bit for a neighbor the shape doesn't have");
+        ExpectEqual((int)graph.GetCellNeighbors(new Vector2I(9, 9)), 0, "neighbors: no mask outside the region");
+        layer.Free();
+
+        // Graph backend: one-way AStar2D connections on a hexagon map.
+        TileMapLayer hexLayer = MakeLayer(MakeTileSet(TileSet.TileShapeEnum.Hexagon, TileSet.TileLayoutEnum.Stacked, false), new Rect2I(0, 0, 3, 3));
+        TileMapPathGraph hexGraph = TileMapPathGraph.Create(hexLayer);
+        var a = new Vector2I(1, 1);
+        Vector2I b = hexLayer.GetNeighborCell(a, TileSet.CellNeighbor.RightSide);
+        hexGraph.SetCellNeighbors(a, TileMapPathGraph.Neighbors.NeighborsAll & ~hexGraph.GetNeighborBit(TileSet.CellNeighbor.RightSide));
+        Expect(hexGraph.GetCellPath(a, b).Count > 2, "neighbors: hexagon one-way edge goes around");
+        ExpectEqual(hexGraph.GetCellPath(b, a).Count, 2, "neighbors: hexagon way back is direct");
+        ExpectEqual(hexGraph.GetBitNeighbor(TileMapPathGraph.Neighbors.Neighbor6), (TileSet.CellNeighbor)16, "neighbors: hexagons have 6 bits");
+        hexLayer.Free();
+
+        // AStarGrid2D masks, also without a tile map.
+        var grid = new AStarGrid2D { Region = new Rect2I(0, 0, 3, 1), DiagonalMode = AStarGrid2D.DiagonalModeEnum.Never };
+        grid.Update();
+        ExpectEqual(grid.GetPointNeighbors(new Vector2I(1, 0)), AStarGrid2D.Neighbors.NeighborsAll, "AStarGrid2D: all neighbors by default");
+        grid.SetPointNeighbors(new Vector2I(1, 0), AStarGrid2D.Neighbors.NeighborsAll & ~AStarGrid2D.Neighbors.NeighborRight);
+        Expect(grid.GetIdPath(new Vector2I(0, 0), new Vector2I(2, 0)).Count == 0, "AStarGrid2D: a point is not left towards a cleared neighbor");
+        ExpectEqual(grid.GetIdPath(new Vector2I(2, 0), new Vector2I(0, 0)).Count, 3, "AStarGrid2D: the way back is open");
     }
 
     private void OnUpdated()

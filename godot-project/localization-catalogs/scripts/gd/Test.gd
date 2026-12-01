@@ -32,6 +32,7 @@ var _loaded_locales: Array[String] = []
 
 func _run_tests() -> void:
 	_test_csv_rules()
+	_test_data_table()
 	_test_editing()
 	_test_text_formats()
 	_test_files()
@@ -246,3 +247,35 @@ func _test_sample_resources() -> void:
 
 func _on_locale_loaded(locale: String) -> void:
 	_loaded_locales.append(locale)
+
+
+func _test_data_table() -> void:
+	var catalog := _make_catalog()
+	var table: DataTable = catalog.to_data_table()
+	var names: Array[String] = []
+	for column in table.get_column_count():
+		names.append(table.get_column_name(column))
+	expect_equal(names, ["key", "context", "plural", "en", "de", "notes"] as Array[String], "to_data_table has the columns key, context, plural, one per locale and notes")
+	expect_equal(table.get_column_type(0), TYPE_STRING, "to_data_table columns are Strings")
+	expect_equal(table.get_row_count(), 6, "a further plural form is an extra row")
+	expect_equal(table.get_cell(2, table.find_column(&"plural")), "APPLES", "the first row of a key holds the plural key")
+	expect_equal(table.get_cell(3, table.find_column(&"plural")), "1", "a further plural form has its number in plural")
+	expect_equal(table.get_cell(3, table.find_column(&"key")), "APPLE", "a further plural form repeats the key")
+	expect_equal(table.get_cell(3, table.find_column(&"de")), "%d Äpfel", "a further plural form holds its text")
+	expect(not table.has_cell(5, table.find_column(&"de")), "an empty translation is an absent cell")
+	table.set_cell(0, table.find_column(&"de"), "Servus")
+	expect_equal(catalog.set_from_data_table(table), OK, "set_from_data_table returns OK")
+	expect_equal(catalog.get_text(&"HELLO", "de"), "Servus", "set_from_data_table takes an edited cell")
+	expect_equal(catalog.key_count, 5, "set_from_data_table merges the plural rows into their key")
+	expect_equal(catalog.get_plural_texts(&"APPLE", "de"), PackedStringArray(["%d Apfel", "%d Äpfel"]), "set_from_data_table keeps the plural forms")
+	expect_equal(catalog.get_plural_key(&"APPLE"), "APPLES", "set_from_data_table keeps the plural key")
+	expect_equal(catalog.get_plural_rule("de"), PLURAL_RULE, "set_from_data_table keeps the plural rule of a locale")
+	var resources := ResourceLocalizationCatalog.new()
+	resources.set_localized_path(&"icon", "de", "res://icon_de.png")
+	resources.set_expected_type(&"icon", &"Texture2D")
+	expect(resources.to_data_table().find_column(&"type") == 2, "a resource catalog has the column type instead of plural")
+	var no_key := DataTable.new()
+	expect_equal(catalog.set_from_data_table(no_key), ERR_INVALID_DATA, "set_from_data_table needs a key column")
+	table.add_row({ "key": "HELLO", "en": "again" })
+	expect_equal(catalog.set_from_data_table(table), ERR_INVALID_DATA, "set_from_data_table rejects a key twice")
+	expect_equal(catalog.key_count, 5, "set_from_data_table changes nothing when it rejects the table")

@@ -29,8 +29,8 @@ public partial class Example : Node
         // new Csv() and Load(path) instead of GD.Load(): the engine prints a false "Resource file not found" for a Keep File CSV.
         var units = new Csv();
         units.Load("res://csv/resources/units.csv");
-        var schema = GD.Load<DataSchema>("res://csv/resources/units_schema.tres");
-        DataValidation result = units.Validate(schema);
+        var schema = GD.Load<DataTableSchema>("res://csv/resources/units_schema.tres");
+        DataTableValidation result = units.Validate(schema);
         GD.Print($"{result.GetIssueCount()} issues");
         for (int i = 0; i < result.GetIssueCount(); i++)
         {

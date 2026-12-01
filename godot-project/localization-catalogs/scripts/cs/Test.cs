@@ -45,6 +45,7 @@ public partial class Test : FeatureTest
     protected override Task RunTests()
     {
         TestCsvRules();
+        TestDataTable();
         TestEditing();
         TestTextFormats();
         TestFiles();
@@ -72,6 +73,40 @@ public partial class Test : FeatureTest
         ExpectEqual(catalog.GetPluralText("APPLE", "de", 1), "%d Apfel", $"{label}: GetPluralText for 1");
         ExpectEqual(catalog.GetPluralText("APPLE", "de", 5), "%d Äpfel", $"{label}: GetPluralText for 5");
         ExpectEqual(catalog.GetPluralRule("de"), PluralRule, $"{label}: GetPluralRule");
+    }
+
+    private void TestDataTable()
+    {
+        TextLocalizationCatalog catalog = MakeCatalog();
+        DataTable table = catalog.ToDataTable();
+        var names = new List<string>();
+        for (int column = 0; column < table.GetColumnCount(); column++)
+        {
+            names.Add(table.GetColumnName(column).ToString());
+        }
+        Expect(names.SequenceEqual(["key", "context", "plural", "en", "de", "notes"]), "ToDataTable has the columns key, context, plural, one per locale and notes");
+        ExpectEqual((int)table.GetColumnType(0), (int)Variant.Type.String, "ToDataTable columns are Strings");
+        ExpectEqual(table.GetRowCount(), 6, "a further plural form is an extra row");
+        ExpectEqual(table.GetCell(2, table.FindColumn("plural")).AsString(), "APPLES", "the first row of a key holds the plural key");
+        ExpectEqual(table.GetCell(3, table.FindColumn("plural")).AsString(), "1", "a further plural form has its number in plural");
+        ExpectEqual(table.GetCell(3, table.FindColumn("key")).AsString(), "APPLE", "a further plural form repeats the key");
+        ExpectEqual(table.GetCell(3, table.FindColumn("de")).AsString(), "%d Äpfel", "a further plural form holds its text");
+        Expect(!table.HasCell(5, table.FindColumn("de")), "an empty translation is an absent cell");
+        table.SetCell(0, table.FindColumn("de"), "Servus");
+        ExpectEqual(catalog.SetFromDataTable(table), Error.Ok, "SetFromDataTable returns Ok");
+        ExpectEqual(catalog.GetText("HELLO", "de"), "Servus", "SetFromDataTable takes an edited cell");
+        ExpectEqual(catalog.KeyCount, 5, "SetFromDataTable merges the plural rows into their key");
+        Expect(catalog.GetPluralTexts("APPLE", "de").SequenceEqual(["%d Apfel", "%d Äpfel"]), "SetFromDataTable keeps the plural forms");
+        ExpectEqual(catalog.GetPluralKey("APPLE"), "APPLES", "SetFromDataTable keeps the plural key");
+        ExpectEqual(catalog.GetPluralRule("de"), PluralRule, "SetFromDataTable keeps the plural rule of a locale");
+        var resources = new ResourceLocalizationCatalog();
+        resources.SetLocalizedPath("icon", "de", "res://icon_de.png");
+        resources.SetExpectedType("icon", "Texture2D");
+        ExpectEqual(resources.ToDataTable().FindColumn("type"), 2, "a resource catalog has the column type instead of plural");
+        ExpectEqual(catalog.SetFromDataTable(new DataTable()), Error.InvalidData, "SetFromDataTable needs a key column");
+        table.AddRow(new Godot.Collections.Dictionary { { "key", "HELLO" }, { "en", "again" } });
+        ExpectEqual(catalog.SetFromDataTable(table), Error.InvalidData, "SetFromDataTable rejects a key twice");
+        ExpectEqual(catalog.KeyCount, 5, "SetFromDataTable changes nothing when it rejects the table");
     }
 
     private void TestCsvRules()

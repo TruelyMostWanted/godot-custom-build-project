@@ -73,13 +73,13 @@ public partial class Test : FeatureTest
     {
         string text = FileAccess.GetFileAsString(Enemies);
         Variant data = Json.ParseString(text);
-        var schema = GD.Load<DataSchema>(Schema);
-        DataValidation check = schema.Validate(data);
+        var schema = GD.Load<DataTableSchema>(Schema);
+        DataTableValidation check = schema.Validate(data);
         Expect(check.IsValid(), "enemies.json matches enemies_schema.tres (int fields accept JSON floats without a fraction)");
         Dictionary bat = data.AsGodotDictionary()["enemies"].AsGodotArray()[1].AsGodotDictionary();
         bat["hp"] = 6.5;
-        DataValidation fraction = schema.Validate(data);
-        ExpectEqual(fraction.GetIssueKind(0), DataValidation.IssueKind.TypeMismatch, "an int field rejects a JSON float with a fraction");
+        DataTableValidation fraction = schema.Validate(data);
+        ExpectEqual(fraction.GetIssueKind(0), DataTableValidation.IssueKind.TypeMismatch, "an int field rejects a JSON float with a fraction");
     }
 
     private void TestSerialize()

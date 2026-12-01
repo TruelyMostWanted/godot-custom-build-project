@@ -215,8 +215,8 @@ public partial class Test : FeatureTest
     private void TestTyped()
     {
         var shape = new Dictionary { ["id"] = (int)Variant.Type.Int, ["name"] = (int)Variant.Type.String, ["hp"] = (int)Variant.Type.Int };
-        DataSchema schema = DataSchema.CreateFromDictionary(shape);
-        DataField hpField = schema.GetField("hp");
+        DataTableSchema schema = DataTableSchema.CreateFromDictionary(shape);
+        DataTableColumn hpField = schema.GetColumn("hp");
         hpField.DefaultValue = 10;
         var csv = new Csv();
         csv.Parse("id,name,hp\n1,Sword,20\n2,Axe,\n");
@@ -257,13 +257,13 @@ public partial class Test : FeatureTest
     {
         var ui = new Csv();
         ExpectEqual(ui.Load(Res + "ui.csv"), Error.Ok, "Load() of a translation CSV");
-        DataValidation check = ui.ValidateTranslation();
+        DataTableValidation check = ui.ValidateTranslation();
         ExpectEqual(check.GetIssueCount(), 3, "ui.csv: three missing translations, no other issue");
         var missing = new System.Collections.Generic.Dictionary<string, int>();
         for (int i = 0; i < check.GetIssueCount(); i++)
         {
-            ExpectEqual(check.GetIssueKind(i), DataValidation.IssueKind.EmptyRequired, $"issue {i} is a missing translation");
-            string locale = check.GetIssueField(i);
+            ExpectEqual(check.GetIssueKind(i), DataTableValidation.IssueKind.EmptyRequired, $"issue {i} is a missing translation");
+            string locale = check.GetIssueColumnName(i);
             missing.TryGetValue(locale, out int count);
             missing[locale] = count + 1;
         }
@@ -271,28 +271,28 @@ public partial class Test : FeatureTest
         ui.SetCell(1, 3, "Quitter");
         ui.SetCell(2, 2, "Optionen");
         ui.SetCell(2, 3, "Options");
-        DataValidation complete = ui.ValidateTranslation();
+        DataTableValidation complete = ui.ValidateTranslation();
         Expect(complete.IsValid(), "a complete translation table is valid");
-        var options = new DataValidationOptions { StopOnFirst = true };
-        DataValidation first = new Csv().ValidateTranslation(options);
-        Expect(first.GetIssueCount() <= 1, "ValidateTranslation() takes DataValidationOptions");
+        var options = new DataTableValidationOptions { StopOnFirst = true };
+        DataTableValidation first = new Csv().ValidateTranslation(options);
+        Expect(first.GetIssueCount() <= 1, "ValidateTranslation() takes DataTableValidationOptions");
     }
 
     private void TestTranslationHeader()
     {
         var csv = new Csv();
         csv.Parse("keys,en,,xx,?context,?context\nHI,Hi,,hi,,\nHI,Hello,,hello,,\nHI,Hey,,hey,formal,\n");
-        DataValidation check = csv.ValidateTranslation();
+        DataTableValidation check = csv.ValidateTranslation();
         var kinds = Enumerable.Range(0, check.GetIssueCount()).Select(check.GetIssueKind).ToList();
-        ExpectEqual(kinds.Count(kind => kind == DataValidation.IssueKind.InvalidLocale), 2, "an empty and an unknown locale column");
-        ExpectEqual(kinds.Count(kind => kind == DataValidation.IssueKind.DuplicateKey), 2, "a second ?context column and a repeated key");
+        ExpectEqual(kinds.Count(kind => kind == DataTableValidation.IssueKind.InvalidLocale), 2, "an empty and an unknown locale column");
+        ExpectEqual(kinds.Count(kind => kind == DataTableValidation.IssueKind.DuplicateKey), 2, "a second ?context column and a repeated key");
 
         csv.Parse("name,health,speed\nknight,100,4\n");
-        DataValidation dataCheck = csv.ValidateTranslation();
+        DataTableValidation dataCheck = csv.ValidateTranslation();
         ExpectEqual(dataCheck.GetIssueCount(), 3, "a data CSV: one issue per unknown locale column and one for the table");
         ExpectEqual(dataCheck.GetInvalidRows().Length, 0, "a data CSV gets no row checks");
-        ExpectEqual(dataCheck.GetIssueKind(2), DataValidation.IssueKind.InvalidLocale, "the table issue is InvalidLocale");
-        ExpectEqual(dataCheck.GetIssueColumn(2), (int)DataValidation.PositionNone, "the table issue has no column");
+        ExpectEqual(dataCheck.GetIssueKind(2), DataTableValidation.IssueKind.InvalidLocale, "the table issue is InvalidLocale");
+        ExpectEqual(dataCheck.GetIssueColumn(2), (int)DataTableValidation.PositionNone, "the table issue has no column");
     }
 
     private void TestSerialize()

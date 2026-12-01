@@ -6,6 +6,16 @@ namespace TruelyInteractive.LoadRequests;
 public partial class Example : Node
 {
     private const string UnitPath = "res://load-requests/resources/unit.tscn";
+    private const string MenuPath = "res://load-requests/resources/menu.tscn";
+    private const string LevelPath = "res://load-requests/resources/level.tscn";
+    private const string ChunkPath = "res://load-requests/resources/chunk.tscn";
+    private const string ArenaPath = "res://load-requests/resources/arena.tscn";
+    private const string BootManifestPath = "res://load-requests/resources/boot.manifest.tres";
+    private const string BattlePreloadsPath = "res://load-requests/resources/battle.preloads.tres";
+    private const string TimingProfile = "user://load-requests/battle.timing";
+
+    private LoadRequest _streaming;
+    private Node2D _chunks;
 
     public override async void _Ready()
     {
@@ -84,7 +94,98 @@ public partial class Example : Node
         unused.Start();
         unused.Cancel();
         GD.Print("Canceled: ", unused.GetState() == LoadRequest.State.Canceled);
+
+        // Only for this example: a scene change frees the current scene, which would end the example.
+        GetTree().CurrentScene = null;
+
+        // Boot: load the assets and the main menu, then show the menu.
+        var boot = new LoadRequest();
+        LoadRequest assets = boot.AddManifest(GD.Load<FilesManifest>(BootManifestPath), "assets");
+        assets.StatusText = "Loading assets";
+        LoadRequest menuStep = boot.AddScene(MenuPath, null, "menu");
+        menuStep.StatusText = "Building the menu";
+        barObserver.Progress = boot;
+        labelObserver.Progress = boot;
+        boot.Start();
+        await ToSignal(boot, LoadRequest.SignalName.Finished);
+        Node menu = boot.GetStep("menu").GetNode();
+        GD.Print("Menu built outside the tree: ", !menu.IsInsideTree());
+        GetTree().ChangeSceneToNode(menu);
+        await ToSignal(GetTree(), SceneTree.SignalName.SceneChanged);
+
+        // Level change: a loading screen loads the level behind it.
+        PackedScene loadingScreen = TransitionScreen.CreateTemplate(TransitionScreen.Template.Loading);
+        GetTree().ChangeSceneWithTransition(LevelPath, loadingScreen);
+        // Only for this example: wait until the screen is gone, as only one transition runs at a time.
+        await ToSignal(GetTree(), SceneTree.SignalName.SceneChanged);
+        var firstScreen = (TransitionScreen)GetTree().Root.FindChildren("*", "TransitionScreen", false, false)[0];
+        await ToSignal(firstScreen, TransitionScreen.SignalName.Finished);
+
+        // Level change with a step of your own: the scene changes when the server answered.
+        var screen = loadingScreen.Instantiate<TransitionScreen>();
+        screen.NextScene = LevelPath;
+        LoadRequest serverStep = screen.GetLoadProgress().AddCustom("server");
+        serverStep.StatusText = "Connecting";
+        GetTree().Root.AddChild(screen);
+        await ToSignal(serverStep, LoadRequest.SignalName.Started);
+        await ToSignal(GetTree().CreateTimer(0.3), SceneTreeTimer.SignalName.Timeout);
+        serverStep.CompleteUnit();
+        await ToSignal(screen, TransitionScreen.SignalName.Finished);
+        GD.Print("Level: ", GetTree().CurrentScene.Name);
+
+        // Background streaming: a corner indicator is visible while chunks load.
+        var corner = new Control();
+        corner.Position = new Vector2(1000.0f, 8.0f);
+        AddChild(corner);
+        var spinner = new ProgressBar();
+        spinner.Indeterminate = true;
+        spinner.CustomMinimumSize = new Vector2(120.0f, 12.0f);
+        corner.AddChild(spinner);
+        var cornerObserver = new LoadRequestObserver();
+        corner.AddChild(cornerObserver);
+        _streaming = new LoadRequest();
+        _streaming.KeepFinishedSteps = false;
+        cornerObserver.Progress = _streaming;
+        _chunks = new Node2D();
+        AddChild(_chunks);
+        OnChunkNeeded(new Vector2I(0, 0));
+        OnChunkNeeded(new Vector2I(1, 0));
+        await ToSignal(_streaming, LoadRequest.SignalName.Finished);
+        GD.Print("Chunks: ", _chunks.GetChildCount());
+        GD.Print("Steps left in the request: ", _streaming.GetSteps().Count);
+        GD.Print("Indicator visible: ", corner.Visible);
+
+        // Combined: assets, a scene, 5000 spawns and a step of your own, weighted by the last run.
+        var battleWorld = new Node2D();
+        AddChild(battleWorld);
+        var unitsNode = new Node2D();
+        battleWorld.AddChild(unitsNode);
+        var battle = new LoadRequest();
+        battle.TimingProfile = TimingProfile;
+        battle.WeightMode = LoadRequest.WeightModeEnum.Profile;
+        battle.AddPreloads(GD.Load<Preloads>(BattlePreloadsPath), "assets");
+        LoadRequest arena = battle.AddScene(ArenaPath, battleWorld, "arena");
+        LoadRequest soldiers = battle.AddSpawn(unit, 5000, unitsNode, Callable.From<Node2D, int>(PlaceUnit), "soldiers");
+        soldiers.StatusText = "Deploying units";
+        LoadRequest navigation = battle.AddCustom("navigation");
+        navigation.StatusText = "Generating navigation";
+        arena.Finished += () => navigation.CompleteUnit();
+        barObserver.Progress = battle;
+        labelObserver.Progress = battle;
+        battle.Start();
+        await ToSignal(battle, LoadRequest.SignalName.Finished);
+        GD.Print("Soldiers: ", soldiers.GetCompletedCount(), " / ", soldiers.GetTotalCount());
+        GD.Print("Timing profile saved: ", FileAccess.FileExists(TimingProfile));
+
+        // Web: the same code. Without threads the request loads one file per frame.
+        GD.Print("Threads: ", OS.HasFeature("threads"));
         GetTree().Quit();
+    }
+
+    private void OnChunkNeeded(Vector2I coord)
+    {
+        _streaming.AddScene(ChunkPath, _chunks, $"chunk_{coord.X}_{coord.Y}");
+        _streaming.Start();
     }
 
     private static void PlaceUnit(Node2D node, int index)
