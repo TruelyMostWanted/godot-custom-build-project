@@ -60,9 +60,9 @@ public partial class Test : FeatureTest
         foreach (string format in Formats)
         {
             string path = "user://user_class_rows_cs." + format;
-            ExpectEqual(DataTable.SaveArray(items, path), Error.Ok, $"{format}: SaveArray");
+            ExpectEqual(DataTable.SaveArray((Godot.Collections.Array)items, path), Error.Ok, $"{format}: SaveArray");
             var loaded = new Array<ShopItemCs>();
-            ExpectEqual(DataTable.LoadArray(path, loaded), Error.Ok, $"{format}: LoadArray");
+            ExpectEqual(DataTable.LoadArray(path, (Godot.Collections.Array)loaded), Error.Ok, $"{format}: LoadArray");
             ExpectEqual(loaded.Count, 3, $"{format}: row count");
             for (int i = 0; i < loaded.Count; i++)
             {
@@ -88,7 +88,7 @@ public partial class Test : FeatureTest
         string path = "user://user_class_rows_cs_enums.csv";
         WriteText(path, "Id,ItemType,Rarity\n1,ARMOR,rare\n2,potion,Epic\n3,2,3\n");
         var loaded = new Array<ShopItemCs>();
-        ExpectEqual(DataTable.LoadArray(path, loaded), Error.Ok, "enums: LoadArray");
+        ExpectEqual(DataTable.LoadArray(path, (Godot.Collections.Array)loaded), Error.Ok, "enums: LoadArray");
         ExpectEqual(loaded[0].ItemType, ShopItemCs.ItemTypeKind.Armor, "enum by name in capitals");
         ExpectEqual(loaded[0].Rarity, ShopItemCs.RarityKind.Rare, "enum by name in lower case");
         ExpectEqual(loaded[1].ItemType, ShopItemCs.ItemTypeKind.Potion, "enum by name in lower case");
@@ -104,7 +104,7 @@ public partial class Test : FeatureTest
         WriteText(path, "Level\n5\n500\n");
         var loaded = new Array<ShopItemCheckedCs>();
         var validation = new DataTableValidation();
-        ExpectEqual(DataTable.LoadArray(path, loaded, null, validation), Error.Ok, "setter: LoadArray");
+        ExpectEqual(DataTable.LoadArray(path, (Godot.Collections.Array)loaded, null, validation), Error.Ok, "setter: LoadArray");
         ExpectEqual(loaded[0].Level, 5, "setter keeps a value in range");
         ExpectEqual(loaded[1].Level, 99, "setter limits the value");
         ExpectEqual(validation.GetIssueCount(), 0, "setter: an adjusted value is no issue");
@@ -116,7 +116,7 @@ public partial class Test : FeatureTest
         string path = "user://user_class_rows_cs_dynamic.csv";
         WriteText(path, "stat_hp\n7\n9\n");
         var loaded = new Array<ShopItemDynamicCs>();
-        ExpectEqual(DataTable.LoadArray(path, loaded), Error.Ok, "_Set: LoadArray");
+        ExpectEqual(DataTable.LoadArray(path, (Godot.Collections.Array)loaded), Error.Ok, "_Set: LoadArray");
         ExpectEqual(loaded.Count, 2, "_Set: row count");
         ExpectEqual((int)loaded[0].Stats["hp"], 7, "_Set() received the first cell");
         ExpectEqual((int)loaded[1].Stats["hp"], 9, "_Set() received the second cell");
@@ -129,7 +129,7 @@ public partial class Test : FeatureTest
         WriteText(path, "Id,ItemName,Color\n7,Axe,red\n");
         var loaded = new Array<ShopItemCs>();
         var validation = new DataTableValidation();
-        ExpectEqual(DataTable.LoadArray(path, loaded, null, validation), Error.Ok, "columns: LoadArray");
+        ExpectEqual(DataTable.LoadArray(path, (Godot.Collections.Array)loaded, null, validation), Error.Ok, "columns: LoadArray");
         ExpectEqual(loaded[0].Id, 7, "columns: Id");
         ExpectEqual(loaded[0].Weight, 0.5, "missing column keeps the default");
         int unknown = 0;
@@ -153,7 +153,7 @@ public partial class Test : FeatureTest
     private void TestKeys()
     {
         var items = MakeItems();
-        var index = DataTableArrayIndex.Create(items, "Id");
+        var index = DataTableArrayIndex.Create((Godot.Collections.Array)items, "Id");
         ExpectEqual(index.GetKeyColumn(), (StringName)"Id", "key column");
         ExpectEqual(((ShopItemCs)index.GetByKey(2)).ItemName, "Plate", "GetByKey with an int");
         ExpectEqual(((ShopItemCs)index.GetByKey("3")).ItemName, "Elixir", "GetByKey with text");
@@ -170,11 +170,11 @@ public partial class Test : FeatureTest
     private void TestEachInto()
     {
         var items = MakeItems();
-        var schema = DataTable.CreateFromArray(items).Schema;
+        var schema = DataTable.CreateFromArray((Godot.Collections.Array)items).Schema;
         foreach (var format in Formats)
         {
             var path = "user://user_class_rows_cs_each." + format;
-            ExpectEqual(DataTable.SaveArray(items, path), Error.Ok, $"{format}: each: SaveArray");
+            ExpectEqual(DataTable.SaveArray((Godot.Collections.Array)items, path), Error.Ok, $"{format}: each: SaveArray");
             var reader = new DataTableReader();
             ExpectEqual(reader.Open(path, null, schema), Error.Ok, $"{format}: each: Open");
             var flyweight = new ShopItemCs();
@@ -205,7 +205,7 @@ public partial class Test : FeatureTest
     {
         var items = MakeItems();
         var path = "user://user_class_rows_cs_columns.gdtable";
-        ExpectEqual(DataTable.SaveArray(items, path), Error.Ok, "hooks: SaveArray");
+        ExpectEqual(DataTable.SaveArray((Godot.Collections.Array)items, path), Error.Ok, "hooks: SaveArray");
         var reader = new DataTableReader();
         ExpectEqual(reader.Open(path), Error.Ok, "hooks: Open");
         var names = new System.Collections.Generic.List<string>();
@@ -243,7 +243,7 @@ public partial class Test : FeatureTest
     {
         var loaded = MakeItems();
         // Expected error: the file does not exist, the target stays as it is.
-        Expect(DataTable.LoadArray("user://user_class_rows_cs_missing.csv", loaded) != Error.Ok, "missing file is an error");
+        Expect(DataTable.LoadArray("user://user_class_rows_cs_missing.csv", (Godot.Collections.Array)loaded) != Error.Ok, "missing file is an error");
         ExpectEqual(loaded.Count, 3, "target stays after an error");
     }
 }
