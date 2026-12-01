@@ -242,6 +242,8 @@ func _test_hot_reload() -> void:
 	expect_equal(DataTable.load_array(path, first), OK, "reload: load_array with the first version")
 	expect_equal(first[0].id, 1, "reload: id with the first version")
 	expect_equal(first[0].get("bonus"), null, "reload: the new property is not there yet")
+	# A script cannot reload while instances exist: free the first rows. The warning above (no column "bonus" property) is expected.
+	first.clear()
 	script.source_code = "extends Resource
 @export var id: int
 @export var bonus: int

@@ -250,8 +250,7 @@ public partial class Test : FeatureTest
         DataTable.LoadArray(path, (Godot.Collections.Array)loaded);
         ExpectEqual(loaded.Count, 0, "an empty file gives no rows");
         file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
-        file.StoreString("id,item_name
-");
+        file.StoreString("id,item_name\n");
         file.Close();
         loaded = MakeItems();
         ExpectEqual(DataTable.LoadArray(path, (Godot.Collections.Array)loaded), Error.Ok, "a file with only a header: LoadArray");

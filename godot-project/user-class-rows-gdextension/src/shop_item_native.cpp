@@ -3,10 +3,8 @@
 #include <godot_cpp/core/class_db.hpp>
 
 // BIND_FIELD(Variant::INT, id) binds get_id(), set_id() and the property "id".
-#define BIND_FIELD(m_type, m_name, ...)                                                     \
-	ClassDB::bind_method(D_METHOD("get_" #m_name), &ShopItemNative::get_##m_name);          \
-	ClassDB::bind_method(D_METHOD("set_" #m_name, "value"), &ShopItemNative::set_##m_name); \
-	ADD_PROPERTY(PropertyInfo(m_type, #m_name __VA_OPT__(, ) __VA_ARGS__), "set_" #m_name, "get_" #m_name);
+#define BIND_FIELD_HINT(m_type, m_name, m_hint, m_hint_string)                              	ClassDB::bind_method(D_METHOD("get_" #m_name), &ShopItemNative::get_##m_name);          	ClassDB::bind_method(D_METHOD("set_" #m_name, "value"), &ShopItemNative::set_##m_name); 	ADD_PROPERTY(PropertyInfo(m_type, #m_name, m_hint, m_hint_string), "set_" #m_name, "get_" #m_name);
+#define BIND_FIELD(m_type, m_name) BIND_FIELD_HINT(m_type, m_name, PROPERTY_HINT_NONE, "")
 
 void ShopItemNative::_bind_methods() {
 	BIND_FIELD(Variant::INT, id)
@@ -16,8 +14,8 @@ void ShopItemNative::_bind_methods() {
 	BIND_FIELD(Variant::INT, buy_price)
 	BIND_FIELD(Variant::INT, sell_price)
 	BIND_FIELD(Variant::INT, required_level)
-	BIND_FIELD(Variant::INT, item_type, PROPERTY_HINT_ENUM, "WEAPON,ARMOR,POTION")
-	BIND_FIELD(Variant::INT, rarity, PROPERTY_HINT_ENUM, "COMMON,UNCOMMON,RARE,EPIC")
+	BIND_FIELD_HINT(Variant::INT, item_type, PROPERTY_HINT_ENUM, "WEAPON,ARMOR,POTION")
+	BIND_FIELD_HINT(Variant::INT, rarity, PROPERTY_HINT_ENUM, "COMMON,UNCOMMON,RARE,EPIC")
 	BIND_FIELD(Variant::INT, max_stack_size)
 	BIND_FIELD(Variant::BOOL, tradable)
 	BIND_FIELD(Variant::FLOAT, weight)

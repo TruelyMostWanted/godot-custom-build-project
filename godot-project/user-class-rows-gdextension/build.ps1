@@ -17,6 +17,8 @@ $ErrorActionPreference = 'Stop'
 Set-Location $PSScriptRoot
 if (-not (Test-Path 'godot-cpp')) { git clone --depth 1 https://github.com/godotengine/godot-cpp godot-cpp }
 New-Item -ItemType Directory -Force api | Out-Null
+# The editor must not import the build files (.obj, .json) of godot-cpp and api.
+New-Item -ItemType File -Force godot-cpp/.gdignore, api/.gdignore | Out-Null
 Push-Location api
 & $Godot --headless --dump-extension-api --dump-gdextension-interface-json | Out-Null
 Pop-Location
@@ -31,4 +33,4 @@ compatibility_minimum = "4.5"
 [libraries]
 windows.debug.x86_64 = "$library"
 windows.editor.x86_64 = "$library"
-"@ | Set-Content -Encoding utf8 user_class_rows.gdextension
+"@ | ForEach-Object { [System.IO.File]::WriteAllText("$PWD/user_class_rows.gdextension", $_, (New-Object System.Text.UTF8Encoding($false))) }
