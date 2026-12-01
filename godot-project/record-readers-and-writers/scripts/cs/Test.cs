@@ -164,7 +164,7 @@ public partial class Test : FeatureTest
         // 700 records are more than one read-ahead of the fast scanners: the same values come back as from the generic readers.
         string label = "fast scan " + extension;
         string path = $"user://record_readers_fast_{extension}.{extension}";
-        string odd = "He said \"hi\", \ Zürich 日本";
+        string odd = "He said \"hi\", \\ Zürich 日本";
         RecordWriter writer = OpenWriter(extension, path);
         for (int index = 0; index < 700; index++)
         {
