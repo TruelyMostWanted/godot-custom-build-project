@@ -348,6 +348,19 @@ func _test_row_header_and_matrix() -> void:
 	expect_equal(items.find_row(2), 1, "find_row uses the renamed key")
 	expect_equal(items.get_value(2, &"name"), "Knight", "get_value reads the row of the key")
 
+	# A shared saved schema is copied before the key column is set: the other table keeps the schema as it was.
+	var first: DataTable = DataTable.new()
+	first.add_columns({ "id": TYPE_INT, "name": TYPE_STRING })
+	var shared: DataTableSchema = first.schema
+	shared.take_over_path("res://data-tables/shared_schema_check.tres")
+	var second: DataTable = DataTable.new()
+	second.schema = shared
+	first.key_column = &"id"
+	expect_equal(first.key_column, &"id", "the first table has the key column")
+	expect(first.schema != shared, "the first table got its own copy of the shared schema")
+	expect_equal(shared.key_column, &"", "the shared schema has no key column")
+	expect(second.schema == shared and second.key_column == &"", "the second table keeps the shared schema")
+
 
 func _test_create_from_class() -> void:
 	var from_script := DataTableSchema.create_from_class(DataTableUnit)

@@ -33,7 +33,7 @@ public partial class Test : FeatureTest
         Expect(grid.Editable, "editable by default");
         Expect(grid.CommitEdits, "CommitEdits by default");
         Expect(grid.Sortable, "sortable by default");
-        ExpectEqual(grid.RowHeader, DataTableGrid.RowHeaderEnum.Auto, "row header is automatic by default");
+        ExpectEqual(grid.RowHeader, DataTableGrid.RowHeaderMode.Auto, "row header is automatic by default");
         Expect(grid.ColumnTitlesVisible, "column titles visible by default");
         Expect(grid.ColumnTypesVisible, "column types visible by default");
         Expect(grid.SelectMode == DataTableGrid.SelectionKind.Rows, "Rows by default");
@@ -197,11 +197,11 @@ public partial class Test : FeatureTest
         bigGrid.QueueFree();
 
         // Display options.
-        grid.RowHeader = DataTableGrid.RowHeaderEnum.None;
-        ExpectEqual(grid.RowHeader, DataTableGrid.RowHeaderEnum.None, "RowHeader is set and read back");
+        grid.RowHeader = DataTableGrid.RowHeaderMode.None;
+        ExpectEqual(grid.RowHeader, DataTableGrid.RowHeaderMode.None, "RowHeader is set and read back");
         grid.ColumnTitlesVisible = false;
         grid.ColumnTypesVisible = false;
-        Expect(grid.RowHeader == DataTableGrid.RowHeaderEnum.None && !grid.ColumnTitlesVisible && !grid.ColumnTypesVisible, "display options off");
+        Expect(grid.RowHeader == DataTableGrid.RowHeaderMode.None && !grid.ColumnTitlesVisible && !grid.ColumnTypesVisible, "display options off");
 
         // Theme items of the default theme.
         Expect(grid.HasThemeStylebox("selected_focus"), "theme stylebox selected_focus");

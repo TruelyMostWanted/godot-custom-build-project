@@ -629,6 +629,18 @@ public partial class Test : FeatureTest
         ExpectEqual(items.KeyColumn.ToString(), "code", "RenameColumn follows the key column");
         ExpectEqual(items.FindRow(2), 1, "FindRow uses the renamed key");
         ExpectEqual(items.GetValue(2, "name").AsString(), "Knight", "GetValue reads the row of the key");
+
+        // A shared saved schema is copied before the key column is set: the other table keeps the schema as it was.
+        var first = new DataTable();
+        first.AddColumns(new Dictionary { { "id", (int)Variant.Type.Int }, { "name", (int)Variant.Type.String } });
+        DataTableSchema shared = first.Schema;
+        shared.TakeOverPath("res://data-tables/shared_schema_check.tres");
+        var second = new DataTable { Schema = shared };
+        first.KeyColumn = "id";
+        ExpectEqual(first.KeyColumn.ToString(), "id", "the first table has the key column");
+        Expect(first.Schema != shared, "the first table got its own copy of the shared schema");
+        ExpectEqual(shared.KeyColumn.ToString(), "", "the shared schema has no key column");
+        Expect(second.Schema == shared && second.KeyColumn.ToString() == "", "the second table keeps the shared schema");
     }
 
     private void TestCreateFromClass()
