@@ -137,6 +137,8 @@ func _test_edits_and_save() -> void:
 	expect_equal(view.restore_rows(removed, PackedInt32Array([5, 6])), OK, "restore_rows brings removed rows back")
 	expect_equal(view.get_row_count(), ROWS + 1, "the rows are back")
 	expect_equal(view.find_view_row(4), 5, "find_view_row")
+	expect_equal(view.restore_rows(removed, PackedInt32Array([5, 6])), OK, "restore_rows of rows that are not removed is accepted")
+	expect_equal(view.get_row_count(), ROWS + 1, "restore_rows of rows that are not removed adds no row")
 	view.remove_rows(PackedInt32Array([5, 6]))
 	expect_equal(view.save(), OK, "save writes the file")
 	await _wait_ready(view)

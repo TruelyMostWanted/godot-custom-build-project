@@ -173,6 +173,8 @@ public partial class Test : FeatureTest
         ExpectEqual(view.RestoreRows(removed, new int[] { 5, 6 }), Error.Ok, "RestoreRows brings removed rows back");
         ExpectEqual(view.GetRowCount(), Rows + 1, "the rows are back");
         ExpectEqual(view.FindViewRow(4), 5, "FindViewRow");
+        ExpectEqual(view.RestoreRows(removed, new int[] { 5, 6 }), Error.Ok, "RestoreRows of rows that are not removed is accepted");
+        ExpectEqual(view.GetRowCount(), Rows + 1, "RestoreRows of rows that are not removed adds no row");
         view.RemoveRows([5, 6]);
         ExpectEqual(view.Save(), Error.Ok, "Save writes the file");
         await WaitReady(view);
