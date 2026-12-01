@@ -25,6 +25,7 @@ func _run_tests() -> void:
 	_test_arrays()
 	_test_table_grid()
 	_test_table_container()
+	_test_operations()
 	await _test_load_table()
 
 
@@ -579,6 +580,74 @@ func _test_table_container() -> void:
 	box.set_redo_enabled(false)
 
 	box.queue_free()
+
+
+func _make_operation_table() -> DataTable:
+	var table: DataTable = DataTable.new()
+	table.add_column(&"id", TYPE_INT)
+	table.add_column(&"name", TYPE_STRING)
+	table.add_row({ "id": 1, "name": "Archer" })
+	table.add_row({ "id": 2, "name": "Knight" })
+	return table
+
+
+func _test_operations() -> void:
+	# Apply, revert (undo) and apply again (redo) one cell edit.
+	var table: DataTable = _make_operation_table()
+	var name_column: int = table.find_column(&"name")
+	var edit: DataOperation = DataOperation.set_cells(PackedInt32Array([0]), PackedInt32Array([name_column]), ["Scout"])
+	expect_equal(table.apply_operation(edit), OK, "apply_operation applies a cell edit")
+	expect_equal(table.get_cell(0, name_column), "Scout", "the applied edit writes the cell")
+	expect_equal(table.revert_operation(edit), OK, "revert_operation undoes the edit")
+	expect_equal(table.get_cell(0, name_column), "Archer", "revert restores the old value")
+	expect_equal(table.apply_operation(edit), OK, "apply_operation redoes the edit")
+	expect_equal(table.get_cell(0, name_column), "Scout", "redo writes the value again")
+	expect_equal(table.apply_operation(edit), ERR_ALREADY_IN_USE, "an applied operation is not applied twice")
+
+	# remove_rows and its revert keep the cells.
+	table = _make_operation_table()
+	var remove: DataOperation = DataOperation.remove_rows(PackedInt32Array([0]))
+	expect_equal(table.apply_operation(remove), OK, "apply_operation removes rows")
+	expect_equal(table.get_row_count(), 1, "remove_rows removes the row")
+	expect_equal(table.revert_operation(remove), OK, "revert_operation restores the rows")
+	expect_equal(table.get_row_count(), 2, "revert brings the row count back")
+	expect_equal(table.get_cell(0, name_column), "Archer", "revert keeps the cells of the first row")
+	expect_equal(table.get_cell(1, name_column), "Knight", "revert keeps the cells of the second row")
+
+	# A group is one undo step: insert_rows and set_cells revert together.
+	table = _make_operation_table()
+	var add_mage: DataOperation = DataOperation.insert_rows(2, [{ "id": 3, "name": "Mage" }])
+	var fill_guard: DataOperation = DataOperation.set_cells(PackedInt32Array([0]), PackedInt32Array([name_column]), ["Guard"])
+	var parts: Array[DataOperation] = [add_mage, fill_guard]
+	var group: DataOperation = DataOperation.group(parts)
+	expect_equal(table.apply_operation(group), OK, "apply_operation applies a group")
+	expect_equal(table.get_row_count(), 3, "the group inserts the row")
+	expect_equal(table.get_cell(0, name_column), "Guard", "the group sets the cell")
+	expect_equal(table.revert_operation(group), OK, "revert_operation undoes the group")
+	expect_equal(table.get_row_count(), 2, "one revert removes the inserted row")
+	expect_equal(table.get_cell(0, name_column), "Archer", "one revert restores the cell")
+
+	# merge joins two edits of the same cell: the first old value, the last new value.
+	table = _make_operation_table()
+	var first: DataOperation = DataOperation.set_cells(PackedInt32Array([0]), PackedInt32Array([0]), [5])
+	var next: DataOperation = DataOperation.set_cells(PackedInt32Array([0]), PackedInt32Array([0]), [7])
+	expect_equal(table.apply_operation(first), OK, "apply_operation applies the first edit")
+	expect_equal(first.merge(next), true, "merge joins two edits of the same cell")
+	expect_equal(table.revert_operation(first), OK, "revert_operation undoes the merged edit")
+	expect_equal(table.get_cell(0, 0), 1, "revert restores the first old value")
+	expect_equal(table.apply_operation(first), OK, "apply_operation redoes the merged edit")
+	expect_equal(table.get_cell(0, 0), 7, "redo writes the last new value")
+
+	# LIFO: an older operation cannot be reverted after the row count changed.
+	table = _make_operation_table()
+	var older: DataOperation = DataOperation.set_cells(PackedInt32Array([0]), PackedInt32Array([name_column]), ["Scout"])
+	var newer: DataOperation = DataOperation.remove_rows(PackedInt32Array([1]))
+	expect_equal(table.apply_operation(older), OK, "apply_operation applies the older edit")
+	expect_equal(table.apply_operation(newer), OK, "apply_operation applies the newer removal")
+	expect_equal(table.revert_operation(older), ERR_INVALID_DATA, "revert of an older operation after a row removal is refused")
+	expect_equal(table.revert_operation(newer), OK, "the newest operation reverts first")
+	expect_equal(table.revert_operation(older), OK, "the older operation reverts after the newer one")
+	expect_equal(table.get_cell(0, name_column), "Archer", "the LIFO undo restores the cell")
 
 
 func _test_load_table() -> void:
