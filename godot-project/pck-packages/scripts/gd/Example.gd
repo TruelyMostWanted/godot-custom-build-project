@@ -46,7 +46,7 @@ func _ready() -> void:
 	if package == null:
 		return
 	for entry: PCKPackageEntry in package.get_entries():
-		print(entry.path, " ", entry.size)
+		print(entry.destination_path, " ", entry.size)
 	var readme: String = PCKPackageServer.read_file(package, "res://levels/readme.txt").get_string_from_utf8()
 	var intact: bool = PCKPackageServer.verify(package) == OK # checks the MD5 of every file
 	print(readme, " ", intact)

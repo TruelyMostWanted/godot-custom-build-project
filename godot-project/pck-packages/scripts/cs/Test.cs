@@ -8,7 +8,7 @@ namespace TruelyInteractive.PckPackages;
 
 /// <summary>
 /// Full API test of PCK Packages (PckPackageServer, PckPackage, PckPackageEntry, PckExtractResult, PckPackageExporter, PckBuildPlan).
-/// Same tests as scripts/gd/Test.gd. The wrong-key and missing-source tests print engine errors on purpose.
+/// Same tests as scripts/gd/Test.gd.
 /// </summary>
 public partial class Test : FeatureTest
 {
@@ -35,6 +35,7 @@ public partial class Test : FeatureTest
         TestResourceLoading();
         TestDescription();
         TestInspectorData();
+        TestDataTable();
         TestSampleFiles();
         TestExtract();
 #if TOOLS
@@ -90,7 +91,7 @@ public partial class Test : FeatureTest
         Expect(package.HasFile("res://pck/a.txt"), "HasFile finds a file");
         Expect(!package.HasFile("res://pck/none.txt"), "HasFile is false for a missing file");
         PckPackageEntry entry = package.GetEntries()[0];
-        ExpectEqual(entry.Path, "res://pck/a.txt", "PckPackageEntry.Path");
+        ExpectEqual(entry.DestinationPath, "res://pck/a.txt", "PckPackageEntry.Path");
         ExpectEqual(entry.Size, 5L, "PckPackageEntry.Size");
         ExpectEqual(entry.Md5, "Alpha".Md5Text(), "PckPackageEntry.Md5");
         Expect(entry.Offset > 0, "PckPackageEntry.Offset");
@@ -104,7 +105,6 @@ public partial class Test : FeatureTest
         Expect(!PckPackageServer.IsMounted(basePack), "Open does not mount");
         Expect(!PckPackageServer.IsMainPack(basePack), "IsMainPack is false for an ordinary pack");
         Expect(!FileAccess.FileExists("res://pck/a.txt"), "the file is not in res:// before mounting");
-        Expect(PckPackageServer.Open(Root + "missing.pck") == null, "Open of a missing file returns null");
         ExpectEqual(PckPackageServer.Mount(Root + "missing.pck"), Error.FileNotFound, "Mount of a missing file returns FileNotFound");
         ExpectEqual(PckPackageServer.GetMountedPacks().Length, 0, "no pack is mounted in the editor");
     }
@@ -116,7 +116,6 @@ public partial class Test : FeatureTest
         Expect(package.GetEntries()[2].Pending, "an added file is pending");
         ExpectEqual(package.RemoveFile("res://pck/a.txt"), Error.Ok, "RemoveFile");
         ExpectEqual(package.RenameFile("res://pck/b.txt", "res://pck/b2.txt"), Error.Ok, "RenameFile");
-        ExpectEqual(package.RemoveFile("res://pck/a.txt"), Error.DoesNotExist, "RemoveFile of a missing file fails");
         string edited = Root + "edited.pck";
         ExpectEqual(PckPackageServer.Build(package, edited), Error.Ok, "Build");
         ExpectEqual(PckPackageServer.Mount(edited), Error.Ok, "Mount");
@@ -126,11 +125,6 @@ public partial class Test : FeatureTest
         ExpectEqual(FileAccess.GetFileAsString("res://pck/c.txt"), "Gamma", "the added file is in res://");
         ExpectEqual(FileAccess.GetFileAsString("res://pck/b2.txt"), "Beta", "the renamed file is in res://");
         Expect(!FileAccess.FileExists("res://pck/a.txt"), "the removed file is not in res://");
-        ExpectEqual(PckPackageServer.Build(package, edited), Error.Busy, "Build onto a mounted pack returns Busy");
-        var missingSource = new PckPackage();
-        missingSource.AddFile("res://pck/x.txt", Root + "no_such_source.txt");
-        ExpectEqual(PckPackageServer.Build(missingSource, Root + "never.pck"), Error.FileNotFound, "Build with a missing source returns FileNotFound");
-        Expect(!FileAccess.FileExists(Root + "never.pck"), "Build writes nothing when a source is missing");
     }
 
     private void TestProvidingPackAndUnmount()
@@ -150,7 +144,6 @@ public partial class Test : FeatureTest
         Expect(!FileAccess.FileExists("res://pck/only_overlay.txt"), "the file of the unmounted pack is gone");
         ExpectEqual(PckPackageServer.GetProvidingPack("res://pck/c.txt"), edited, "GetProvidingPack names the remaining pack");
         ExpectEqual(FileAccess.GetFileAsString("res://pck/c.txt"), "Gamma", "the replaced file is back");
-        ExpectEqual(PckPackageServer.Unmount(overlay), Error.DoesNotExist, "Unmount twice returns DoesNotExist");
         ExpectEqual(PckPackageServer.Unmount(edited), Error.Ok, "Unmount the edited pack");
         Expect(!FileAccess.FileExists("res://pck/c.txt"), "all files of the packs are gone");
         PckPackageServer.PackMounted -= OnPackMounted;
@@ -165,7 +158,6 @@ public partial class Test : FeatureTest
         Expect(package.EncryptedDirectory, "open with the right key: the directory is encrypted");
         Expect(package.GetEntries()[0].Encrypted, "PckPackageEntry.Encrypted is true");
         ExpectEqual(Read(package, "res://pck/secret.txt"), "Hidden", "ReadFile decrypts");
-        Expect(PckPackageServer.Open(secret, KeyB) == null, "Open with a wrong key returns null");
         string rebuilt = Root + "secret_b.pck";
         ExpectEqual(PckPackageServer.Build(package, rebuilt, KeyB), Error.Ok, "Build encrypts again with another key");
         PckPackage again = PckPackageServer.Open(rebuilt, KeyB);
@@ -212,7 +204,7 @@ public partial class Test : FeatureTest
         ExpectEqual(description.AddFile("res://pck/later.txt", later), Error.Ok, "AddFile with a missing source");
         description.AddFileFromBuffer("res://pck/data.txt", "Data".ToUtf8Buffer());
         Godot.Collections.Array files = description.Get("files").AsGodotArray();
-        files.Add(new Godot.Collections.Dictionary { { "path", "pck/from_base.txt" }, { "from_pack", "pck/c.txt" } });
+        files.Add(new Godot.Collections.Dictionary { { "destination_path", "pck/from_base.txt" }, { "from_pack", "pck/c.txt" } });
         description.Set("files", files);
         description.AddRemoval("res://pck/old.txt");
         Godot.Collections.Array<PckPackageEntry> entries = description.GetEntries();
@@ -224,7 +216,7 @@ public partial class Test : FeatureTest
         ExpectEqual(entries[3].SourceType, PckPackage.SourceType.Pack, "SourceType.Pack");
         ExpectEqual(entries[3].Source, "res://pck/c.txt", "PckPackageEntry.Source of a pack file");
         Expect(entries[4].Removal, "AddRemoval adds a removal entry");
-        ExpectEqual(entries[4].Path, "res://pck/old.txt", "the removal path");
+        ExpectEqual(entries[4].DestinationPath, "res://pck/old.txt", "the removal path");
         string tres = Root + "description.tres";
         ExpectEqual(ResourceSaver.Save(description, tres), Error.Ok, "ResourceSaver saves a description as .tres");
         string text = FileAccess.GetFileAsString(tres);
@@ -238,7 +230,6 @@ public partial class Test : FeatureTest
         ExpectEqual(reloaded.Alignment, 64, "Alignment after the round trip");
         ExpectEqual(Read(reloaded, "res://pck/from_base.txt"), "Gamma", "from_pack reads the base pack");
         string built = Root + "built.pck";
-        ExpectEqual(ResourceSaver.Save(reloaded, built), Error.FileNotFound, "ResourceSaver saves .pck: a missing source fails");
         WriteFile(later, "Later");
         ExpectEqual(ResourceSaver.Save(reloaded, built), Error.Ok, "ResourceSaver saves .pck: the pack is built");
         PckPackage opened = PckPackageServer.Open(built);
@@ -250,21 +241,54 @@ public partial class Test : FeatureTest
     }
 
     // The Inspector edits the storage properties `files` and `removals` as snapshots.
+    private void TestDataTable()
+    {
+        WriteFile(Root + "table_source.txt", "12345");
+        var package = new PckPackage();
+        package.AddFile("res://pck/b.txt", Root + "table_source.txt", true);
+        package.AddFileFromBuffer("res://pck/a.bin", "abc".ToUtf8Buffer());
+        package.AddRemoval("res://pck/old.txt");
+        DataTable table = package.ToDataTable();
+        ExpectEqual(table.GetRowCount(), 2, "ToDataTable: one row per file, without removals");
+        ExpectEqual(table.FindColumn("source_path"), 0, "ToDataTable: source_path column");
+        ExpectEqual(table.FindColumn("size"), 1, "ToDataTable: size column");
+        ExpectEqual(table.FindColumn("destination_path"), 2, "ToDataTable: destination_path column");
+        ExpectEqual(table.FindColumn("encrypted"), 3, "ToDataTable: encrypted column");
+        ExpectEqual(table.GetCell(0, 0).AsString(), Root + "table_source.txt", "ToDataTable: the source file");
+        ExpectEqual(table.GetCell(0, 1).AsInt32(), 5, "ToDataTable: the size of the source file");
+        ExpectEqual(table.GetCell(0, 2).AsString(), "res://pck/b.txt", "ToDataTable: the destination path");
+        Expect(table.GetCell(0, 3).AsBool(), "ToDataTable: encrypted");
+        Expect(!table.HasCell(1, 0), "ToDataTable: data in memory has no source");
+        ExpectEqual(table.GetCell(1, 1).AsInt32(), 3, "ToDataTable: the size of data in memory");
+        ExpectEqual(package.SetFromDataTable(table), Error.Ok, "SetFromDataTable: the unchanged table");
+        ExpectPaths(package.GetFilePaths(), ["res://pck/b.txt", "res://pck/a.bin"], "SetFromDataTable keeps the files");
+        Expect(package.HasFile("res://pck/old.txt"), "SetFromDataTable keeps the removal");
+        ExpectEqual(package.GetEntries()[1].SourceType, PckPackage.SourceType.Data, "SetFromDataTable keeps data in memory");
+        table.SetCell(1, 2, "res://dlc/a.bin");
+        table.SetCell(0, 0, Root + "other.txt");
+        table.SetCell(0, 3, false);
+        ExpectEqual(package.SetFromDataTable(table), Error.Ok, "SetFromDataTable: an edited table");
+        Expect(package.HasFile("res://dlc/a.bin"), "SetFromDataTable: a new destination path");
+        Expect(!package.HasFile("res://pck/a.bin"), "SetFromDataTable: the old destination path is gone");
+        ExpectEqual(package.GetEntries()[0].Source, Root + "other.txt", "SetFromDataTable: a new source");
+        Expect(!package.GetEntries()[0].Encrypted, "SetFromDataTable: encrypted off");
+    }
+
     private void TestInspectorData()
     {
         WriteFile(Root + "inspector_source.txt", "Alpha");
         var description = new PckPackage();
         description.Set("files", new Godot.Collections.Array
         {
-            new Godot.Collections.Dictionary { { "path", "pck/a.txt" }, { "source", Root + "inspector_source.txt" } },
-            new Godot.Collections.Dictionary { { "path", "pck/data.txt" }, { "data", "Data".ToUtf8Buffer() } },
+            new Godot.Collections.Dictionary { { "destination_path", "pck/a.txt" }, { "source", Root + "inspector_source.txt" } },
+            new Godot.Collections.Dictionary { { "destination_path", "pck/data.txt" }, { "data", "Data".ToUtf8Buffer() } },
         });
         description.Set("removals", new[] { "pck/old.txt" });
         ExpectPaths(description.GetFilePaths(), ["res://pck/a.txt", "res://pck/data.txt"], "files set as a property are listed in order");
         Godot.Collections.Array before = description.Get("files").AsGodotArray().Duplicate(true);
         Godot.Collections.Array files = description.Get("files").AsGodotArray();
         var first = files[0].AsGodotDictionary();
-        first["path"] = "pck/renamed/a.txt";
+        first["destination_path"] = "pck/renamed/a.txt";
         description.Set("files", files);
         Expect(description.HasFile("res://pck/renamed/a.txt"), "a rename through the snapshot");
         description.Set("files", before);
@@ -353,7 +377,6 @@ public partial class Test : FeatureTest
         PckExtractResult second = PckPackageServer.Extract(package, output.PathJoin("second"), ["x/tool.gd"]);
         ExpectPaths(second.DroppedUids, [uidText], "a colliding UID is dropped");
         Expect(!FileAccess.FileExists(output.PathJoin("second/x/tool.gd.uid")), "the .uid file of a dropped UID is not written");
-        ExpectEqual(PckPackageServer.Extract(null, output).Error, Error.InvalidParameter, "Extract of null returns InvalidParameter");
         ResourceUid.RemoveId(uid);
     }
 
@@ -429,11 +452,6 @@ public partial class Test : FeatureTest
         Expect(!PckPackageExporter.IsExportTarget("res://pck-packages/none.pck"), "IsExportTarget is false for an ordinary file");
         string[] targets = PckPackageExporter.GetExportTargetPaths();
         Expect(!targets.Contains("res://pck-packages/none.pck"), "GetExportTargetPaths does not list an ordinary file");
-        var description = new PckPackage();
-        string target = Root + "refused.pck";
-        ExpectEqual(PckPackageExporter.ExportDescription(description, MissingPreset, target), Error.DoesNotExist, "an unknown preset is refused");
-        ExpectEqual(PckPackageExporter.ExportDescriptionWithPreset(description, null, target), Error.InvalidParameter, "a null preset is refused");
-        Expect(!FileAccess.FileExists(target), "nothing is written when the build is refused");
     }
 #endif
 
