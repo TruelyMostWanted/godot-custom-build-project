@@ -18,14 +18,14 @@ func _ready() -> void:
 
 	# Save in the columns layout.
 	var columns_options := SerializerOptions.new()
-	columns_options.binary_layout = SerializerOptions.BINARY_LAYOUT_COLUMNS
+	columns_options.binary_layout = SerializerOptions.TABLE_LAYOUT_COLUMNS
 	items.save("user://items_columns.gdtable", columns_options)
 	var loaded_columns := DataTable.load_table("user://items_columns.gdtable")
 	print("Columns layout rows: ", loaded_columns.get_row_count())
 
 	# Raw layout: no header, the schema is needed to read the bytes.
 	var raw_options := SerializerOptions.new()
-	raw_options.binary_layout = SerializerOptions.BINARY_LAYOUT_RAW
+	raw_options.binary_layout = SerializerOptions.TABLE_LAYOUT_RAW
 	var raw_bytes := items.to_bytes(DataTable.FORMAT_BINARY, raw_options)
 	var from_raw := DataTable.create_from_bytes(raw_bytes, DataTable.FORMAT_BINARY, items.schema, raw_options)
 	print("Raw bytes: ", raw_bytes.size(), " rows: ", from_raw.get_row_count())

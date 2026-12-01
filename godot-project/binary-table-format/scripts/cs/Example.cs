@@ -22,13 +22,13 @@ public partial class Example : Node
         GD.Print("Loaded rows: ", loaded.GetRowCount());
 
         // Save in the columns layout.
-        var columnsOptions = new SerializerOptions { BinaryLayout = SerializerOptions.BinaryLayoutEnum.Columns };
+        var columnsOptions = new SerializerOptions { BinaryLayout = SerializerOptions.TableLayout.Columns };
         items.Save("user://items_columns.gdtable", columnsOptions);
         DataTable loadedColumns = DataTable.LoadTable("user://items_columns.gdtable");
         GD.Print("Columns layout rows: ", loadedColumns.GetRowCount());
 
         // Raw layout: no header, the schema is needed to read the bytes.
-        var rawOptions = new SerializerOptions { BinaryLayout = SerializerOptions.BinaryLayoutEnum.Raw };
+        var rawOptions = new SerializerOptions { BinaryLayout = SerializerOptions.TableLayout.Raw };
         byte[] rawBytes = items.ToBytes(DataTable.Format.Binary, rawOptions);
         DataTable fromRaw = DataTable.CreateFromBytes(rawBytes, DataTable.Format.Binary, items.Schema, rawOptions);
         GD.Print("Raw bytes: ", rawBytes.Length, " rows: ", fromRaw.GetRowCount());

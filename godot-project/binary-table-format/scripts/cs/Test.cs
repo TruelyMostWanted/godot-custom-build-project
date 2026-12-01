@@ -39,7 +39,7 @@ public partial class Test : FeatureTest
 
     private void TestRoundTrip()
     {
-        foreach (var layout in new[] { SerializerOptions.BinaryLayoutEnum.Rows, SerializerOptions.BinaryLayoutEnum.Columns })
+        foreach (var layout in new[] { SerializerOptions.TableLayout.Rows, SerializerOptions.TableLayout.Columns })
         {
             var options = new SerializerOptions { BinaryLayout = layout };
             var table = DataTable.CreateFromBytes(MakeItems().ToBytes(DataTable.Format.Binary, options), DataTable.Format.Binary, null, options);
@@ -96,7 +96,7 @@ public partial class Test : FeatureTest
         table.AddColumn("Id", Variant.Type.Int);
         table.AddColumn("Name", Variant.Type.String);
         table.AddRow(new Dictionary { { "Id", 7 }, { "Name", "ab" } });
-        var options = new SerializerOptions { BinaryLayout = SerializerOptions.BinaryLayoutEnum.Raw };
+        var options = new SerializerOptions { BinaryLayout = SerializerOptions.TableLayout.Raw };
         byte[] bytes = table.ToBytes(DataTable.Format.Binary, options);
         Expect(System.Linq.Enumerable.SequenceEqual(bytes, new byte[] { 1, 0, 0, 0, 7, 0, 0, 0, 2, 0, 0, 0, 97, 98 }), "raw bytes of Id=7, Name=ab");
         DataTable fromRaw = DataTable.CreateFromBytes(bytes, DataTable.Format.Binary, table.Schema, options);
@@ -109,13 +109,13 @@ public partial class Test : FeatureTest
     private void TestOptions()
     {
         var options = new SerializerOptions();
-        ExpectEqual(options.BinaryLayout, SerializerOptions.BinaryLayoutEnum.Rows, "default binary layout is rows");
-        options.BinaryLayout = SerializerOptions.BinaryLayoutEnum.Columns;
-        ExpectEqual(options.BinaryLayout, SerializerOptions.BinaryLayoutEnum.Columns, "binary layout is set to columns");
-        ExpectEqual((int)SerializerOptions.BinaryLayoutEnum.Rows, 0, "enum: rows is 0");
-        ExpectEqual((int)SerializerOptions.BinaryLayoutEnum.Columns, 1, "enum: columns is 1");
-        ExpectEqual((int)SerializerOptions.BinaryLayoutEnum.Raw, 2, "enum: raw is 2");
-        Expect((int)SerializerOptions.BinaryLayoutEnum.Max > (int)SerializerOptions.BinaryLayoutEnum.Raw, "enum: max is above raw");
+        ExpectEqual(options.BinaryLayout, SerializerOptions.TableLayout.Rows, "default binary layout is rows");
+        options.BinaryLayout = SerializerOptions.TableLayout.Columns;
+        ExpectEqual(options.BinaryLayout, SerializerOptions.TableLayout.Columns, "binary layout is set to columns");
+        ExpectEqual((int)SerializerOptions.TableLayout.Rows, 0, "enum: rows is 0");
+        ExpectEqual((int)SerializerOptions.TableLayout.Columns, 1, "enum: columns is 1");
+        ExpectEqual((int)SerializerOptions.TableLayout.Raw, 2, "enum: raw is 2");
+        Expect((int)SerializerOptions.TableLayout.Max > (int)SerializerOptions.TableLayout.Raw, "enum: max is above raw");
         ExpectEqual((int)DataTable.Format.Binary, 6, "format binary value is 6");
     }
 
