@@ -430,6 +430,11 @@ func _test_table_container() -> void:
 	expect(box.toolbar_visible, "the toolbar is shown by default")
 	expect(box.search_visible, "the search field is shown by default")
 	expect(box.status_bar_visible, "the status bar is shown by default")
+	expect(box.page_size == 100, "pages of 100 rows by default")
+	expect(box.get_grid().row_limit == 100, "the grid shows pages of 100 rows")
+	box.page_size = 0
+	expect(box.get_grid().row_limit == 0, "page_size 0 shows all rows")
+	box.page_size = 100
 	box.toolbar_visible = false
 	expect(not box.is_toolbar_visible(), "toolbar_visible hides the toolbar")
 	box.toolbar_visible = true
