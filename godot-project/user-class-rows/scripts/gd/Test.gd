@@ -1,7 +1,7 @@
 extends FeatureTest
 ## Full API test of typed rows: DataTable.load_array() into your own classes (typed cells, enums by name, setters, _set(), missing and extra columns) and DataTableArrayIndex. Same tests as scripts/cs/Test.cs.
 
-const FORMATS: Array[String] = ["json", "csv", "ini", "xml", "yaml", "toml", "gdtable"]
+const FORMATS: Array[String] = ["csv", "tsv", "json", "ini", "xml", "yaml", "toml", "gdtable", "sqlite"]
 
 
 func _run_tests() -> void:
@@ -13,6 +13,8 @@ func _run_tests() -> void:
 	_test_keys()
 	_test_each_into()
 	_test_column_hooks()
+	_test_empty()
+	_test_hot_reload()
 	_test_errors()
 
 
@@ -209,4 +211,44 @@ func _test_column_hooks() -> void:
 	expect_equal(table.get_absent_cells(0).size(), 0, "hooks: a column without absent cells")
 	# Expected error: a PackedFloat64Array does not fit an int column.
 	expect(table.set_column_values(0, PackedFloat64Array([1.0, 2.0, 3.0])) != OK, "hooks: a wrong array type is an error")
+	DirAccess.remove_absolute(path)
+
+
+func _test_empty() -> void:
+	var path := "user://user_class_rows_empty.csv"
+	_write_text(path, "")
+	var loaded: Array[ShopItem] = _make_items()
+	DataTable.load_array(path, loaded)
+	expect_equal(loaded.size(), 0, "an empty file gives no rows")
+	_write_text(path, "id,item_name
+")
+	loaded = _make_items()
+	expect_equal(DataTable.load_array(path, loaded), OK, "a file with only a header: load_array")
+	expect_equal(loaded.size(), 0, "a file with only a header gives no rows")
+	DirAccess.remove_absolute(path)
+
+
+func _test_hot_reload() -> void:
+	var path := "user://user_class_rows_reload.csv"
+	_write_text(path, "id,bonus
+1,5
+")
+	var script := GDScript.new()
+	script.source_code = "extends Resource
+@export var id: int
+"
+	expect_equal(script.reload(), OK, "reload: the first version compiles")
+	var first := Array([], TYPE_OBJECT, &"Resource", script)
+	expect_equal(DataTable.load_array(path, first), OK, "reload: load_array with the first version")
+	expect_equal(first[0].id, 1, "reload: id with the first version")
+	expect_equal(first[0].get("bonus"), null, "reload: the new property is not there yet")
+	script.source_code = "extends Resource
+@export var id: int
+@export var bonus: int
+"
+	expect_equal(script.reload(), OK, "reload: the second version compiles")
+	var second := Array([], TYPE_OBJECT, &"Resource", script)
+	expect_equal(DataTable.load_array(path, second), OK, "reload: load_array with the second version")
+	expect_equal(second[0].id, 1, "reload: id with the second version")
+	expect_equal(second[0].get("bonus"), 5, "reload: the new property gets its cell")
 	DirAccess.remove_absolute(path)
