@@ -191,6 +191,15 @@ public partial class Example : Node
         int attack = levels.GetValue(2, "attack").AsInt32();
         GD.Print("Level 2 attack: ", attack);
 
+        // The key column is marked in the file: CSV leaves the corner cell empty, XML writes key="Level".
+        const string matrixPath = "user://levels_example.gdtable";
+        levels.Save(matrixPath);
+        var reader = new DataTableReader();
+        reader.Open(matrixPath);
+        GD.Print("Key column of the file: ", reader.GetKeyColumn());
+        reader.Close();
+        DirAccess.RemoveAbsolute(matrixPath);
+
         // Item ids x locales: String keys.
         DataTable texts = DataTable.CreateMatrix(new Array { "sword", "shield" }, new[] { "en", "de" }, Variant.Type.String, "", "", Variant.Type.String);
         texts.SetValue("shield", "de", "Schild");

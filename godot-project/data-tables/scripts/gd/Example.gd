@@ -186,6 +186,15 @@ func _ready() -> void:
 	var attack: int = levels.get_value(2, &"attack")
 	print("Level 2 attack: ", attack)
 
+	# The key column is marked in the file: CSV leaves the corner cell empty, XML writes key="Level".
+	var matrix_path := "user://levels_example.gdtable"
+	levels.save(matrix_path)
+	var reader := DataTableReader.new()
+	reader.open(matrix_path)
+	print("Key column of the file: ", reader.get_key_column())
+	reader.close()
+	DirAccess.remove_absolute(matrix_path)
+
 	# Item ids x locales: String keys.
 	var texts: DataTable = DataTable.create_matrix(["sword", "shield"], ["en", "de"], TYPE_STRING, "")
 	texts.set_value("shield", &"de", "Schild")

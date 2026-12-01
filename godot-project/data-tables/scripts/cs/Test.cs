@@ -620,6 +620,26 @@ public partial class Test : FeatureTest
         DataTable csv = DataTable.CreateFromText(",en,de\nsword,Schwert,Sword\n", DataTable.Format.Csv);
         ExpectEqual(csv.Schema.KeyColumn.ToString(), "Key", "an empty first CSV header cell marks the key column");
         ExpectEqual(csv.GetValue("sword", "de").AsString(), "Sword", "CSV rows are found by the key column");
+        // The key column marker: an empty CSV corner cell, the key attribute of the XML root; the .gdtable keeps the name.
+        string matrixCsv = levels.ToText(DataTable.Format.Csv);
+        Expect(matrixCsv.StartsWith(",hp"), "a matrix writes an empty CSV corner cell");
+        string matrixXml = levels.ToText(DataTable.Format.Xml);
+        Expect(matrixXml.Contains("key=" + (char)34 + "Level" + (char)34), "a matrix writes the key attribute in XML");
+        DataTable xmlBack = DataTable.CreateFromText(matrixXml, DataTable.Format.Xml);
+        ExpectEqual(xmlBack.Schema.KeyColumn.ToString(), "Level", "XML reads the key attribute back");
+        ExpectEqual(xmlBack.GetValue(3, "hp").AsInt32(), 30, "the XML matrix keeps its cells");
+        DataTable csvBack = DataTable.CreateFromText(matrixCsv, DataTable.Format.Csv);
+        ExpectEqual(csvBack.Schema.KeyColumn.ToString(), "Key", "the empty CSV corner reads back as the Key column");
+        ExpectEqual(csvBack.GetValue(3, "hp").AsInt32(), 30, "the CSV matrix keeps its cells and int keys");
+        const string matrixPath = "user://data_tables_matrix.gdtable";
+        ExpectEqual(levels.Save(matrixPath), Error.Ok, "a matrix saves as .gdtable");
+        DataTable matrixBack = DataTable.LoadTable(matrixPath);
+        ExpectEqual(matrixBack.Schema.KeyColumn.ToString(), "Level", "the .gdtable keeps the key column");
+        var matrixReader = new DataTableReader();
+        ExpectEqual(matrixReader.Open(matrixPath), Error.Ok, "the reader opens the matrix");
+        ExpectEqual(matrixReader.GetKeyColumn().ToString(), "Level", "DataTableReader.GetKeyColumn() names the key column");
+        matrixReader.Close();
+        DirAccess.RemoveAbsolute(matrixPath);
         var items = new DataTable();
         items.AddColumns(new Dictionary { { "id", (int)Variant.Type.Int }, { "name", (int)Variant.Type.String } });
         items.AddRows(new Array<Dictionary> { new Dictionary { { "id", 1 }, { "name", "Archer" } }, new Dictionary { { "id", 2 }, { "name", "Knight" } } });
