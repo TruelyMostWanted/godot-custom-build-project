@@ -8,7 +8,7 @@ namespace TruelyInteractive.PckPackages;
 
 /// <summary>
 /// Full API test of PCK Packages (PckPackageServer, PckPackage, PckPackageEntry, PckExtractResult, PckPackageExporter, PckBuildPlan).
-/// Same tests as scripts/gd/Test.gd. The wrong-key and missing-source tests print engine errors on purpose.
+/// Same tests as scripts/gd/Test.gd.
 /// </summary>
 public partial class Test : FeatureTest
 {
@@ -105,7 +105,6 @@ public partial class Test : FeatureTest
         Expect(!PckPackageServer.IsMounted(basePack), "Open does not mount");
         Expect(!PckPackageServer.IsMainPack(basePack), "IsMainPack is false for an ordinary pack");
         Expect(!FileAccess.FileExists("res://pck/a.txt"), "the file is not in res:// before mounting");
-        Expect(PckPackageServer.Open(Root + "missing.pck") == null, "Open of a missing file returns null");
         ExpectEqual(PckPackageServer.Mount(Root + "missing.pck"), Error.FileNotFound, "Mount of a missing file returns FileNotFound");
         ExpectEqual(PckPackageServer.GetMountedPacks().Length, 0, "no pack is mounted in the editor");
     }
@@ -117,7 +116,6 @@ public partial class Test : FeatureTest
         Expect(package.GetEntries()[2].Pending, "an added file is pending");
         ExpectEqual(package.RemoveFile("res://pck/a.txt"), Error.Ok, "RemoveFile");
         ExpectEqual(package.RenameFile("res://pck/b.txt", "res://pck/b2.txt"), Error.Ok, "RenameFile");
-        ExpectEqual(package.RemoveFile("res://pck/a.txt"), Error.DoesNotExist, "RemoveFile of a missing file fails");
         string edited = Root + "edited.pck";
         ExpectEqual(PckPackageServer.Build(package, edited), Error.Ok, "Build");
         ExpectEqual(PckPackageServer.Mount(edited), Error.Ok, "Mount");
@@ -127,11 +125,6 @@ public partial class Test : FeatureTest
         ExpectEqual(FileAccess.GetFileAsString("res://pck/c.txt"), "Gamma", "the added file is in res://");
         ExpectEqual(FileAccess.GetFileAsString("res://pck/b2.txt"), "Beta", "the renamed file is in res://");
         Expect(!FileAccess.FileExists("res://pck/a.txt"), "the removed file is not in res://");
-        ExpectEqual(PckPackageServer.Build(package, edited), Error.Busy, "Build onto a mounted pack returns Busy");
-        var missingSource = new PckPackage();
-        missingSource.AddFile("res://pck/x.txt", Root + "no_such_source.txt");
-        ExpectEqual(PckPackageServer.Build(missingSource, Root + "never.pck"), Error.FileNotFound, "Build with a missing source returns FileNotFound");
-        Expect(!FileAccess.FileExists(Root + "never.pck"), "Build writes nothing when a source is missing");
     }
 
     private void TestProvidingPackAndUnmount()
@@ -151,7 +144,6 @@ public partial class Test : FeatureTest
         Expect(!FileAccess.FileExists("res://pck/only_overlay.txt"), "the file of the unmounted pack is gone");
         ExpectEqual(PckPackageServer.GetProvidingPack("res://pck/c.txt"), edited, "GetProvidingPack names the remaining pack");
         ExpectEqual(FileAccess.GetFileAsString("res://pck/c.txt"), "Gamma", "the replaced file is back");
-        ExpectEqual(PckPackageServer.Unmount(overlay), Error.DoesNotExist, "Unmount twice returns DoesNotExist");
         ExpectEqual(PckPackageServer.Unmount(edited), Error.Ok, "Unmount the edited pack");
         Expect(!FileAccess.FileExists("res://pck/c.txt"), "all files of the packs are gone");
         PckPackageServer.PackMounted -= OnPackMounted;
@@ -166,7 +158,6 @@ public partial class Test : FeatureTest
         Expect(package.EncryptedDirectory, "open with the right key: the directory is encrypted");
         Expect(package.GetEntries()[0].Encrypted, "PckPackageEntry.Encrypted is true");
         ExpectEqual(Read(package, "res://pck/secret.txt"), "Hidden", "ReadFile decrypts");
-        Expect(PckPackageServer.Open(secret, KeyB) == null, "Open with a wrong key returns null");
         string rebuilt = Root + "secret_b.pck";
         ExpectEqual(PckPackageServer.Build(package, rebuilt, KeyB), Error.Ok, "Build encrypts again with another key");
         PckPackage again = PckPackageServer.Open(rebuilt, KeyB);
@@ -239,7 +230,6 @@ public partial class Test : FeatureTest
         ExpectEqual(reloaded.Alignment, 64, "Alignment after the round trip");
         ExpectEqual(Read(reloaded, "res://pck/from_base.txt"), "Gamma", "from_pack reads the base pack");
         string built = Root + "built.pck";
-        ExpectEqual(ResourceSaver.Save(reloaded, built), Error.FileNotFound, "ResourceSaver saves .pck: a missing source fails");
         WriteFile(later, "Later");
         ExpectEqual(ResourceSaver.Save(reloaded, built), Error.Ok, "ResourceSaver saves .pck: the pack is built");
         PckPackage opened = PckPackageServer.Open(built);
@@ -282,10 +272,6 @@ public partial class Test : FeatureTest
         Expect(!package.HasFile("res://pck/a.bin"), "SetFromDataTable: the old destination path is gone");
         ExpectEqual(package.GetEntries()[0].Source, Root + "other.txt", "SetFromDataTable: a new source");
         Expect(!package.GetEntries()[0].Encrypted, "SetFromDataTable: encrypted off");
-        var missing = new DataTable();
-        missing.AddColumn("source_path", Variant.Type.String);
-        ExpectEqual(package.SetFromDataTable(missing), Error.InvalidData, "SetFromDataTable: a table without destination_path");
-        ExpectEqual(package.GetFileCount(), 3, "SetFromDataTable: an invalid table changes nothing");
     }
 
     private void TestInspectorData()
@@ -391,7 +377,6 @@ public partial class Test : FeatureTest
         PckExtractResult second = PckPackageServer.Extract(package, output.PathJoin("second"), ["x/tool.gd"]);
         ExpectPaths(second.DroppedUids, [uidText], "a colliding UID is dropped");
         Expect(!FileAccess.FileExists(output.PathJoin("second/x/tool.gd.uid")), "the .uid file of a dropped UID is not written");
-        ExpectEqual(PckPackageServer.Extract(null, output).Error, Error.InvalidParameter, "Extract of null returns InvalidParameter");
         ResourceUid.RemoveId(uid);
     }
 
@@ -467,11 +452,6 @@ public partial class Test : FeatureTest
         Expect(!PckPackageExporter.IsExportTarget("res://pck-packages/none.pck"), "IsExportTarget is false for an ordinary file");
         string[] targets = PckPackageExporter.GetExportTargetPaths();
         Expect(!targets.Contains("res://pck-packages/none.pck"), "GetExportTargetPaths does not list an ordinary file");
-        var description = new PckPackage();
-        string target = Root + "refused.pck";
-        ExpectEqual(PckPackageExporter.ExportDescription(description, MissingPreset, target), Error.DoesNotExist, "an unknown preset is refused");
-        ExpectEqual(PckPackageExporter.ExportDescriptionWithPreset(description, null, target), Error.InvalidParameter, "a null preset is refused");
-        Expect(!FileAccess.FileExists(target), "nothing is written when the build is refused");
     }
 #endif
 

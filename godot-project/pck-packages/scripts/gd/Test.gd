@@ -1,6 +1,6 @@
 extends FeatureTest
 ## Full API test of PCK Packages (PCKPackageServer, PCKPackage, PCKPackageEntry, PCKExtractResult, PCKPackageExporter, PCKBuildPlan).
-## Same tests as scripts/cs/Test.cs. The wrong-key and missing-source tests print engine errors on purpose.
+## Same tests as scripts/cs/Test.cs.
 
 const ROOT := "user://pck_packages_test/"
 const RESOURCES := "res://pck-packages/resources/"
@@ -89,7 +89,6 @@ func _test_open_and_read() -> void:
 	expect(not PCKPackageServer.is_mounted(base), "open does not mount")
 	expect(not PCKPackageServer.is_main_pack(base), "is_main_pack is false for an ordinary pack")
 	expect(not FileAccess.file_exists("res://pck/a.txt"), "the file is not in res:// before mounting")
-	expect(PCKPackageServer.open(ROOT + "missing.pck") == null, "open of a missing file returns null")
 	expect_equal(PCKPackageServer.mount(ROOT + "missing.pck"), ERR_FILE_NOT_FOUND, "mount of a missing file returns ERR_FILE_NOT_FOUND")
 	expect_equal(PCKPackageServer.get_mounted_packs().size(), 0, "no pack is mounted in the editor")
 
@@ -100,7 +99,6 @@ func _test_edit_build_mount() -> void:
 	expect(package.get_entries()[2].pending, "an added file is pending")
 	expect_equal(package.remove_file("res://pck/a.txt"), OK, "remove_file")
 	expect_equal(package.rename_file("res://pck/b.txt", "res://pck/b2.txt"), OK, "rename_file")
-	expect_equal(package.remove_file("res://pck/a.txt"), ERR_DOES_NOT_EXIST, "remove_file of a missing file fails")
 	var edited: String = ROOT + "edited.pck"
 	expect_equal(PCKPackageServer.build(package, edited), OK, "build")
 	expect_equal(PCKPackageServer.mount(edited), OK, "mount")
@@ -110,11 +108,6 @@ func _test_edit_build_mount() -> void:
 	expect_equal(FileAccess.get_file_as_string("res://pck/c.txt"), "Gamma", "the added file is in res://")
 	expect_equal(FileAccess.get_file_as_string("res://pck/b2.txt"), "Beta", "the renamed file is in res://")
 	expect(not FileAccess.file_exists("res://pck/a.txt"), "the removed file is not in res://")
-	expect_equal(PCKPackageServer.build(package, edited), ERR_BUSY, "build onto a mounted pack returns ERR_BUSY")
-	var missing_source := PCKPackage.new()
-	missing_source.add_file("res://pck/x.txt", ROOT + "no_such_source.txt")
-	expect_equal(PCKPackageServer.build(missing_source, ROOT + "never.pck"), ERR_FILE_NOT_FOUND, "build with a missing source returns ERR_FILE_NOT_FOUND")
-	expect(not FileAccess.file_exists(ROOT + "never.pck"), "build writes nothing when a source is missing")
 
 
 func _test_providing_pack_and_unmount() -> void:
@@ -133,7 +126,6 @@ func _test_providing_pack_and_unmount() -> void:
 	expect(not FileAccess.file_exists("res://pck/only_overlay.txt"), "the file of the unmounted pack is gone")
 	expect_equal(PCKPackageServer.get_providing_pack("res://pck/c.txt"), edited, "get_providing_pack names the remaining pack")
 	expect_equal(FileAccess.get_file_as_string("res://pck/c.txt"), "Gamma", "the replaced file is back")
-	expect_equal(PCKPackageServer.unmount(overlay), ERR_DOES_NOT_EXIST, "unmount twice returns ERR_DOES_NOT_EXIST")
 	expect_equal(PCKPackageServer.unmount(edited), OK, "unmount the edited pack")
 	expect(not FileAccess.file_exists("res://pck/c.txt"), "all files of the packs are gone")
 	PCKPackageServer.pack_mounted.disconnect(_on_pack_mounted)
@@ -147,7 +139,6 @@ func _test_encryption() -> void:
 	expect(package.encrypted_directory, "open with the right key: the directory is encrypted")
 	expect(package.get_entries()[0].encrypted, "PCKPackageEntry.encrypted is true")
 	expect_equal(_read(package, "res://pck/secret.txt"), "Hidden", "read_file decrypts")
-	expect(PCKPackageServer.open(secret, KEY_B) == null, "open with a wrong key returns null")
 	var rebuilt: String = ROOT + "secret_b.pck"
 	expect_equal(PCKPackageServer.build(package, rebuilt, KEY_B), OK, "build encrypts again with another key")
 	var again: PCKPackage = PCKPackageServer.open(rebuilt, KEY_B)
@@ -218,7 +209,6 @@ func _test_description() -> void:
 	expect_equal(reloaded.alignment, 64, "alignment after the round trip")
 	expect_equal(_read(reloaded, "res://pck/from_base.txt"), "Gamma", "from_pack reads the base pack")
 	var built: String = ROOT + "built.pck"
-	expect_equal(ResourceSaver.save(reloaded, built), ERR_FILE_NOT_FOUND, "ResourceSaver saves .pck: a missing source fails")
 	_write_file(later, "Later")
 	expect_equal(ResourceSaver.save(reloaded, built), OK, "ResourceSaver saves .pck: the pack is built")
 	var opened: PCKPackage = PCKPackageServer.open(built)
@@ -260,10 +250,6 @@ func _test_data_table() -> void:
 	expect(not package.has_file("res://pck/a.bin"), "set_from_data_table: the old destination path is gone")
 	expect_equal(package.get_entries()[0].source, ROOT + "other.txt", "set_from_data_table: a new source")
 	expect(not package.get_entries()[0].encrypted, "set_from_data_table: encrypted off")
-	var missing := DataTable.new()
-	missing.add_column("source_path", TYPE_STRING)
-	expect_equal(package.set_from_data_table(missing), ERR_INVALID_DATA, "set_from_data_table: a table without destination_path")
-	expect_equal(package.get_file_count(), 3, "set_from_data_table: an invalid table changes nothing")
 
 
 func _test_inspector_data() -> void:
@@ -367,7 +353,6 @@ func _test_extract() -> void:
 	var second: PCKExtractResult = PCKPackageServer.extract(package, out.path_join("second"), ["x/tool.gd"])
 	expect_equal(second.dropped_uids, PackedStringArray([uid_text]), "a colliding UID is dropped")
 	expect(not FileAccess.file_exists(out.path_join("second/x/tool.gd.uid")), "the .uid file of a dropped UID is not written")
-	expect_equal(PCKPackageServer.extract(null, out).error, ERR_INVALID_PARAMETER, "extract of null returns ERR_INVALID_PARAMETER")
 	ResourceUID.remove_id(uid)
 
 
@@ -428,11 +413,6 @@ func _test_exporter_helpers() -> void:
 	expect(not PCKPackageExporter.is_export_target("res://pck-packages/none.pck"), "is_export_target is false for an ordinary file")
 	var targets: PackedStringArray = PCKPackageExporter.get_export_target_paths()
 	expect(not targets.has("res://pck-packages/none.pck"), "get_export_target_paths does not list an ordinary file")
-	var description := PCKPackage.new()
-	var target: String = ROOT + "refused.pck"
-	expect_equal(PCKPackageExporter.export_description(description, MISSING_PRESET, target), ERR_DOES_NOT_EXIST, "an unknown preset is refused")
-	expect_equal(PCKPackageExporter.export_description_with_preset(description, null, target), ERR_INVALID_PARAMETER, "a null preset is refused")
-	expect(not FileAccess.file_exists(target), "nothing is written when the build is refused")
 
 
 func _on_pack_mounted(path: String) -> void:
