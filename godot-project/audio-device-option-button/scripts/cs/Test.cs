@@ -49,8 +49,8 @@ public partial class Test : FeatureTest
         AddChild(bound);
         Expect(bound.ApplyToSettings, "apply_to_settings is stored");
         bound.EmitSignal(OptionButton.SignalName.ItemSelected, 0);
-        Expect(AudioDeviceSettingsServer.Singleton.OutputDevice == "Default", "the settings keep Default");
-        Expect(bound.Device == AudioDeviceSettingsServer.Singleton.OutputDevice, "the button shows the device of the settings");
+        Expect(AudioDeviceSettingsServer.GetOutputDevice() == "Default", "the settings keep Default");
+        Expect(bound.Device == AudioDeviceSettingsServer.GetOutputDevice(), "the button shows the device of the settings");
 
         menu.QueueFree();
         bound.QueueFree();

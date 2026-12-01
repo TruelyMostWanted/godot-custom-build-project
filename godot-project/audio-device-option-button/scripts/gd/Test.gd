@@ -44,8 +44,8 @@ func _run_tests() -> void:
 	add_child(bound)
 	expect(bound.apply_to_settings, "apply_to_settings is stored")
 	bound.item_selected.emit(0)
-	expect(AudioDeviceSettingsServer.output_device == "Default", "the settings keep Default")
-	expect(bound.device == AudioDeviceSettingsServer.output_device, "the button shows the device of the settings")
+	expect(AudioDeviceSettingsServer.get_output_device() == "Default", "the settings keep Default")
+	expect(bound.device == AudioDeviceSettingsServer.get_output_device(), "the button shows the device of the settings")
 
 	menu.queue_free()
 	bound.queue_free()
