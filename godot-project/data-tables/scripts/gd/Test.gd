@@ -25,6 +25,7 @@ func _run_tests() -> void:
 	_test_arrays()
 	_test_table_grid()
 	_test_table_container()
+	await _test_load_table()
 
 
 func _make_units() -> DataTable:
@@ -578,6 +579,40 @@ func _test_table_container() -> void:
 	box.set_redo_enabled(false)
 
 	box.queue_free()
+
+
+func _test_load_table() -> void:
+	var path := "user://load_table_200.csv"
+	var text := "id,name\n"
+	for i in range(1, 201):
+		text += "%d,Unit %d\n" % [i, i]
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
+
+	var box := DataTableContainer.new()
+	add_child(box)
+	var results: Array = []
+	box.load_finished.connect(func(error: int) -> void: results.append(error))
+	expect_equal(box.load_table(path), OK, "load_table opens the file")
+	expect_equal(box.is_loading(), true, "is_loading is true while the load runs")
+	while box.is_loading():
+		await get_tree().process_frame
+	expect_equal(results.back(), OK, "load_finished reports OK")
+	expect_equal(box.table.get_row_count(), 200, "load_table loads 200 rows")
+	expect_equal(box.is_loading(), false, "is_loading is false after the load")
+	expect_equal(box.get_load_progress(), 1.0, "get_load_progress is 1.0 after the load")
+
+	results.clear()
+	expect_equal(box.load_table(path), OK, "a second load_table opens the file")
+	box.cancel_load()
+	while box.is_loading():
+		await get_tree().process_frame
+	expect_equal(results.back(), ERR_SKIP, "cancel_load finishes with ERR_SKIP")
+	expect_equal(box.is_loading(), false, "is_loading is false after cancel_load")
+
+	box.queue_free()
+	DirAccess.remove_absolute(path)
 
 
 func _has_label(node: Node, text: String) -> bool:

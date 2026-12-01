@@ -45,7 +45,7 @@ func _ready() -> void:
 	# Read one row into an object: the properties are named like the columns.
 	var item := BinaryTableItem.new()
 	reader.open("user://items.gdtable")
-	reader.read_into(item)
+	reader.read_object(item)
 	print("First item: ", item.id, " ", item.name, " ", item.hp)
 
 	# Jump to row 2 (0-based) and read from there.

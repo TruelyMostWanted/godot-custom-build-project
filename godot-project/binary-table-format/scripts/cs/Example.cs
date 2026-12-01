@@ -50,7 +50,7 @@ public partial class Example : Node
         // Read one row into an object: the properties are named like the columns.
         var item = new BinaryTableItem();
         reader.Open("user://items.gdtable");
-        reader.ReadInto(item);
+        reader.ReadObject(item);
         GD.Print("First item: ", item.id, " ", item.name, " ", item.hp);
 
         // Jump to row 2 (0-based) and read from there.
