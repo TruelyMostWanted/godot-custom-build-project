@@ -125,7 +125,7 @@ func _ready() -> void:
 	grid.table = units
 	grid.custom_minimum_size = Vector2(400, 200)
 	add_child(grid)
-	grid.column_edit = DataTableGrid.COLUMN_EDIT_RENAME | DataTableGrid.COLUMN_EDIT_RETYPE
+	grid.column_edit = DataTableGrid.COLUMN_PERMISSION_RENAME | DataTableGrid.COLUMN_PERMISSION_RETYPE
 	grid.apply_column_edit(1, DataTableGrid.COLUMN_ACTION_RENAME, "title")
 	print("Column 1 is now: ", units.get_column_name(1))
 
@@ -142,7 +142,7 @@ func _ready() -> void:
 	print("Archer rank: ", units.get_cell(0, units.find_column(&"rank")))
 
 	# A read-only list: clicks are reported, nothing gets selected.
-	grid.select_mode = DataTableGrid.SELECT_MODE_NONE
+	grid.select_mode = DataTableGrid.SELECTION_KIND_NONE
 
 	# A container: the grid with a toolbar, a search field and a status bar.
 	var box := DataTableContainer.new()

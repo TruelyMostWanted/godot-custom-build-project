@@ -81,7 +81,7 @@ func _test_defaults() -> void:
 	expect_equal(field.element_type, TYPE_NIL, "DataTableColumn.element_type defaults to Nil")
 	var schema := DataTableSchema.new()
 	expect_equal(schema.columns, [], "DataTableSchema.columns defaults to empty")
-	expect_equal(schema.extra_columns, DataTableSchema.EXTRA_COLUMNS_REJECT, "DataTableSchema.extra_columns defaults to REJECT")
+	expect_equal(schema.extra_columns, DataTableSchema.EXTRA_COLUMN_POLICY_REJECT, "DataTableSchema.extra_columns defaults to REJECT")
 	expect(schema.extra_column_template == null, "DataTableSchema.extra_column_template defaults to null")
 	expect_equal(schema.file_patterns, PackedStringArray(), "DataTableSchema.file_patterns defaults to empty")
 	var options := DataTableValidationOptions.new()
@@ -92,9 +92,9 @@ func _test_defaults() -> void:
 
 
 func _test_constants() -> void:
-	expect_equal(DataTableSchema.EXTRA_COLUMNS_ALLOW, 1, "EXTRA_COLUMNS_ALLOW")
-	expect_equal(DataTableSchema.EXTRA_COLUMNS_MATCH_TEMPLATE, 2, "EXTRA_COLUMNS_MATCH_TEMPLATE")
-	expect_equal(DataTableSchema.EXTRA_COLUMNS_MAX, 3, "EXTRA_COLUMNS_MAX")
+	expect_equal(DataTableSchema.EXTRA_COLUMN_POLICY_ALLOW, 1, "EXTRA_COLUMN_POLICY_ALLOW")
+	expect_equal(DataTableSchema.EXTRA_COLUMN_POLICY_MATCH_TEMPLATE, 2, "EXTRA_COLUMN_POLICY_MATCH_TEMPLATE")
+	expect_equal(DataTableSchema.EXTRA_COLUMN_POLICY_MAX, 3, "EXTRA_COLUMN_POLICY_MAX")
 	var kinds := [DataTableValidation.ISSUE_KIND_MISSING_COLUMN, DataTableValidation.ISSUE_KIND_UNKNOWN_COLUMN, DataTableValidation.ISSUE_KIND_TYPE_MISMATCH, DataTableValidation.ISSUE_KIND_OUT_OF_RANGE, DataTableValidation.ISSUE_KIND_NOT_IN_ENUM, DataTableValidation.ISSUE_KIND_PATTERN_MISMATCH, DataTableValidation.ISSUE_KIND_EMPTY_REQUIRED, DataTableValidation.ISSUE_KIND_DUPLICATE_KEY, DataTableValidation.ISSUE_KIND_PARSE_ERROR, DataTableValidation.ISSUE_KIND_INVALID_LOCALE, DataTableValidation.ISSUE_KIND_MAX]
 	expect_equal(kinds, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "ISSUE_KIND_* are 0 to 9, ISSUE_KIND_MAX is 10")
 	expect_equal(DataTableValidation.POSITION_NONE, -1, "POSITION_NONE is -1")
@@ -224,9 +224,9 @@ func _test_dictionary() -> void:
 	data["id"] = "abc"
 	var typed := schema.validate(data)
 	expect(_has_issue(typed, DataTableValidation.ISSUE_KIND_TYPE_MISMATCH, "id"), "id is not an int")
-	schema.extra_columns = DataTableSchema.EXTRA_COLUMNS_ALLOW
+	schema.extra_columns = DataTableSchema.EXTRA_COLUMN_POLICY_ALLOW
 	var allowed := schema.validate(data)
-	expect(not _has_issue(allowed, DataTableValidation.ISSUE_KIND_UNKNOWN_COLUMN, "colour"), "EXTRA_COLUMNS_ALLOW accepts unknown fields")
+	expect(not _has_issue(allowed, DataTableValidation.ISSUE_KIND_UNKNOWN_COLUMN, "colour"), "EXTRA_COLUMN_POLICY_ALLOW accepts unknown fields")
 
 
 func _test_options() -> void:
@@ -278,7 +278,7 @@ func _test_ini() -> void:
 	section.type = TYPE_DICTIONARY
 	section.schema = DataTableSchema.create_from_dictionary({ "hp": TYPE_INT, "name": TYPE_STRING })
 	var schema := DataTableSchema.new()
-	schema.extra_columns = DataTableSchema.EXTRA_COLUMNS_MATCH_TEMPLATE
+	schema.extra_columns = DataTableSchema.EXTRA_COLUMN_POLICY_MATCH_TEMPLATE
 	schema.extra_column_template = section
 	var monsters := load(RES + "monsters.ini") as INI
 	var result := monsters.validate(schema)
@@ -418,7 +418,7 @@ func _test_create_from_resource() -> void:
 	sample.add_column(DataTableColumn.new())
 	var schema: DataTableSchema = DataTableSchema.create_from_resource(sample)
 	expect(schema != null, "create_from_resource returns a schema")
-	expect_equal(schema.extra_columns, DataTableSchema.EXTRA_COLUMNS_ALLOW, "create_from_resource allows extra fields")
+	expect_equal(schema.extra_columns, DataTableSchema.EXTRA_COLUMN_POLICY_ALLOW, "create_from_resource allows extra fields")
 	var names := PackedStringArray()
 	for field: DataTableColumn in schema.columns:
 		names.append(field.name)

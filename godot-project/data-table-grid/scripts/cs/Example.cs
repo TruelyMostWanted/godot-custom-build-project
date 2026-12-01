@@ -42,7 +42,7 @@ public partial class Example : Node
         GD.Print("Knight hp stays: ", table.GetCell(1, 1));
 
         // Selection in table rows.
-        grid.SelectMode = DataTableGrid.SelectModeEnum.Rows;
+        grid.SelectMode = DataTableGrid.SelectionKind.Rows;
         grid.SelectRow(0);
         grid.SelectRow(2, false);
         GD.Print("Selected rows: ", string.Join(", ", grid.GetSelectedRows()));

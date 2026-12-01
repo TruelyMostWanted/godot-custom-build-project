@@ -108,7 +108,7 @@ public partial class Test : FeatureTest
         ExpectEqual(field.ElementType, Variant.Type.Nil, "DataTableColumn.ElementType defaults to Nil");
         var schema = new DataTableSchema();
         ExpectEqual(schema.Columns.Count, 0, "DataTableSchema.Columns defaults to empty");
-        ExpectEqual(schema.ExtraColumns, DataTableSchema.ExtraColumnsEnum.Reject, "DataTableSchema.ExtraColumns defaults to Reject");
+        ExpectEqual(schema.ExtraColumns, DataTableSchema.ExtraColumnPolicy.Reject, "DataTableSchema.ExtraColumns defaults to Reject");
         Expect(schema.ExtraColumnTemplate == null, "DataTableSchema.ExtraColumnTemplate defaults to null");
         ExpectEqual(schema.FilePatterns.Length, 0, "DataTableSchema.FilePatterns defaults to empty");
         var options = new DataTableValidationOptions();
@@ -120,9 +120,9 @@ public partial class Test : FeatureTest
 
     private void TestConstants()
     {
-        ExpectEqual((int)DataTableSchema.ExtraColumnsEnum.Allow, 1, "ExtraColumns.Allow");
-        ExpectEqual((int)DataTableSchema.ExtraColumnsEnum.MatchTemplate, 2, "ExtraColumns.MatchTemplate");
-        ExpectEqual((int)DataTableSchema.ExtraColumnsEnum.Max, 3, "ExtraColumns.Max");
+        ExpectEqual((int)DataTableSchema.ExtraColumnPolicy.Allow, 1, "ExtraColumnPolicy.Allow");
+        ExpectEqual((int)DataTableSchema.ExtraColumnPolicy.MatchTemplate, 2, "ExtraColumnPolicy.MatchTemplate");
+        ExpectEqual((int)DataTableSchema.ExtraColumnPolicy.Max, 3, "ExtraColumnPolicy.Max");
         DataTableValidation.IssueKind[] kinds =
         [
             DataTableValidation.IssueKind.MissingColumn, DataTableValidation.IssueKind.UnknownColumn, DataTableValidation.IssueKind.TypeMismatch,
@@ -261,7 +261,7 @@ public partial class Test : FeatureTest
         data["id"] = "abc";
         DataTableValidation typed = schema.Validate(data);
         Expect(HasIssue(typed, DataTableValidation.IssueKind.TypeMismatch, "id"), "id is not an int");
-        schema.ExtraColumns = DataTableSchema.ExtraColumnsEnum.Allow;
+        schema.ExtraColumns = DataTableSchema.ExtraColumnPolicy.Allow;
         DataTableValidation allowed = schema.Validate(data);
         Expect(!HasIssue(allowed, DataTableValidation.IssueKind.UnknownColumn, "colour"), "ExtraColumns.Allow accepts unknown fields");
     }
@@ -326,7 +326,7 @@ public partial class Test : FeatureTest
             Type = Variant.Type.Dictionary,
             Schema = DataTableSchema.CreateFromDictionary(Shape(("hp", (int)Variant.Type.Int), ("name", (int)Variant.Type.String))),
         };
-        var schema = new DataTableSchema { ExtraColumns = DataTableSchema.ExtraColumnsEnum.MatchTemplate, ExtraColumnTemplate = section };
+        var schema = new DataTableSchema { ExtraColumns = DataTableSchema.ExtraColumnPolicy.MatchTemplate, ExtraColumnTemplate = section };
         var monsters = GD.Load<Ini>(Res + "monsters.ini");
         DataTableValidation result = monsters.Validate(schema);
         ExpectEqual(result.GetIssueCount(), 2, "two issues in monsters.ini");
@@ -474,7 +474,7 @@ public partial class Test : FeatureTest
         sample.AddColumn(new DataTableColumn());
         DataTableSchema schema = DataTableSchema.CreateFromResource(sample);
         Expect(schema != null, "CreateFromResource returns a schema");
-        ExpectEqual(schema.ExtraColumns, DataTableSchema.ExtraColumnsEnum.Allow, "CreateFromResource allows extra fields");
+        ExpectEqual(schema.ExtraColumns, DataTableSchema.ExtraColumnPolicy.Allow, "CreateFromResource allows extra fields");
         string[] names = schema.Columns.Select(f => (string)f.Name).ToArray();
         Expect(names.Contains("columns") && names.Contains("extra_columns") && names.Contains("file_patterns"), "one field per stored property");
         ExpectEqual(schema.GetColumn("extra_columns").Type, Variant.Type.String, "an enum is a String field (names)");

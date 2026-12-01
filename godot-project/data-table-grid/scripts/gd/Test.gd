@@ -34,7 +34,7 @@ func _run_tests() -> void:
 	expect(grid.row_numbers_visible, "row numbers visible by default")
 	expect(grid.column_titles_visible, "column titles visible by default")
 	expect(grid.column_types_visible, "column types visible by default")
-	expect(grid.select_mode == DataTableGrid.SELECT_MODE_ROWS, "SELECT_MODE_ROWS by default")
+	expect(grid.select_mode == DataTableGrid.SELECTION_KIND_ROWS, "SELECTION_KIND_ROWS by default")
 	expect(grid.sort_column == DataTableGrid.SORT_COLUMN_NONE, "unsorted by default")
 	expect(grid.sort_order == DataTable.SORT_ORDER_ASCENDING, "ascending by default")
 	expect(DataTableGrid.SORT_COLUMN_NONE == -1, "SORT_COLUMN_NONE is -1")
@@ -69,13 +69,13 @@ func _run_tests() -> void:
 	expect(grid.is_row_selected(5), "its row is selected")
 	grid.select_row(7, false)
 	expect(grid.get_selected_rows() == PackedInt32Array([5, 7]), "rows added to the selection")
-	grid.select_mode = DataTableGrid.SELECT_MODE_CELLS
+	grid.select_mode = DataTableGrid.SELECTION_KIND_CELLS
 	grid.select_row(3)
 	expect(grid.get_selected_rows() == PackedInt32Array([3]), "cells mode selects the cells of row 3")
 	grid.deselect_all()
 	expect(grid.get_selected_rows().is_empty(), "nothing selected")
 	expect(changes[0] >= 4, "selection_changed emitted")
-	grid.select_mode = DataTableGrid.SELECT_MODE_ROWS
+	grid.select_mode = DataTableGrid.SELECTION_KIND_ROWS
 
 	# Selection follows inserted and removed rows.
 	grid.select_row(10)

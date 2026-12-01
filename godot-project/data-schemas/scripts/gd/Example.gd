@@ -59,7 +59,7 @@ func _validate_ini() -> void:
 	section.type = TYPE_DICTIONARY
 	section.schema = DataTableSchema.create_from_dictionary({ "hp": TYPE_INT, "name": TYPE_STRING })
 	var schema := DataTableSchema.new()
-	schema.extra_columns = DataTableSchema.EXTRA_COLUMNS_MATCH_TEMPLATE
+	schema.extra_columns = DataTableSchema.EXTRA_COLUMN_POLICY_MATCH_TEMPLATE
 	schema.extra_column_template = section
 	var result := (load("res://data-schemas/resources/monsters.ini") as INI).validate(schema)
 	for i in result.get_issue_count():
@@ -77,8 +77,8 @@ func _validate_json() -> void:
 
 func _validate_yaml() -> void:
 	var schema := DataTableSchema.create_from_dictionary({ "enemies": [{ "name": TYPE_STRING, "hp": TYPE_INT }] })
-	schema.extra_columns = DataTableSchema.EXTRA_COLUMNS_ALLOW
-	schema.get_column("enemies").element_schema.extra_columns = DataTableSchema.EXTRA_COLUMNS_ALLOW
+	schema.extra_columns = DataTableSchema.EXTRA_COLUMN_POLICY_ALLOW
+	schema.get_column("enemies").element_schema.extra_columns = DataTableSchema.EXTRA_COLUMN_POLICY_ALLOW
 	var options := DataTableValidationOptions.new()
 	var result := (load("res://yaml/resources/enemies.yaml") as YAML).validate(schema, options)
 	print("enemies.yaml valid: ", result.is_valid())

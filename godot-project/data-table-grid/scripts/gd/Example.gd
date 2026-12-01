@@ -38,7 +38,7 @@ func _ready() -> void:
 	print("Knight hp stays: ", table.get_cell(1, 1))
 
 	# Selection in table rows.
-	grid.select_mode = DataTableGrid.SELECT_MODE_ROWS
+	grid.select_mode = DataTableGrid.SELECTION_KIND_ROWS
 	grid.select_row(0)
 	grid.select_row(2, false)
 	print("Selected rows: ", grid.get_selected_rows())

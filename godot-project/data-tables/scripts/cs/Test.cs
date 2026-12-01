@@ -149,14 +149,14 @@ public partial class Test : FeatureTest
         grid.Table = table;
         AddChild(grid);
 
-        ExpectEqual(grid.ColumnEdit, DataTableGrid.ColumnEditEnum.Resize, "only resizing by default");
-        Expect(!grid.ApplyColumnEdit(1, DataTableGrid.ColumnAction.Rename, "title"), "rename refused without ColumnEditEnum.Rename");
-        grid.ColumnEdit = DataTableGrid.ColumnEditEnum.Rename | DataTableGrid.ColumnEditEnum.Retype;
+        ExpectEqual(grid.ColumnEdit, DataTableGrid.ColumnPermission.Resize, "only resizing by default");
+        Expect(!grid.ApplyColumnEdit(1, DataTableGrid.ColumnAction.Rename, "title"), "rename refused without ColumnPermission.Rename");
+        grid.ColumnEdit = DataTableGrid.ColumnPermission.Rename | DataTableGrid.ColumnPermission.Retype;
         Expect(grid.ApplyColumnEdit(1, DataTableGrid.ColumnAction.Rename, "title"), "rename applies");
         ExpectEqual(table.GetColumnName(1).ToString(), "title", "rename changes the table");
         Expect(!grid.ApplyColumnEdit(1, DataTableGrid.ColumnAction.Rename, "id"), "a name the table has is refused");
         Expect(!grid.ApplyColumnEdit(1, DataTableGrid.ColumnAction.Rename, ""), "an empty name is refused");
-        Expect(!grid.ApplyColumnEdit(2, DataTableGrid.ColumnAction.Insert), "insert needs ColumnEditEnum.Structure");
+        Expect(!grid.ApplyColumnEdit(2, DataTableGrid.ColumnAction.Insert), "insert needs ColumnPermission.Structure");
         Expect(grid.ApplyColumnEdit(2, DataTableGrid.ColumnAction.Retype, (long)Variant.Type.String), "retype applies");
         ExpectEqual(table.GetColumnType(2), Variant.Type.String, "retype changes the table");
         Expect(!grid.ApplyColumnEdit(2, DataTableGrid.ColumnAction.Retype, (long)Variant.Type.String), "the same type is refused");
@@ -169,9 +169,9 @@ public partial class Test : FeatureTest
         grid.FilterText = "";
         ExpectEqual(grid.GetShownRowCount(), 3, "an empty filter shows every row again");
 
-        grid.SelectMode = DataTableGrid.SelectModeEnum.None;
-        ExpectEqual(grid.SelectMode, DataTableGrid.SelectModeEnum.None, "SelectModeEnum.None set");
-        grid.SelectMode = DataTableGrid.SelectModeEnum.Rows;
+        grid.SelectMode = DataTableGrid.SelectionKind.None;
+        ExpectEqual(grid.SelectMode, DataTableGrid.SelectionKind.None, "SelectionKind.None set");
+        grid.SelectMode = DataTableGrid.SelectionKind.Rows;
 
         table.AddColumn("rank", Variant.Type.String);
         table.Schema.GetColumn("rank").SetEnumValues(new[] { "bronze", "silver", "gold" });
