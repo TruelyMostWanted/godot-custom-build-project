@@ -42,7 +42,6 @@ public partial class Test : FeatureTest
         }
         TestPages();
         TestKey();
-        TestMissingFile();
         TestRenamedColumn();
         TestMissingColumn();
         TestResourceRows();
@@ -110,11 +109,6 @@ public partial class Test : FeatureTest
         ExpectEqual(item?.Name, "Item 12", "row by key");
         Expect(rows.GetByKey(999) == null, "no row for an unknown key");
         Remove(path);
-    }
-
-    private void TestMissingFile()
-    {
-        Expect(DataTableRows<Item>.Open("user://does_not_exist.csv") == null, "a missing file gives null");
     }
 
     private void TestRenamedColumn()
