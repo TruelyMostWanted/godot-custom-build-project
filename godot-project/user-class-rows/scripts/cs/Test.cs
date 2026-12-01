@@ -18,6 +18,8 @@ public partial class Test : FeatureTest
         TestSetOverride();
         TestColumns();
         TestKeys();
+        TestEachInto();
+        TestColumnHooks();
         TestErrors();
         return Task.CompletedTask;
     }
@@ -163,6 +165,78 @@ public partial class Test : FeatureTest
         Expect(index.GetByKey(1).Obj == null, "GetByKey of the old key after the key changed");
         index.Rebuild();
         ExpectEqual(((ShopItemCs)index.GetByKey(40)).ItemName, "Sword", "GetByKey of the new key after Rebuild");
+    }
+
+    private void TestEachInto()
+    {
+        var items = MakeItems();
+        var schema = DataTable.CreateFromArray(items).Schema;
+        foreach (var format in Formats)
+        {
+            var path = "user://user_class_rows_cs_each." + format;
+            ExpectEqual(DataTable.SaveArray(items, path), Error.Ok, $"{format}: each: SaveArray");
+            var reader = new DataTableReader();
+            ExpectEqual(reader.Open(path, null, schema), Error.Ok, $"{format}: each: Open");
+            var flyweight = new ShopItemCs();
+            var names = new System.Collections.Generic.List<string>();
+            var levels = new System.Collections.Generic.List<int>();
+            var sameObject = true;
+            reader.ReadEachInto(flyweight, Callable.From((GodotObject item) =>
+            {
+                sameObject = sameObject && item == flyweight;
+                var row = (ShopItemCs)item;
+                names.Add(row.ItemName);
+                levels.Add(row.ItemLevel);
+                return false;
+            }));
+            Expect(string.Join(",", names) == "Sword,Plate,Elixir", $"{format}: each: names");
+            Expect(string.Join(",", levels) == "2,4,6", $"{format}: each: levels");
+            Expect(sameObject, $"{format}: each: one object for every row");
+            Expect(reader.IsEof(), $"{format}: each: at the end");
+            ExpectEqual(flyweight.ItemName, "Elixir", $"{format}: each: the object holds the last row");
+            reader.Open(path, null, schema);
+            var count = reader.ReadEachInto(flyweight, Callable.From((GodotObject item) => true));
+            ExpectEqual(count, 1L, $"{format}: each: the callback stops");
+            DirAccess.RemoveAbsolute(path);
+        }
+    }
+
+    private void TestColumnHooks()
+    {
+        var items = MakeItems();
+        var path = "user://user_class_rows_cs_columns.gdtable";
+        ExpectEqual(DataTable.SaveArray(items, path), Error.Ok, "hooks: SaveArray");
+        var reader = new DataTableReader();
+        ExpectEqual(reader.Open(path), Error.Ok, "hooks: Open");
+        var names = new System.Collections.Generic.List<string>();
+        foreach (var column in reader.GetColumns())
+        {
+            names.Add(column.Name);
+        }
+        var page = reader.ReadColumns(2);
+        ExpectEqual(page.Count, names.Count, "hooks: one array per column");
+        var idColumn = names.IndexOf("Id");
+        var nameColumn = names.IndexOf("ItemName");
+        var ids = page[idColumn].AsInt64Array();
+        Expect(ids.Length == 2 && ids[0] == 1 && ids[1] == 2, "hooks: int column is a long[]");
+        var texts = page[nameColumn].AsStringArray();
+        Expect(texts.Length == 2 && texts[0] == "Sword" && texts[1] == "Plate", "hooks: String column is a string[]");
+        ExpectEqual(reader.GetAbsentCells(idColumn).Length, 0, "hooks: no absent cells");
+        var rest = reader.ReadColumns(2);
+        ExpectEqual(rest[idColumn].AsInt64Array().Length, 1, "hooks: the next page");
+        Expect(reader.IsEof(), "hooks: at the end");
+        var table = new DataTable();
+        table.AddColumn("number", Variant.Type.Int);
+        table.AddColumn("label", Variant.Type.String);
+        ExpectEqual(table.SetColumnValues(0, new long[] { 10, 20, 30 }), Error.Ok, "hooks: SetColumnValues creates the rows");
+        ExpectEqual(table.SetColumnValues(1, new[] { "a", "", "c" }, new long[] { 2 }), Error.Ok, "hooks: SetColumnValues with an absent cell");
+        ExpectEqual(table.GetRowCount(), 3, "hooks: row count");
+        ExpectEqual((long)table.GetCell(2, 0), 30L, "hooks: cell");
+        ExpectEqual(table.HasCell(1, 1), false, "hooks: the cell is absent");
+        var absent = table.GetAbsentCells(1);
+        Expect(absent.Length == 1 && absent[0] == 2, "hooks: GetAbsentCells");
+        ExpectEqual(table.GetAbsentCells(0).Length, 0, "hooks: a column without absent cells");
+        DirAccess.RemoveAbsolute(path);
     }
 
     private void TestErrors()

@@ -11,6 +11,8 @@ func _run_tests() -> void:
 	_test_set_override()
 	_test_columns()
 	_test_keys()
+	_test_each_into()
+	_test_column_hooks()
 	_test_errors()
 
 
@@ -144,3 +146,67 @@ func _test_errors() -> void:
 	# Expected error: the file does not exist, the target stays as it is.
 	expect(DataTable.load_array("user://user_class_rows_missing.csv", loaded) != OK, "missing file is an error")
 	expect_equal(loaded.size(), 3, "target stays after an error")
+
+
+func _test_each_into() -> void:
+	var items := _make_items()
+	var schema := DataTable.create_from_array(items).schema
+	for format in FORMATS:
+		var path := "user://user_class_rows_each." + format
+		expect_equal(DataTable.save_array(items, path), OK, "%s: each: save_array" % format)
+		var reader := DataTableReader.new()
+		expect_equal(reader.open(path, null, schema), OK, "%s: each: open" % format)
+		var flyweight := ShopItem.new()
+		var names: Array[String] = []
+		var levels: Array[int] = []
+		var same_object := [true]
+		reader.read_each_into(flyweight, func(item: ShopItem) -> bool:
+			same_object[0] = same_object[0] and item == flyweight
+			names.append(item.item_name)
+			levels.append(item.item_level)
+			return false)
+		expect_equal(names, ["Sword", "Plate", "Elixir"] as Array[String], "%s: each: names" % format)
+		expect_equal(levels, [2, 4, 6] as Array[int], "%s: each: levels" % format)
+		expect(same_object[0], "%s: each: one object for every row" % format)
+		expect(reader.is_eof(), "%s: each: at the end" % format)
+		expect_equal(flyweight.item_name, "Elixir", "%s: each: the object holds the last row" % format)
+		# Stop after one row: the callback returns true.
+		reader.open(path, null, schema)
+		var count := reader.read_each_into(flyweight, func(_item: ShopItem) -> bool: return true)
+		expect_equal(count, 1, "%s: each: the callback stops" % format)
+		DirAccess.remove_absolute(path)
+
+
+func _test_column_hooks() -> void:
+	var items := _make_items()
+	var path := "user://user_class_rows_columns.gdtable"
+	expect_equal(DataTable.save_array(items, path), OK, "hooks: save_array")
+	var reader := DataTableReader.new()
+	expect_equal(reader.open(path), OK, "hooks: open")
+	var names: Array = []
+	for column in reader.get_columns():
+		names.append(column.name)
+	var page: Array = reader.read_columns(2)
+	expect_equal(page.size(), names.size(), "hooks: one array per column")
+	var id_column := names.find(&"id")
+	var name_column := names.find(&"item_name")
+	expect_equal(page[id_column], PackedInt64Array([1, 2]), "hooks: int column is a PackedInt64Array")
+	expect_equal(page[name_column], PackedStringArray(["Sword", "Plate"]), "hooks: String column is a PackedStringArray")
+	expect_equal(reader.get_absent_cells(id_column).size(), 0, "hooks: no absent cells")
+	var rest: Array = reader.read_columns(2)
+	expect_equal(rest[id_column], PackedInt64Array([3]), "hooks: the next page")
+	expect(reader.is_eof(), "hooks: at the end")
+	# Typed save: columns without a Dictionary per row, one cell absent.
+	var table := DataTable.new()
+	table.add_column("number", TYPE_INT)
+	table.add_column("label", TYPE_STRING)
+	expect_equal(table.set_column_values(0, PackedInt64Array([10, 20, 30])), OK, "hooks: set_column_values creates the rows")
+	expect_equal(table.set_column_values(1, PackedStringArray(["a", "", "c"]), PackedInt64Array([2])), OK, "hooks: set_column_values with an absent cell")
+	expect_equal(table.get_row_count(), 3, "hooks: row count")
+	expect_equal(table.get_cell(2, 0), 30, "hooks: cell")
+	expect_equal(table.has_cell(1, 1), false, "hooks: the cell is absent")
+	expect_equal(table.get_absent_cells(1), PackedInt64Array([2]), "hooks: get_absent_cells")
+	expect_equal(table.get_absent_cells(0).size(), 0, "hooks: a column without absent cells")
+	# Expected error: a PackedFloat64Array does not fit an int column.
+	expect(table.set_column_values(0, PackedFloat64Array([1.0, 2.0, 3.0])) != OK, "hooks: a wrong array type is an error")
+	DirAccess.remove_absolute(path)
