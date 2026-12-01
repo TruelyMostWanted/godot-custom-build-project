@@ -36,6 +36,7 @@ public partial class Test : FeatureTest
         TestPlainClassEdgeCases();
         TestTableGrid();
         TestTableContainer();
+        TestOperations();
         await TestLoadTable();
     }
 
@@ -262,6 +263,75 @@ public partial class Test : FeatureTest
         box.SetRedoEnabled(false);
 
         box.QueueFree();
+    }
+
+    private static DataTable MakeOperationTable()
+    {
+        var table = new DataTable();
+        table.AddColumn("Id", Variant.Type.Int);
+        table.AddColumn("Name", Variant.Type.String);
+        table.AddRow(new Dictionary { { "Id", 1 }, { "Name", "Archer" } });
+        table.AddRow(new Dictionary { { "Id", 2 }, { "Name", "Knight" } });
+        return table;
+    }
+
+    private void TestOperations()
+    {
+        // Apply, revert (undo) and apply again (redo) one cell edit.
+        DataTable table = MakeOperationTable();
+        int nameColumn = table.FindColumn("Name");
+        DataOperation edit = DataOperation.SetCells(new int[] { 0 }, new int[] { nameColumn }, new Array { "Scout" });
+        ExpectEqual(table.ApplyOperation(edit), Error.Ok, "ApplyOperation applies a cell edit");
+        ExpectEqual(table.GetCell(0, nameColumn).AsString(), "Scout", "the applied edit writes the cell");
+        ExpectEqual(table.RevertOperation(edit), Error.Ok, "RevertOperation undoes the edit");
+        ExpectEqual(table.GetCell(0, nameColumn).AsString(), "Archer", "revert restores the old value");
+        ExpectEqual(table.ApplyOperation(edit), Error.Ok, "ApplyOperation redoes the edit");
+        ExpectEqual(table.GetCell(0, nameColumn).AsString(), "Scout", "redo writes the value again");
+        ExpectEqual(table.ApplyOperation(edit), Error.AlreadyInUse, "an applied operation is not applied twice");
+
+        // RemoveRows and its revert keep the cells.
+        table = MakeOperationTable();
+        DataOperation remove = DataOperation.RemoveRows(new int[] { 0 });
+        ExpectEqual(table.ApplyOperation(remove), Error.Ok, "ApplyOperation removes rows");
+        ExpectEqual(table.GetRowCount(), 1, "RemoveRows removes the row");
+        ExpectEqual(table.RevertOperation(remove), Error.Ok, "RevertOperation restores the rows");
+        ExpectEqual(table.GetRowCount(), 2, "revert brings the row count back");
+        ExpectEqual(table.GetCell(0, nameColumn).AsString(), "Archer", "revert keeps the cells of the first row");
+        ExpectEqual(table.GetCell(1, nameColumn).AsString(), "Knight", "revert keeps the cells of the second row");
+
+        // A group is one undo step: InsertRows and SetCells revert together.
+        table = MakeOperationTable();
+        DataOperation addMage = DataOperation.InsertRows(2, new Array<Dictionary> { new Dictionary { { "Id", 3 }, { "Name", "Mage" } } });
+        DataOperation fillGuard = DataOperation.SetCells(new int[] { 0 }, new int[] { nameColumn }, new Array { "Guard" });
+        DataOperation group = DataOperation.Group(new Array<DataOperation> { addMage, fillGuard });
+        ExpectEqual(table.ApplyOperation(group), Error.Ok, "ApplyOperation applies a group");
+        ExpectEqual(table.GetRowCount(), 3, "the group inserts the row");
+        ExpectEqual(table.GetCell(0, nameColumn).AsString(), "Guard", "the group sets the cell");
+        ExpectEqual(table.RevertOperation(group), Error.Ok, "RevertOperation undoes the group");
+        ExpectEqual(table.GetRowCount(), 2, "one revert removes the inserted row");
+        ExpectEqual(table.GetCell(0, nameColumn).AsString(), "Archer", "one revert restores the cell");
+
+        // Merge joins two edits of the same cell: the first old value, the last new value.
+        table = MakeOperationTable();
+        DataOperation first = DataOperation.SetCells(new int[] { 0 }, new int[] { 0 }, new Array { 5 });
+        DataOperation next = DataOperation.SetCells(new int[] { 0 }, new int[] { 0 }, new Array { 7 });
+        ExpectEqual(table.ApplyOperation(first), Error.Ok, "ApplyOperation applies the first edit");
+        ExpectEqual(first.Merge(next), true, "Merge joins two edits of the same cell");
+        ExpectEqual(table.RevertOperation(first), Error.Ok, "RevertOperation undoes the merged edit");
+        ExpectEqual(table.GetCell(0, 0).AsInt32(), 1, "revert restores the first old value");
+        ExpectEqual(table.ApplyOperation(first), Error.Ok, "ApplyOperation redoes the merged edit");
+        ExpectEqual(table.GetCell(0, 0).AsInt32(), 7, "redo writes the last new value");
+
+        // LIFO: an older operation cannot be reverted after the row count changed.
+        table = MakeOperationTable();
+        DataOperation older = DataOperation.SetCells(new int[] { 0 }, new int[] { nameColumn }, new Array { "Scout" });
+        DataOperation newer = DataOperation.RemoveRows(new int[] { 1 });
+        ExpectEqual(table.ApplyOperation(older), Error.Ok, "ApplyOperation applies the older edit");
+        ExpectEqual(table.ApplyOperation(newer), Error.Ok, "ApplyOperation applies the newer removal");
+        ExpectEqual(table.RevertOperation(older), Error.InvalidData, "revert of an older operation after a row removal is refused");
+        ExpectEqual(table.RevertOperation(newer), Error.Ok, "the newest operation reverts first");
+        ExpectEqual(table.RevertOperation(older), Error.Ok, "the older operation reverts after the newer one");
+        ExpectEqual(table.GetCell(0, nameColumn).AsString(), "Archer", "the LIFO undo restores the cell");
     }
 
     private async Task TestLoadTable()

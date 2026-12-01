@@ -51,7 +51,7 @@ func _test_header() -> void:
 	var bytes := _make_items().to_bytes(DataTable.FORMAT_BINARY, null)
 	expect_equal(bytes.slice(0, 4).get_string_from_ascii(), "GDTB", "header magic")
 	expect_equal(bytes.decode_u16(4), 1, "header major version is 1")
-	expect_equal(bytes.decode_u16(6), 0, "header minor version is 0")
+	expect_equal(bytes.decode_u16(6), 1, "header minor version is 1 (row headers, #552)")
 
 
 func _test_version() -> void:
