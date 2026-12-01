@@ -1,12 +1,27 @@
 #include "shop_item_native.h"
 
+#include <godot_cpp/classes/data_table.hpp>
 #include <godot_cpp/core/class_db.hpp>
 
 // BIND_FIELD(Variant::INT, id) binds get_id(), set_id() and the property "id".
-#define BIND_FIELD_HINT(m_type, m_name, m_hint, m_hint_string)                              	ClassDB::bind_method(D_METHOD("get_" #m_name), &ShopItemNative::get_##m_name);          	ClassDB::bind_method(D_METHOD("set_" #m_name, "value"), &ShopItemNative::set_##m_name); 	ADD_PROPERTY(PropertyInfo(m_type, #m_name, m_hint, m_hint_string), "set_" #m_name, "get_" #m_name);
+#define BIND_FIELD_HINT(m_type, m_name, m_hint, m_hint_string)                              \
+	ClassDB::bind_method(D_METHOD("get_" #m_name), &ShopItemNative::get_##m_name);          \
+	ClassDB::bind_method(D_METHOD("set_" #m_name, "value"), &ShopItemNative::set_##m_name); \
+	ADD_PROPERTY(                                                                           \
+			PropertyInfo(m_type, #m_name, m_hint, m_hint_string),                               \
+			"set_" #m_name,                                                                     \
+			"get_" #m_name);
 #define BIND_FIELD(m_type, m_name) BIND_FIELD_HINT(m_type, m_name, PROPERTY_HINT_NONE, "")
 
+Array ShopItemNative::load_rows(const String &p_path) {
+	Array rows = Array(Array(), Variant::OBJECT, StringName("ShopItemNative"), Variant());
+	Error error = DataTable::load_array(p_path, rows);
+	ERR_FAIL_COND_V_MSG(error != OK, Array(), "load_array failed.");
+	return rows;
+}
+
 void ShopItemNative::_bind_methods() {
+	ClassDB::bind_static_method("ShopItemNative", D_METHOD("load_rows", "path"), &ShopItemNative::load_rows);
 	BIND_FIELD(Variant::INT, id)
 	BIND_FIELD(Variant::STRING, item_name)
 	BIND_FIELD(Variant::STRING, description)

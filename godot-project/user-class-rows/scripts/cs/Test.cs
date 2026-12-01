@@ -5,7 +5,7 @@ using TruelyInteractive.Checks;
 
 namespace TruelyInteractive.UserClassRows;
 
-/// <summary>Full API test of typed rows: DataTable.LoadArray() into your own classes and DataTableArrayIndex. Same tests as scripts/gd/Test.gd.</summary>
+/// <summary>Full API test of typed rows: DataTable.LoadArray() into your own classes and DataTableArrayIndex. Same tests as scripts/gd/Test.gd, except hot reload: that is GDScript-only.</summary>
 public partial class Test : FeatureTest
 {
     private static readonly string[] Formats = { "csv", "tsv", "json", "ini", "xml", "yaml", "toml", "gdtable", "sqlite" };
@@ -247,7 +247,7 @@ public partial class Test : FeatureTest
         file.StoreString("");
         file.Close();
         var loaded = MakeItems();
-        DataTable.LoadArray(path, (Godot.Collections.Array)loaded);
+        ExpectEqual(DataTable.LoadArray(path, (Godot.Collections.Array)loaded), Error.Ok, "an empty file: LoadArray");
         ExpectEqual(loaded.Count, 0, "an empty file gives no rows");
         file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
         file.StoreString("id,item_name\n");

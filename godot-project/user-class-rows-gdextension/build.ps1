@@ -6,7 +6,7 @@
     2. Builds godot-cpp and src/ with SCons into bin/.
     3. Writes user_class_rows.gdextension (not committed: without the DLL the editor would print an error for it).
 .EXAMPLE
-    ./build.ps1 -Godot P:/Projects/GitHub/truelymostwanted-godot-engine/bin/godot.windows.editor.x86_64.mono.console.exe
+    ./build.ps1 -Godot <engine>/bin/godot.windows.editor.x86_64.mono.console.exe
 #>
 param(
     [Parameter(Mandatory = $true)]

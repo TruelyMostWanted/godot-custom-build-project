@@ -19,3 +19,5 @@ Needs Python, SCons and MSVC (same as the engine build). Only GDScript scenes: t
 ## Why the array is typed at runtime
 
 `Array([], TYPE_OBJECT, &"ShopItemNative", null)` is the same as `Array[ShopItemNative]`, but no other check parses a missing class when the extension is not built. In your own project write `var items: Array[ShopItemNative] = []`.
+
+Not covered: hot reload of the native class (a C++ class is fixed until the library is rebuilt and the editor restarted). Hot reload of a GDScript class is in `user-class-rows`.

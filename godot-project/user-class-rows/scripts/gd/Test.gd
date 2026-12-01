@@ -218,7 +218,7 @@ func _test_empty() -> void:
 	var path := "user://user_class_rows_empty.csv"
 	_write_text(path, "")
 	var loaded: Array[ShopItem] = _make_items()
-	DataTable.load_array(path, loaded)
+	expect_equal(DataTable.load_array(path, loaded), OK, "an empty file: load_array")
 	expect_equal(loaded.size(), 0, "an empty file gives no rows")
 	_write_text(path, "id,item_name
 ")
@@ -230,8 +230,8 @@ func _test_empty() -> void:
 
 func _test_hot_reload() -> void:
 	var path := "user://user_class_rows_reload.csv"
-	_write_text(path, "id,bonus
-1,5
+	_write_text(path, "id
+1
 ")
 	var script := GDScript.new()
 	script.source_code = "extends Resource
@@ -242,7 +242,10 @@ func _test_hot_reload() -> void:
 	expect_equal(DataTable.load_array(path, first), OK, "reload: load_array with the first version")
 	expect_equal(first[0].id, 1, "reload: id with the first version")
 	expect_equal(first[0].get("bonus"), null, "reload: the new property is not there yet")
-	# A script cannot reload while instances exist: free the first rows. The warning above (no column "bonus" property) is expected.
+	_write_text(path, "id,bonus
+1,5
+")
+	# A script cannot reload while instances exist: free the first rows.
 	first.clear()
 	script.source_code = "extends Resource
 @export var id: int

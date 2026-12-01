@@ -15,6 +15,8 @@ func _run_tests() -> void:
 	_test_setter()
 	_test_columns()
 	_test_empty()
+	_test_errors()
+	_test_load_rows()
 	_test_keys()
 
 
@@ -130,7 +132,7 @@ func _test_empty() -> void:
 	var path := "user://native_rows_empty.csv"
 	_write_text(path, "")
 	var loaded := _make_items()
-	DataTable.load_array(path, loaded)
+	expect_equal(DataTable.load_array(path, loaded), OK, "an empty file: load_array")
 	expect_equal(loaded.size(), 0, "an empty file gives no rows")
 	_write_text(path, "id,item_name\n")
 	loaded = _make_items()
@@ -145,3 +147,31 @@ func _test_keys() -> void:
 	expect_equal(index.get_by_key(2).item_name, "Plate", "get_by_key with an int")
 	expect_equal(index.get_by_key("3").item_name, "Elixir", "get_by_key with text")
 	expect_equal(index.get_by_key(9), null, "get_by_key of a missing key")
+
+
+func _test_errors() -> void:
+	var path := "user://native_rows_errors.csv"
+	# Expected errors: each load_array() below prints an ERROR and leaves the target as it is.
+	var loaded := _make_items()
+	expect(DataTable.load_array("user://native_rows_missing.csv", loaded) != OK, "missing file is an error")
+	expect_equal(loaded.size(), 3, "target stays after a missing file")
+	_write_text(path, "id,item_name
+abc,Sword
+")
+	loaded = _new_array()
+	expect(DataTable.load_array(path, loaded) != OK or loaded[0].id == 0, "a text in an int column is an error or 0")
+	var unknown := Array([], TYPE_OBJECT, &"NoSuchClass", null)
+	expect(DataTable.load_array(path, unknown) != OK, "an unknown class is an error")
+	DirAccess.remove_absolute(path)
+
+
+# The C++ helper ShopItemNative.load_rows() calls DataTable::load_array() through godot-cpp.
+func _test_load_rows() -> void:
+	var path := "user://native_rows_helper.csv"
+	_write_text(path, "id,item_name
+5,Bow
+")
+	var rows: Array = ClassDB.class_call_static(CLASS, &"load_rows", path)
+	expect_equal(rows.size(), 1, "load_rows from C++: row count")
+	expect_equal(rows[0].item_name, "Bow", "load_rows from C++: item_name")
+	DirAccess.remove_absolute(path)
