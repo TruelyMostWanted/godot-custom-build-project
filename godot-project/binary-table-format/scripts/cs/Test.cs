@@ -61,7 +61,7 @@ public partial class Test : FeatureTest
         byte[] bytes = MakeItems().ToBytes(DataTable.Format.Binary, null);
         ExpectEqual(System.Text.Encoding.ASCII.GetString(bytes, 0, 4), "GDTB", "header magic");
         ExpectEqual(System.BitConverter.ToUInt16(bytes, 4), (ushort)1, "header major version is 1");
-        ExpectEqual(System.BitConverter.ToUInt16(bytes, 6), (ushort)0, "header minor version is 0");
+        ExpectEqual(System.BitConverter.ToUInt16(bytes, 6), (ushort)1, "header minor version is 1 (row headers, #552)");
     }
 
     private void TestVersion()
