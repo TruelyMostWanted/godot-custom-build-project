@@ -47,6 +47,13 @@ public partial class Example : Node
         grid.SelectRow(2, false);
         GD.Print("Selected rows: ", string.Join(", ", grid.GetSelectedRows()));
 
+        // Page the view: two rows per page, the second page. The selection stays in table rows.
+        grid.RowLimit = 2;
+        grid.RowOffset = 2;
+        GD.Print("Rows in the view: ", grid.GetShownRowCount(), ", selected: ", grid.GetSelectedRowCount());
+        grid.RowLimit = 0;
+        grid.RowOffset = 0;
+
         // Requests: the grid asks, the owner removes.
         grid.RowsRemovalRequested += rows => table.RemoveRows(rows[0], rows.Length);
         grid.EmitSignal(DataTableGrid.SignalName.RowsRemovalRequested, new int[] { 2 });

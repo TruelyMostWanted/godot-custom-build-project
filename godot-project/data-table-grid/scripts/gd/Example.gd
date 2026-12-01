@@ -43,6 +43,13 @@ func _ready() -> void:
 	grid.select_row(2, false)
 	print("Selected rows: ", grid.get_selected_rows())
 
+	# Page the view: two rows per page, the second page. The selection stays in table rows.
+	grid.row_limit = 2
+	grid.row_offset = 2
+	print("Rows in the view: ", grid.get_shown_row_count(), ", selected: ", grid.get_selected_row_count())
+	grid.row_limit = 0
+	grid.row_offset = 0
+
 	# Requests: the grid asks, the owner removes.
 	grid.rows_removal_requested.connect(_on_rows_removal_requested.bind(table))
 	grid.rows_removal_requested.emit(PackedInt32Array([2]))

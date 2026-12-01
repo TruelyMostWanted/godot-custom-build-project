@@ -21,7 +21,7 @@ public partial class Test : FeatureTest
         return table;
     }
 
-    protected override Task RunTests()
+    protected override async Task RunTests()
     {
         var table = MakeTable(1000);
         var grid = new DataTableGrid();
@@ -133,6 +133,61 @@ public partial class Test : FeatureTest
         Rect2 rect = grid.GetCellRect(990, 1);
         Expect(rect.Position.Y >= 0 && rect.End.Y <= grid.Size.Y, "row 990 scrolled into view");
 
+        // Paging: row_offset and row_limit show a page of the sorted, filtered view.
+        grid.DeselectAll();
+        int pageChanges = 0;
+        grid.RowRangeChanged += () => pageChanges++;
+        Expect(grid.RowOffset == 0 && grid.RowLimit == 0, "no paging by default");
+        grid.RowLimit = 100;
+        grid.RowOffset = 200;
+        Expect(pageChanges == 2, "row_range_changed per change");
+        Expect(grid.GetShownRowCount() == 1000, "paging keeps every row in the view");
+        var pageTop = grid.GetCellRect(200, 1);
+        Expect(pageTop.Position.Y < grid.GetCellRect(201, 1).Position.Y && pageTop.Position.Y < 100f, "the first row of the page is at the top");
+        grid.EnsureCellVisible(5, 1);
+        Expect(grid.RowOffset == 0, "EnsureCellVisible shows the page of the row");
+        grid.SortColumn = 0;
+        grid.RowOffset = 300;
+        Expect(grid.GetTableRow(300) == 699, "a page is a window of the sorted order");
+        grid.SortColumn = DataTableGrid.SortColumnNone;
+        grid.RowOffset = 0;
+        grid.SelectRow(3);
+        grid.SelectRow(950, false);
+        grid.RowOffset = 100;
+        Expect(grid.GetSelectedRowCount() == 2, "the selection stays in table rows across pages");
+        int[] pageRows = grid.GetSelectedRows();
+        Expect(pageRows.Length == 2 && pageRows[0] == 3 && pageRows[1] == 950, "and lists them");
+        grid.RowLimit = 0;
+        grid.RowOffset = 0;
+        grid.DeselectAll();
+
+        // Select all and paging at 100,000 rows: the count and a page step do not depend on the row count.
+        var big = new DataTable();
+        big.AddColumn("id", Variant.Type.Int);
+        var bigRows = new Godot.Collections.Array<Dictionary>();
+        for (int i = 0; i < 100000; i++)
+        {
+            bigRows.Add(new Dictionary { { "id", i } });
+        }
+        big.AddRows(bigRows);
+        var bigGrid = new DataTableGrid { Size = new Vector2(400, 300), Table = big };
+        AddChild(bigGrid);
+        bigGrid.GrabFocus();
+        Input.ParseInputEvent(new InputEventKey { Keycode = Key.A, CtrlPressed = true, Pressed = true });
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        ulong started = Time.GetTicksUsec();
+        int selectedCount = bigGrid.GetSelectedRowCount();
+        ulong countUsec = Time.GetTicksUsec() - started;
+        Expect(selectedCount == 100000, "Ctrl+A selects all 100,000 rows");
+        Expect(countUsec < 1000, $"GetSelectedRowCount takes under 1 ms ({countUsec} us)");
+        bigGrid.RowLimit = 1000;
+        started = Time.GetTicksUsec();
+        bigGrid.RowOffset = 50000;
+        ulong stepUsec = Time.GetTicksUsec() - started;
+        Expect(stepUsec < 16000, $"a page step takes under 16 ms ({stepUsec} us)");
+        Expect(bigGrid.GetSelectedRowCount() == 100000, "the selection is kept over a page step");
+        bigGrid.QueueFree();
+
         // Display options.
         grid.RowNumbersVisible = false;
         grid.ColumnTitlesVisible = false;
@@ -162,7 +217,6 @@ public partial class Test : FeatureTest
         msGrid.QueueFree();
 
         grid.QueueFree();
-        return Task.CompletedTask;
     }
 }
 
