@@ -7,7 +7,7 @@ const RES := "res://callable-server/resources/"
 
 func _ready() -> void:
 	# Register a callable under a name. Lower priority runs first.
-	var id: int = CallableServer.register(&"shop/buy", _buy, 10)
+	var id: int = CallableServer.register_callable(&"shop/buy", _buy, 10)
 	print("Registered id: ", id)
 
 	# Call the first live callable under the name.
@@ -19,11 +19,11 @@ func _ready() -> void:
 	print("call_all_named: ", results)
 
 	# Unregister by id.
-	var removed: bool = CallableServer.unregister(&"shop/buy", id)
+	var removed: bool = CallableServer.unregister_callable(&"shop/buy", id)
 	print("unregister: ", removed)
 
 	# A NamedCall resource, run from code.
-	CallableServer.register(&"shop/buy", _buy)
+	CallableServer.register_callable(&"shop/buy", _buy)
 	var buy: NamedCall = NamedCall.new()
 	buy.call_name = &"shop/buy"
 	buy.arguments = [1001, 2]

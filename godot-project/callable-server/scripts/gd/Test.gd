@@ -1,6 +1,6 @@
 extends FeatureTest
 ## Full API test of Callable Server (CallableServer, NamedCall, NamedCalls, CallableButton and the project setting).
-## Same tests as scripts/cs/Test.cs. The error check prints the expected WARNING and ERROR by design.
+## Same tests as scripts/cs/Test.cs. The error check prints the expected WARNING and ERRORs (also empty name, null and duplicate callables) by design.
 
 var _executed: Array[String] = []
 var _last_source: Object = null
@@ -37,14 +37,14 @@ func _add(a: int, b: int) -> int:
 
 
 func _test_register_and_priority() -> void:
-	CallableServer.register(&"test/order", _tag.bind("p5"), 5)
-	CallableServer.register(&"test/order", _tag.bind("p0a"))
-	CallableServer.register(&"test/order", _tag.bind("p0b"), 0)
-	CallableServer.register(&"test/order", _tag.bind("p-1"), -1)
+	CallableServer.register_callable(&"test/order", (func() -> String: return _tag("p5")), 5)
+	CallableServer.register_callable(&"test/order", (func() -> String: return _tag("p0a")))
+	CallableServer.register_callable(&"test/order", (func() -> String: return _tag("p0b")), 0)
+	CallableServer.register_callable(&"test/order", (func() -> String: return _tag("p-1")), -1)
 	var all: Array = CallableServer.call_all_named(&"test/order")
 	expect_equal(all, ["p-1", "p0a", "p0b", "p5"], "call_all_named runs by priority, ties in registration order")
 	expect_equal(CallableServer.call_named(&"test/order"), "p-1", "call_named runs only the first callable")
-	expect(CallableServer.register(&"test/ok", _tag.bind("x")) > 0, "register returns an id above 0")
+	expect(CallableServer.register_callable(&"test/ok", _tag.bind("x")) > 0, "register returns an id above 0")
 
 
 func _test_names_and_callables() -> void:
@@ -60,17 +60,17 @@ func _test_names_and_callables() -> void:
 
 
 func _test_unregister() -> void:
-	var lambda_id: int = CallableServer.register(&"test/lambda", func() -> String: return "lambda")
-	expect(CallableServer.unregister(&"test/lambda", lambda_id), "unregister by id removes a lambda")
-	expect(not CallableServer.unregister(&"test/lambda", lambda_id), "unregister returns false for a removed id")
+	var lambda_id: int = CallableServer.register_callable(&"test/lambda", func() -> String: return "lambda")
+	expect(CallableServer.unregister_callable(&"test/lambda", lambda_id), "unregister by id removes a lambda")
+	expect(not CallableServer.unregister_callable(&"test/lambda", lambda_id), "unregister returns false for a removed id")
 	var other: Callable = _tag.bind("other")
-	CallableServer.register(&"test/by_callable", other)
-	expect(CallableServer.unregister(&"test/by_callable", other), "unregister by callable removes it")
+	CallableServer.register_callable(&"test/by_callable", other)
+	expect(CallableServer.unregister_callable(&"test/by_callable", other), "unregister by callable removes it")
 	expect_equal(CallableServer.get_callables(&"test/by_callable").size(), 0, "no callable left after unregister by callable")
 	var helper: Node = Node.new()
-	CallableServer.register(&"test/all", Callable(helper, "get_class"))
-	CallableServer.register(&"test/all", Callable(helper, "get_class"))
-	CallableServer.register(&"test/all_other", _tag.bind("kept"))
+	CallableServer.register_callable(&"test/all", Callable(helper, "get_class"))
+	CallableServer.register_callable(&"test/all", Callable(helper, "get_instance_id"))
+	CallableServer.register_callable(&"test/all_other", _tag.bind("kept"))
 	expect_equal(CallableServer.unregister_all(helper), 2, "unregister_all removes the entries of one object")
 	expect_equal(CallableServer.get_callables(&"test/all_other").size(), 1, "unregister_all keeps other objects")
 	helper.free()
@@ -78,15 +78,15 @@ func _test_unregister() -> void:
 
 func _test_freed_objects() -> void:
 	var doomed: Node = Node.new()
-	CallableServer.register(&"test/freed", Callable(doomed, "get_class"))
+	CallableServer.register_callable(&"test/freed", Callable(doomed, "get_class"))
 	expect(CallableServer.has(&"test/freed"), "has is true while the object lives")
 	doomed.free()
 	expect(not CallableServer.has(&"test/freed"), "has is false after the object was freed")
 
 
 func _test_named_call_modes() -> void:
-	CallableServer.register(&"test/mode", _record.bind("m1"))
-	CallableServer.register(&"test/mode", _record.bind("m2"))
+	CallableServer.register_callable(&"test/mode", (func() -> void: _record("m1")))
+	CallableServer.register_callable(&"test/mode", (func() -> void: _record("m2")))
 	var call_all: NamedCall = NamedCall.new()
 	call_all.call_name = &"test/mode"
 	expect_equal(call_all.mode, NamedCall.CALL_ALL, "mode defaults to CALL_ALL")
@@ -102,7 +102,7 @@ func _test_named_call_modes() -> void:
 
 
 func _test_append_source() -> void:
-	CallableServer.register(&"test/source", Callable(self, "_take_source"))
+	CallableServer.register_callable(&"test/source", Callable(self, "_take_source"))
 	var sourced: NamedCall = NamedCall.new()
 	sourced.call_name = &"test/source"
 	sourced.append_source = true
@@ -124,7 +124,7 @@ func _test_named_calls() -> void:
 
 
 func _test_callable_button() -> void:
-	CallableServer.register(&"test/button", Callable(self, "_take_source"))
+	CallableServer.register_callable(&"test/button", Callable(self, "_take_source"))
 	var press: NamedCall = NamedCall.new()
 	press.call_name = &"test/button"
 	press.append_source = true
@@ -144,14 +144,14 @@ func _test_project_setting() -> void:
 
 
 func _test_expected_errors() -> void:
-	# EXPECTED ERRORS: the lines below print a WARNING (unknown name) and an ERROR (wrong argument count) by design.
+	# EXPECTED ERRORS: the lines below print a WARNING (unknown name) and ERRORs (wrong argument count, empty name, null and duplicate callable) by design.
 	# The console check classifies them as expected.
 	expect_equal(CallableServer.call_named(&"test/missing"), null, "call_named returns null for an unknown name")
 	expect_equal(CallableServer.call_all_named(&"test/missing").size(), 0, "call_all_named returns [] for an unknown name")
 	var missing: NamedCall = NamedCall.new()
 	missing.call_name = &"test/missing"
 	expect_equal(missing.run(), ERR_UNAVAILABLE, "NamedCall.run returns ERR_UNAVAILABLE for an unknown name")
-	CallableServer.register(&"test/add", Callable(self, "_add"))
+	CallableServer.register_callable(&"test/add", Callable(self, "_add"))
 	expect_equal(CallableServer.call_named(&"test/add", [1]), null, "wrong argument count returns null")
 	var wrong: NamedCall = NamedCall.new()
 	wrong.call_name = &"test/add"
@@ -161,5 +161,9 @@ func _test_expected_errors() -> void:
 	var failing: NamedCalls = NamedCalls.new()
 	failing.calls = failing_list
 	expect_equal(failing.run(), ERR_UNAVAILABLE, "NamedCalls.run returns the first error")
-	expect_equal(CallableServer.register(&"", _tag.bind("x")), 0, "register returns 0 for an empty name")
-	expect_equal(CallableServer.register(&"test/null", Callable()), 0, "register returns 0 for a null callable")
+	expect_equal(CallableServer.register_callable(&"", _tag.bind("x")), 0, "register returns 0 for an empty name")
+	expect_equal(CallableServer.register_callable(&"test/null", Callable()), 0, "register returns 0 for a null callable")
+	var twice := Callable(self, "_add")
+	CallableServer.register_callable(&"test/twice", twice)
+	expect_equal(CallableServer.register_callable(&"test/twice", twice), 0, "register returns 0 for a duplicate callable")
+	CallableServer.unregister_callable(&"test/twice", twice)

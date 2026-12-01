@@ -10,7 +10,7 @@ public partial class Example : Node
     public override void _Ready()
     {
         // Register a callable under a name. Lower priority runs first.
-        var id = CallableServer.Register("shop/buy", Callable.From<int, int, int>(Buy), 10);
+        var id = CallableServer.RegisterCallable("shop/buy", Callable.From<int, int, int>(Buy), 10);
         GD.Print("Registered id: ", id);
 
         // Call the first live callable under the name.
@@ -22,11 +22,11 @@ public partial class Example : Node
         GD.Print("call_all_named: ", results);
 
         // Unregister by id.
-        var removed = CallableServer.Unregister("shop/buy", id);
+        var removed = CallableServer.UnregisterCallable("shop/buy", id);
         GD.Print("unregister: ", removed);
 
         // A NamedCall resource, run from code.
-        CallableServer.Register("shop/buy", Callable.From<int, int, int>(Buy));
+        CallableServer.RegisterCallable("shop/buy", Callable.From<int, int, int>(Buy));
         var buy = new NamedCall { CallName = "shop/buy", Arguments = new Godot.Collections.Array { 1001, 2 } };
         GD.Print("NamedCall.run: ", buy.Run(this));
 

@@ -6,7 +6,7 @@ const COUNT: int = 100000
 
 
 func _ready() -> void:
-	CallableServer.register(&"bench/add", _add)
+	CallableServer.register_callable(&"bench/add", _add)
 	var add: Callable = _add
 	var server_start: int = Time.get_ticks_usec()
 	for _i: int in COUNT:
