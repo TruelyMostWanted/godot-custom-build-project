@@ -148,7 +148,7 @@ func _test_stringify() -> void:
 	expect(typed.contains("device=\"Speakers (USB)\""), "stringify(): Godot Variant style quotes strings")
 	expect_equal(INI.parse_string(typed), data, "Godot Variant style reads back")
 	var plain := SerializerOptions.new()
-	plain.ini_value_style = SerializerOptions.INI_VALUE_STYLE_PLAIN
+	plain.ini_value_style = SerializerOptions.INI_VALUE_SYNTAX_PLAIN
 	var plain_text: String = INI.stringify(data, plain)
 	expect(plain_text.contains("device=Speakers (USB)"), "stringify() with the Plain style: no quotes")
 	expect(plain_text.contains("mute=false"), "stringify() with the Plain style: bool")
@@ -160,7 +160,7 @@ func _test_value_styles() -> void:
 	settings.parse("[audio]\ndevice=\"Speakers\"\n")
 	expect(settings.encode_to_text().contains("device=\"Speakers\""), "Godot Variant style is the default")
 	var plain := SerializerOptions.new()
-	plain.ini_value_style = SerializerOptions.INI_VALUE_STYLE_PLAIN
+	plain.ini_value_style = SerializerOptions.INI_VALUE_SYNTAX_PLAIN
 	settings.options = plain
 	expect_equal(settings.encode_to_text(), "[audio]\ndevice=Speakers\n", "options.ini_value_style = PLAIN writes device=Speakers")
 
@@ -183,7 +183,7 @@ func _test_serialize() -> void:
 	expect(sections.contains("\n[root/items/0]\n"), "an array element is a section [root/items/0]")
 
 	var plain := SerializerOptions.new()
-	plain.ini_value_style = SerializerOptions.INI_VALUE_STYLE_PLAIN
+	plain.ini_value_style = SerializerOptions.INI_VALUE_SYNTAX_PLAIN
 	var plain_text: String = INI.serialize(sword, plain)
 	expect(plain_text.contains("\nname=Sword\n"), "Plain style: name=Sword")
 	expect(plain_text.contains("\noffset=0.5, -2.0\n"), "Plain style: offset=0.5, -2.0")

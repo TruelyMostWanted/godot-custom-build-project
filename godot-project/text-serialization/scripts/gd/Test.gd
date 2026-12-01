@@ -206,10 +206,10 @@ func _test_option_defaults() -> void:
 	expect(options.defaults == null, "defaults defaults to null")
 	expect_equal(options.csv_delimiter, ",", "csv_delimiter defaults to ','")
 	expect(options.csv_headers, "csv_headers defaults to true")
-	expect_equal(options.ini_value_style, SerializerOptions.INI_VALUE_STYLE_GODOT_VARIANT, "ini_value_style defaults to GODOT_VARIANT")
+	expect_equal(options.ini_value_style, SerializerOptions.INI_VALUE_SYNTAX_GODOT_VARIANT, "ini_value_style defaults to GODOT_VARIANT")
 	expect(options.xml_declaration, "xml_declaration defaults to true")
-	expect_equal(SerializerOptions.INI_VALUE_STYLE_PLAIN, 0, "INI_VALUE_STYLE_PLAIN is 0")
-	expect_equal(SerializerOptions.INI_VALUE_STYLE_MAX, 2, "INI_VALUE_STYLE_MAX is 2")
+	expect_equal(SerializerOptions.INI_VALUE_SYNTAX_PLAIN, 0, "INI_VALUE_SYNTAX_PLAIN is 0")
+	expect_equal(SerializerOptions.INI_VALUE_SYNTAX_MAX, 2, "INI_VALUE_SYNTAX_MAX is 2")
 	var text: String = ResourceTextSerializer.serialize(_make_sword(), ResourceTextSerializer.FORMAT_JSON, options)
 	expect_equal(text, SWORD_JSON, "new options give the same text as null (project settings)")
 
@@ -262,7 +262,7 @@ func _test_options() -> void:
 	expect_equal(from_rows.entries[0].code, "007", "csv_headers = false reads back with the same options")
 
 	options = SerializerOptions.new()
-	options.ini_value_style = SerializerOptions.INI_VALUE_STYLE_PLAIN
+	options.ini_value_style = SerializerOptions.INI_VALUE_SYNTAX_PLAIN
 	var plain: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_INI, options)
 	expect(plain.contains("name=Sword\n"), "ini_value_style PLAIN writes strings without quotes")
 	expect(plain.contains("code=\"007\""), "ini_value_style PLAIN quotes a string that looks like a number")
@@ -292,7 +292,7 @@ func _test_project_settings() -> void:
 	expect_equal(ProjectSettings.get_setting(SETTINGS + "full_precision_floats"), false, "project setting full_precision_floats")
 	expect_equal(ProjectSettings.get_setting(SETTINGS + "csv_delimiter"), ",", "project setting csv_delimiter")
 	expect_equal(ProjectSettings.get_setting(SETTINGS + "csv_headers"), true, "project setting csv_headers")
-	expect_equal(ProjectSettings.get_setting(SETTINGS + "ini_value_style"), SerializerOptions.INI_VALUE_STYLE_GODOT_VARIANT, "project setting ini_value_style")
+	expect_equal(ProjectSettings.get_setting(SETTINGS + "ini_value_style"), SerializerOptions.INI_VALUE_SYNTAX_GODOT_VARIANT, "project setting ini_value_style")
 	expect_equal(ProjectSettings.get_setting(SETTINGS + "xml_declaration"), true, "project setting xml_declaration")
 	expect(not ProjectSettings.has_setting(SETTINGS + "ini_plain_values"), "the old bool ini_plain_values is not registered")
 

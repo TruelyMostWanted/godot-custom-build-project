@@ -40,7 +40,7 @@ func _apply_settings() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 
 	var plain := SerializerOptions.new()
-	plain.ini_value_style = SerializerOptions.INI_VALUE_STYLE_PLAIN
+	plain.ini_value_style = SerializerOptions.INI_VALUE_SYNTAX_PLAIN
 	settings.options = plain
 	settings.save("user://settings.ini")
 	print(FileAccess.get_file_as_string("user://settings.ini"))
