@@ -1,5 +1,5 @@
 extends FeatureTest
-## Full API test of Audio Bus Settings: AudioBusSettingsServer, AudioBusSettings, AudioBusListSettings, AudioBusSettingsRow(s).
+## Full API test of Audio Bus Settings: AudioBusSettingsServer, AudioBusSetting, AudioBusSettings.
 ## Same tests as scripts/cs/Test.cs. The project's bus layout (resources/bus_layout.tres) has the buses Master, Music (-6 dB) and Sfx.
 
 const DIR := "user://audio-bus-settings-test-gd"
@@ -49,7 +49,7 @@ func _bus_solo(bus: StringName) -> bool:
 
 func _test_registration() -> void:
 	expect(Engine.has_singleton("AudioBusSettingsServer"), "AudioBusSettingsServer is a registered singleton")
-	expect(Engine.get_singleton("AudioBusSettingsServer") is ListSettingsServer, "AudioBusSettingsServer is a ListSettingsServer")
+	expect(Engine.get_singleton("AudioBusSettingsServer") is RecordSettingsServer, "AudioBusSettingsServer is a RecordSettingsServer")
 	expect_equal(SettingsServerManager.get_server(&"audio_bus"), AudioBusSettingsServer, "the domain is registered as audio_bus")
 	expect(AudioBusSettingsServer.is_started(), "the domain was started before the main scene")
 	expect_equal(AudioBusSettingsServer.file_path, BUSES_FILE, "bus file path")
@@ -64,36 +64,26 @@ func _test_registration() -> void:
 
 
 func _test_resources() -> void:
-	var bus := AudioBusSettings.new()
+	var bus := AudioBusSetting.new()
 	bus.bus_name = "Voice"
 	bus.volume_db = -9.0
 	bus.mute = true
 	bus.solo = true
-	expect_equal(bus.bus_name, "Voice", "AudioBusSettings.bus_name")
-	expect_equal(bus.volume_db, -9.0, "AudioBusSettings.volume_db")
-	expect(bus.mute and bus.solo, "AudioBusSettings.mute and solo")
+	expect_equal(bus.bus_name, "Voice", "AudioBusSetting.bus_name")
+	expect_equal(bus.volume_db, -9.0, "AudioBusSetting.volume_db")
+	expect(bus.mute and bus.solo, "AudioBusSetting.mute and solo")
 	bus.set_volume_linear(0.5)
-	expect(absf(bus.get_volume_linear() - 0.5) < 0.01, "AudioBusSettings volume_linear round trip")
+	expect(absf(bus.get_volume_linear() - 0.5) < 0.01, "AudioBusSetting volume_linear round trip")
 	bus.set_volume_linear(0.0)
 	expect_equal(bus.volume_db, -80.0, "linear 0.0 is -80 dB")
-	var list := AudioBusListSettings.new()
+	var list := AudioBusSettings.new()
 	list.buses.append(bus)
-	expect_equal(list.buses.size(), 1, "AudioBusListSettings.buses holds AudioBusSettings")
-	var row := AudioBusSettingsRow.new()
-	row.bus_name = "Voice"
-	row.volume_db = -9.0
-	row.mute = true
-	row.solo = true
-	expect_equal(row.bus_name, "Voice", "AudioBusSettingsRow.bus_name")
-	expect_equal(row.volume_db, -9.0, "AudioBusSettingsRow.volume_db")
-	expect(row.mute and row.solo, "AudioBusSettingsRow.mute and solo")
-	var rows := AudioBusSettingsRows.new()
-	rows.buses.append(row)
-	expect_equal(rows.buses.size(), 1, "AudioBusSettingsRows.buses holds rows")
-	var sample: AudioBusSettingsRows = load("res://audio-bus-settings/resources/bus_rows.tres")
-	expect_equal(sample.buses[0].bus_name, "Sfx", "the sample AudioBusSettingsRows loads")
-	var sample_bus: AudioBusSettings = load("res://audio-bus-settings/resources/sfx_bus.tres")
-	expect_equal(sample_bus.volume_db, -3.0, "the sample AudioBusSettings loads")
+	expect_equal(list.buses.size(), 1, "AudioBusSettings.buses holds AudioBusSetting")
+	var sample: AudioBusSettings = load("res://audio-bus-settings/resources/sample_buses.tres")
+	expect_equal(sample.buses[0].bus_name, "Sfx", "the sample AudioBusSettings loads")
+	expect_equal(sample.buses[0].volume_db, -6.0, "the sample AudioBusSetting has its volume")
+	var sample_bus: AudioBusSetting = load("res://audio-bus-settings/resources/sfx_bus.tres")
+	expect_equal(sample_bus.volume_db, -3.0, "the sample AudioBusSetting loads")
 
 
 func _test_buses() -> void:
@@ -210,17 +200,17 @@ func _test_csv() -> void:
 
 func _test_missing_bus() -> void:
 	AudioBusSettingsServer.apply_mode = SettingsServer.APPLY_MODE_MANUAL
-	var voice := AudioBusSettings.new()
+	var voice := AudioBusSetting.new()
 	voice.bus_name = "Voice"
 	voice.volume_db = -9.0
-	AudioBusSettingsServer.add_entry(voice)
+	AudioBusSettingsServer.add_record(voice)
 	AudioBusSettingsServer.apply()
 	expect_equal(AudioServer.get_bus_index(&"Voice"), -1, "a bus missing in the layout is skipped (a warning is printed)")
-	var index: int = AudioBusSettingsServer.find_entry("Voice")
+	var index: int = AudioBusSettingsServer.find_record("Voice")
 	expect(index >= 0, "the entry of a missing bus is kept")
 	expect(AudioBusSettingsServer.has_bus(&"Voice"), "has_bus is true for an entry of a missing bus")
 	expect_equal(AudioServer.get_bus_count(), 3, "no bus is created: the layout builds the buses")
-	AudioBusSettingsServer.remove_entry(index)
+	AudioBusSettingsServer.remove_record(index)
 	AudioBusSettingsServer.apply()
 	AudioBusSettingsServer.apply_mode = SettingsServer.APPLY_MODE_IMMEDIATE
 
@@ -289,7 +279,7 @@ func _test_layout_change() -> void:
 
 
 func _test_presets() -> void:
-	var preset: AudioBusListSettings = load(NIGHT_PRESET)
+	var preset: AudioBusSettings = load(NIGHT_PRESET)
 	expect_equal(preset.buses.size(), 1, "the preset resource loads")
 	AudioBusSettingsServer.set_bus_volume_db(&"Sfx", -5.0)
 	expect(AudioBusSettingsServer.is_custom(), "no preset applied: custom")

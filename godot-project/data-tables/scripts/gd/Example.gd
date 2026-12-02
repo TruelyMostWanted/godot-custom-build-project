@@ -100,7 +100,7 @@ func _ready() -> void:
 	print(weapons.to_text(DataTable.FORMAT_JSON))
 
 	# Share the columns between tables.
-	var shared := DataTableSchema.create_from_dictionary({ "id": TYPE_INT, "name": TYPE_STRING })
+	var shared := DataTableSchema.create_from_data({ "id": TYPE_INT, "name": TYPE_STRING })
 	var heroes := DataTable.new()
 	heroes.schema = shared
 	var villains := DataTable.new()

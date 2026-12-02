@@ -55,7 +55,7 @@ public partial class Test : FeatureTest
             ["id"] = (int)Variant.Type.Int, ["name"] = (int)Variant.Type.String, ["rarity"] = (int)Variant.Type.String,
             ["hp"] = (int)Variant.Type.Int, ["code"] = (int)Variant.Type.String,
         };
-        DataTableSchema schema = DataTableSchema.CreateFromDictionary(shape);
+        DataTableSchema schema = DataTableSchema.CreateFromData(shape);
         foreach (DataTableColumn field in schema.Columns)
         {
             field.Required = field.Name == "id";
@@ -130,7 +130,7 @@ public partial class Test : FeatureTest
             DataTableValidation.IssueKind.EmptyRequired, DataTableValidation.IssueKind.DuplicateKey, DataTableValidation.IssueKind.ParseError,
             DataTableValidation.IssueKind.InvalidLocale, DataTableValidation.IssueKind.Max,
         ];
-        Expect(kinds.Select(kind => (int)kind).SequenceEqual(Enumerable.Range(0, 11)), "IssueKind values are 0 to 9, Max is 10");
+        Expect(kinds.Select(kind => (int)kind).SequenceEqual(Enumerable.Range(0, 10).Append(17)), "IssueKind values of data tables are 0 to 9, Max is 17 (Markdown kinds follow)");
         ExpectEqual((int)DataTableValidation.PositionNone, -1, "PositionNone is -1");
     }
 
@@ -281,7 +281,7 @@ public partial class Test : FeatureTest
         {
             records.Add(new Dictionary { ["id"] = "x" });
         }
-        DataTableSchema ids = DataTableSchema.CreateFromDictionary(Shape(("id", (int)Variant.Type.Int)));
+        DataTableSchema ids = DataTableSchema.CreateFromData(Shape(("id", (int)Variant.Type.Int)));
         ExpectEqual(ids.Validate(records).GetIssueCount(), 1000, "the default MaxIssues is 1000");
         options.MaxIssues = -1;
         ExpectEqual(ids.Validate(records, options).GetIssueCount(), 1500, "MaxIssues = -1 keeps all issues");
@@ -295,9 +295,9 @@ public partial class Test : FeatureTest
         Dictionary drop = Shape(("item", (int)Variant.Type.String), ("count", (int)Variant.Type.Int));
         Dictionary shape = Shape(("id", (int)Variant.Type.Int), ("name", (int)Variant.Type.String), ("stats", stats),
             ("tags", new Array { (int)Variant.Type.String }), ("drops", new Array { drop }));
-        DataTableSchema schema = DataTableSchema.CreateFromDictionary(shape);
-        ExpectEqual(schema.Columns.Count, 5, "CreateFromDictionary() makes five fields");
-        Expect(schema.GetColumn("id").Required, "CreateFromDictionary() fields are required");
+        DataTableSchema schema = DataTableSchema.CreateFromData(shape);
+        ExpectEqual(schema.Columns.Count, 5, "CreateFromData() makes five fields");
+        Expect(schema.GetColumn("id").Required, "CreateFromData() fields are required");
         ExpectEqual(schema.GetColumn("stats").Type, Variant.Type.Dictionary, "a Dictionary value is a nested schema");
         ExpectEqual(schema.GetColumn("tags").ElementType, Variant.Type.String, "an Array of a type is a list");
         Expect(schema.GetColumn("drops").ElementSchema != null, "an Array of a Dictionary is a list of records");
@@ -324,7 +324,7 @@ public partial class Test : FeatureTest
         {
             Name = "section",
             Type = Variant.Type.Dictionary,
-            Schema = DataTableSchema.CreateFromDictionary(Shape(("hp", (int)Variant.Type.Int), ("name", (int)Variant.Type.String))),
+            Schema = DataTableSchema.CreateFromData(Shape(("hp", (int)Variant.Type.Int), ("name", (int)Variant.Type.String))),
         };
         var schema = new DataTableSchema { ExtraColumns = DataTableSchema.ExtraColumnPolicy.MatchTemplate, ExtraColumnTemplate = section };
         var monsters = GD.Load<Ini>(Res + "monsters.ini");
@@ -347,7 +347,7 @@ public partial class Test : FeatureTest
     {
         var xml = new Xml();
         xml.Parse("<items><item id=\"1\"><name>Sword</name></item><item id=\"x\"/></items>");
-        DataTableSchema item = DataTableSchema.CreateFromDictionary(Shape(("id", (int)Variant.Type.Int)));
+        DataTableSchema item = DataTableSchema.CreateFromData(Shape(("id", (int)Variant.Type.Int)));
         item.AddColumn(new DataTableColumn { Name = "name" });
         var items = new DataTableColumn { Name = "item", Type = Variant.Type.Array, ElementSchema = item };
         var root = new DataTableSchema();
@@ -361,7 +361,7 @@ public partial class Test : FeatureTest
     private void TestNestedAndYaml()
     {
         Dictionary shape = Shape(("name", (int)Variant.Type.String), ("pos", Shape(("x", (int)Variant.Type.Int))), ("tags", new Array { (int)Variant.Type.String }));
-        DataTableSchema schema = DataTableSchema.CreateFromDictionary(shape);
+        DataTableSchema schema = DataTableSchema.CreateFromData(shape);
         ExpectEqual(schema.GetColumn("pos").Schema.GetColumn("x").Type, Variant.Type.Int, "a nested field type");
         var good = new Dictionary { ["name"] = "a", ["pos"] = new Dictionary { ["x"] = 1 }, ["tags"] = new Array { "t" } };
         Expect(schema.Validate(good).IsValid(), "a valid nested Dictionary");
@@ -372,7 +372,7 @@ public partial class Test : FeatureTest
         schema.RemoveColumn(0);
         ExpectEqual(schema.FindColumn("name"), -1, "RemoveColumn()");
 
-        DataTableSchema full = DataTableSchema.CreateFromDictionary(shape);
+        DataTableSchema full = DataTableSchema.CreateFromData(shape);
         var yaml = new Yaml();
         yaml.Parse("name: Hero\npos:\n  x: 1\ntags:\n  - a\n  - b\n");
         Expect(yaml.Validate(full).IsValid(), "a valid YAML document");

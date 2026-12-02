@@ -8,7 +8,7 @@ namespace TruelyInteractive.TtsPersonaSettings;
 using TtsPersonaSettings = Godot.TtsPersonaSettings;
 
 /// <summary>
-/// Full API test of TTS Persona Settings (TtsPersonaSettingsServer, TtsPersonaSettings, TtsPersonaListSettings). Same tests as scripts/gd/Test.gd.
+/// Full API test of TTS Persona Settings (TtsPersonaSettingsServer, TtsPersonaSetting, TtsPersonaSettings). Same tests as scripts/gd/Test.gd.
 /// The tests work without voices (headless, or with text to speech off): personas are stored and applied to TtsServer even when
 /// nothing can be spoken. The restart test starts the project a second time as its own process (desktop only).
 /// </summary>
@@ -56,15 +56,15 @@ public partial class Test : FeatureTest
 
     private void TestEntry()
     {
-        var entry = new TtsPersonaSettings();
-        ExpectEqual(entry.PersonaName, new StringName(""), "TtsPersonaSettings: the PersonaName is empty by default");
-        ExpectEqual(entry.Volume, 50, "TtsPersonaSettings: the default Volume is 50");
-        ExpectEqual(entry.Rate, 1.0f, "TtsPersonaSettings: the default Rate is 1");
-        ExpectEqual(entry.Pitch, 1.0f, "TtsPersonaSettings: the default Pitch is 1");
-        Expect(!entry.Default, "TtsPersonaSettings: Default is false");
-        Expect(!entry.Interrupt, "TtsPersonaSettings: Interrupt is false");
+        var entry = new TtsPersonaSetting();
+        ExpectEqual(entry.PersonaName, new StringName(""), "TtsPersonaSetting: the PersonaName is empty by default");
+        ExpectEqual(entry.Volume, 50, "TtsPersonaSetting: the default Volume is 50");
+        ExpectEqual(entry.Rate, 1.0f, "TtsPersonaSetting: the default Rate is 1");
+        ExpectEqual(entry.Pitch, 1.0f, "TtsPersonaSetting: the default Pitch is 1");
+        Expect(!entry.Default, "TtsPersonaSetting: Default is false");
+        Expect(!entry.Interrupt, "TtsPersonaSetting: Interrupt is false");
         entry.Volume = 300;
-        ExpectEqual(entry.Volume, 100, "TtsPersonaSettings: the Volume is clamped like TtsPersona");
+        ExpectEqual(entry.Volume, 100, "TtsPersonaSetting: the Volume is clamped like TtsPersona");
         entry.CopyFromPersona(MakePersona("guard", "Voice", "de", 0.8f));
         TtsPersona persona = entry.ToPersona();
         ExpectEqual(persona.PersonaName, new StringName("guard"), "ToPersona keeps the name");
@@ -162,13 +162,13 @@ public partial class Test : FeatureTest
 
     private void TestListResource()
     {
-        var list = new TtsPersonaListSettings();
-        Expect(list.Personas.Count == 0, "TtsPersonaListSettings: no personas by default");
-        var entry = new TtsPersonaSettings();
+        var list = new TtsPersonaSettings();
+        Expect(list.Personas.Count == 0, "TtsPersonaSettings: no personas by default");
+        var entry = new TtsPersonaSetting();
         entry.PersonaName = "narrator";
         list.Personas.Add(entry);
-        ExpectEqual(list.Personas.Count, 1, "TtsPersonaListSettings: Personas holds the entries");
-        Expect(TtsPersonaSettingsServer.Singleton.GetSettings() is TtsPersonaListSettings, "the settings resource is a TtsPersonaListSettings");
+        ExpectEqual(list.Personas.Count, 1, "TtsPersonaSettings: Personas holds the entries");
+        Expect(TtsPersonaSettingsServer.Singleton.GetSettings() is TtsPersonaSettings, "the settings resource is a TtsPersonaSettings");
     }
 
     private void TestRestart()

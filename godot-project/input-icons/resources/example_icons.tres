@@ -1,4 +1,4 @@
-[gd_resource type="InputIconSet" format=3]
+[gd_resource type="InputIconTheme" format=3]
 
 [ext_resource type="Texture2D" path="res://icon.svg" id="1_fsoko"]
 

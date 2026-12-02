@@ -14,7 +14,7 @@ func _ready() -> void:
 	var hp := table.find_column("hp")
 	for row in table.get_row_count():
 		print(table.get_cell(row, 0), ": ", table.get_cell(row, hp).to_int(), " hp")
-	print(table.get_row_as_dictionary(1))
+	print(table.get_row_values(1))
 	var schema := load("res://csv/resources/units_schema.tres") as DataTableSchema
 	var archer := table.get_typed_row(1, schema)
 	print(archer["hp"] + 10)

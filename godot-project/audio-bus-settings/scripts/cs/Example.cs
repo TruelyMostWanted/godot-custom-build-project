@@ -27,7 +27,7 @@ public partial class Example : Node
         AudioBusSettingsServer.Singleton.Apply();
 
         // Presets (the preset is a resource of this folder)
-        var nightMode = GD.Load<AudioBusListSettings>("res://audio-bus-settings/resources/night_mode_preset.tres");
+        var nightMode = GD.Load<Godot.AudioBusSettings>("res://audio-bus-settings/resources/night_mode_preset.tres");
         AudioBusSettingsServer.ApplyPreset(nightMode);
         GD.Print(AudioBusSettingsServer.GetBusVolumeDb("Music")); // -18
         GD.Print(AudioBusSettingsServer.GetCurrentPreset() == nightMode); // True

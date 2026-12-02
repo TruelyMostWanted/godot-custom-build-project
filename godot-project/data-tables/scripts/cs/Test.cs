@@ -631,7 +631,7 @@ public partial class Test : FeatureTest
         ExpectEqual(table.GetColumnCount(), 4, "a field added to the schema adds a column");
         table.Schema.RemoveColumn(1);
         ExpectEqual(table.GetColumnName(1).ToString(), "hp", "a field removed from the schema removes its column");
-        DataTableSchema shared = DataTableSchema.CreateFromDictionary(new Dictionary { { "hp", (int)Variant.Type.Int }, { "id", (int)Variant.Type.Int } });
+        DataTableSchema shared = DataTableSchema.CreateFromData(new Dictionary { { "hp", (int)Variant.Type.Int }, { "id", (int)Variant.Type.Int } });
         table.Schema = shared;
         ExpectEqual(table.GetCell(0, 0).AsInt32(), 40, "a new schema keeps cells of fields with the same name");
         var other = new DataTable();
@@ -724,7 +724,7 @@ public partial class Test : FeatureTest
         DataTable hinted = DataTable.LoadTable("user://data_tables_formats.csv");
         ExpectEqual(hinted.GetRowCount(), 2, "LoadTable reads a CSV without a schema");
         DirAccess.RemoveAbsolute("user://data_tables_formats.csv");
-        DataTableSchema schema = DataTableSchema.CreateFromDictionary(new Dictionary { { "id", (int)Variant.Type.Int }, { "hp", (int)Variant.Type.Int } });
+        DataTableSchema schema = DataTableSchema.CreateFromData(new Dictionary { { "id", (int)Variant.Type.Int }, { "hp", (int)Variant.Type.Int } });
         DataTable table = DataTable.CreateFromText("id,name,hp\n1,Archer,40\n2,Knight,\n", DataTable.Format.Csv, schema);
         ExpectEqual(table.GetColumnType(2), Variant.Type.Int, "CreateFromText takes types from the schema");
         ExpectEqual(table.GetColumnType(1), Variant.Type.String, "other CSV columns are String");

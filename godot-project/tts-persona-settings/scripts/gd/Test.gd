@@ -1,5 +1,5 @@
 extends FeatureTest
-## Full API test of TTS Persona Settings (TTSPersonaSettingsServer, TTSPersonaSettings, TTSPersonaListSettings).
+## Full API test of TTS Persona Settings (TTSPersonaSettingsServer, TTSPersonaSetting, TTSPersonaSettings).
 ## Same tests as scripts/cs/Test.cs. The tests work without voices (headless, or with text to speech off): personas
 ## are stored and applied to TTSServer even when nothing can be spoken. The restart test starts the project a second
 ## time as its own process (desktop only) and reads the personas TTSServer has before the main scene is ready.
@@ -41,15 +41,15 @@ func _make_persona(persona_name: StringName, voice: String, language: String, ra
 
 
 func _test_entry() -> void:
-	var entry := TTSPersonaSettings.new()
-	expect_equal(entry.persona_name, &"", "TTSPersonaSettings: the persona_name is empty by default")
-	expect_equal(entry.volume, 50, "TTSPersonaSettings: the default volume is 50")
-	expect_equal(entry.rate, 1.0, "TTSPersonaSettings: the default rate is 1")
-	expect_equal(entry.pitch, 1.0, "TTSPersonaSettings: the default pitch is 1")
-	expect(not entry.default, "TTSPersonaSettings: default is false")
-	expect(not entry.interrupt, "TTSPersonaSettings: interrupt is false")
+	var entry := TTSPersonaSetting.new()
+	expect_equal(entry.persona_name, &"", "TTSPersonaSetting: the persona_name is empty by default")
+	expect_equal(entry.volume, 50, "TTSPersonaSetting: the default volume is 50")
+	expect_equal(entry.rate, 1.0, "TTSPersonaSetting: the default rate is 1")
+	expect_equal(entry.pitch, 1.0, "TTSPersonaSetting: the default pitch is 1")
+	expect(not entry.default, "TTSPersonaSetting: default is false")
+	expect(not entry.interrupt, "TTSPersonaSetting: interrupt is false")
 	entry.volume = 300
-	expect_equal(entry.volume, 100, "TTSPersonaSettings: the volume is clamped like TTSPersona")
+	expect_equal(entry.volume, 100, "TTSPersonaSetting: the volume is clamped like TTSPersona")
 	entry.copy_from_persona(_make_persona(&"guard", "Voice", "de", 0.8))
 	var persona: TTSPersona = entry.to_persona()
 	expect_equal(persona.persona_name, &"guard", "to_persona keeps the name")
@@ -136,13 +136,13 @@ func _test_missing_voices() -> void:
 
 
 func _test_list_resource() -> void:
-	var list := TTSPersonaListSettings.new()
-	expect(list.personas.is_empty(), "TTSPersonaListSettings: no personas by default")
-	var entry := TTSPersonaSettings.new()
+	var list := TTSPersonaSettings.new()
+	expect(list.personas.is_empty(), "TTSPersonaSettings: no personas by default")
+	var entry := TTSPersonaSetting.new()
 	entry.persona_name = &"narrator"
 	list.personas.append(entry)
-	expect_equal(list.personas.size(), 1, "TTSPersonaListSettings: personas holds the entries")
-	expect(TTSPersonaSettingsServer.get_settings() is TTSPersonaListSettings, "the settings resource is a TTSPersonaListSettings")
+	expect_equal(list.personas.size(), 1, "TTSPersonaSettings: personas holds the entries")
+	expect(TTSPersonaSettingsServer.get_settings() is TTSPersonaSettings, "the settings resource is a TTSPersonaSettings")
 
 
 func _test_restart() -> void:

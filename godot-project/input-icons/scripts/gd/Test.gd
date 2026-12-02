@@ -1,5 +1,5 @@
 extends FeatureTest
-## Full API test of Input Icons: InputIconServer and InputIconSet. Same tests as scripts/cs/Test.cs.
+## Full API test of Input Icons: InputIconServer and InputIconTheme. Same tests as scripts/cs/Test.cs.
 ## The icons are made at runtime (solid colors, CC0): the size tells them apart.
 
 const DIR := "user://input-icons-test-gd"
@@ -51,8 +51,8 @@ func _run_tests() -> void:
 
 func _test_classes() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
-	expect(ClassDB.class_exists("InputIconSet"), "InputIconSet class exists")
-	expect(ClassDB.is_parent_class("InputIconSet", "Resource"), "InputIconSet is a Resource")
+	expect(ClassDB.class_exists("InputIconTheme"), "InputIconTheme class exists")
+	expect(ClassDB.is_parent_class("InputIconTheme", "Resource"), "InputIconTheme is a Resource")
 	expect(Engine.has_singleton("InputIconServer"), "InputIconServer singleton exists")
 	expect(ProjectSettings.has_setting("input_devices/icons/xbox"), "project setting input_devices/icons/xbox exists")
 	expect(InputIconServer.INPUT_ICON_FAMILY_AUTO == -1, "INPUT_ICON_FAMILY_AUTO is -1")
@@ -60,7 +60,7 @@ func _test_classes() -> void:
 
 
 func _test_set_lookup() -> void:
-	var icons := InputIconSet.new()
+	var icons := InputIconTheme.new()
 	var space := _make_icon(10)
 	var left := _make_icon(11)
 	var a := _make_icon(12)
@@ -94,7 +94,7 @@ func _test_set_lookup() -> void:
 
 
 func _test_text_and_inspector() -> void:
-	var icons := InputIconSet.new()
+	var icons := InputIconTheme.new()
 	var press := _make_icon(20)
 	var up := _make_icon(21)
 	var wheel := _make_icon(22)
@@ -118,12 +118,12 @@ func _test_text_and_inspector() -> void:
 
 func _test_save_load() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
-	var icons := InputIconSet.new()
+	var icons := InputIconTheme.new()
 	icons.set_key_icon(KEY_ESCAPE, _make_icon(30))
 	icons.set_joy_axis_icon(JOY_AXIS_RIGHT_X, 1.0, _make_icon(31))
-	expect(ResourceSaver.save(icons, SAVE_PATH) == OK, "InputIconSet saves as .tres")
-	var loaded := ResourceLoader.load(SAVE_PATH, "", ResourceLoader.CACHE_MODE_IGNORE) as InputIconSet
-	expect(loaded != null, "InputIconSet loads from .tres")
+	expect(ResourceSaver.save(icons, SAVE_PATH) == OK, "InputIconTheme saves as .tres")
+	var loaded := ResourceLoader.load(SAVE_PATH, "", ResourceLoader.CACHE_MODE_IGNORE) as InputIconTheme
+	expect(loaded != null, "InputIconTheme loads from .tres")
 	if loaded == null:
 		return
 	var escape := loaded.get_key_icon(KEY_ESCAPE)
@@ -133,9 +133,9 @@ func _test_save_load() -> void:
 
 
 func _test_server() -> void:
-	var keyboard := InputIconSet.new()
-	var generic := InputIconSet.new()
-	var playstation := InputIconSet.new()
+	var keyboard := InputIconTheme.new()
+	var generic := InputIconTheme.new()
+	var playstation := InputIconTheme.new()
 	var key_w := _make_icon(40)
 	var generic_a := _make_icon(41)
 	var generic_b := _make_icon(42)
@@ -149,16 +149,16 @@ func _test_server() -> void:
 
 	var changed: Array[int] = []
 	var on_changed := func(family: int) -> void: changed.append(family)
-	InputIconServer.icon_set_changed.connect(on_changed)
-	InputIconServer.set_icon_set(InputIconServer.INPUT_ICON_FAMILY_KEYBOARD_MOUSE, keyboard)
-	InputIconServer.set_icon_set(InputIconServer.INPUT_ICON_FAMILY_GENERIC_GAMEPAD, generic)
-	InputIconServer.set_icon_set(InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION, playstation)
-	expect(changed.size() == 3 and changed[2] == InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION, "icon_set_changed on set_icon_set")
+	InputIconServer.icon_theme_changed.connect(on_changed)
+	InputIconServer.set_icon_theme(InputIconServer.INPUT_ICON_FAMILY_KEYBOARD_MOUSE, keyboard)
+	InputIconServer.set_icon_theme(InputIconServer.INPUT_ICON_FAMILY_GENERIC_GAMEPAD, generic)
+	InputIconServer.set_icon_theme(InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION, playstation)
+	expect(changed.size() == 3 and changed[2] == InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION, "icon_theme_changed on set_icon_theme")
 	playstation.set_joy_button_icon(JOY_BUTTON_Y, _make_icon(45))
-	expect(changed.size() == 4, "icon_set_changed when a set is edited")
-	InputIconServer.icon_set_changed.disconnect(on_changed)
+	expect(changed.size() == 4, "icon_theme_changed when a set is edited")
+	InputIconServer.icon_theme_changed.disconnect(on_changed)
 
-	expect(InputIconServer.get_icon_set(InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION) == playstation, "get_icon_set")
+	expect(InputIconServer.get_icon_theme(InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION) == playstation, "get_icon_theme")
 	expect(InputIconServer.get_icon(_key(KEY_W)) == key_w, "keys use KEYBOARD_MOUSE")
 	expect(InputIconServer.get_event_family(_key(KEY_W)) == InputIconServer.INPUT_ICON_FAMILY_KEYBOARD_MOUSE, "family of a key")
 	expect(InputIconServer.get_icon(_joy_button(JOY_BUTTON_A), InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION) == ps_a, "specific icon of the family")
@@ -176,14 +176,14 @@ func _test_server() -> void:
 	expect(InputIconServer.get_family_for_joy_name("057e-2009-Pro Controller") == InputIconServer.INPUT_ICON_FAMILY_NINTENDO, "browser Gamepad.id")
 	expect(InputIconServer.get_family_for_joy_name("Some Pad") == InputIconServer.INPUT_ICON_FAMILY_GENERIC_GAMEPAD, "unknown name")
 
-	InputIconServer.reset_icon_set(InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION)
-	expect(not InputIconServer.has_icon_set_override(InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION), "reset_icon_set drops the override")
-	expect(InputIconServer.get_icon_set(InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION) == null, "no project setting: no set")
+	InputIconServer.reset_icon_theme(InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION)
+	expect(not InputIconServer.has_icon_theme_override(InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION), "reset_icon_theme drops the override")
+	expect(InputIconServer.get_icon_theme(InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION) == null, "no project setting: no set")
 
 
 func _reset_server() -> void:
 	for family in InputIconServer.INPUT_ICON_FAMILY_MAX:
-		InputIconServer.reset_icon_set(family)
+		InputIconServer.reset_icon_theme(family)
 	InputIconServer.gamepad_family = InputIconServer.INPUT_ICON_FAMILY_AUTO
 
 
@@ -203,18 +203,18 @@ func _test_project_settings() -> void:
 		expect(ProjectSettings.has_setting("input_devices/icons/" + family_name), "project setting input_devices/icons/%s exists" % family_name)
 	var changed: Array[int] = []
 	var on_changed := func(family: int) -> void: changed.append(family)
-	InputIconServer.icon_set_changed.connect(on_changed)
+	InputIconServer.icon_theme_changed.connect(on_changed)
 	ProjectSettings.set_setting("input_devices/icons/xbox", EXAMPLE_ICONS)
-	var xbox: InputIconSet = InputIconServer.get_icon_set(InputIconServer.INPUT_ICON_FAMILY_XBOX)
+	var xbox: InputIconTheme = InputIconServer.get_icon_theme(InputIconServer.INPUT_ICON_FAMILY_XBOX)
 	expect(xbox != null, "the set of the project setting is loaded")
-	expect(not InputIconServer.has_icon_set_override(InputIconServer.INPUT_ICON_FAMILY_XBOX), "a project set is no override")
+	expect(not InputIconServer.has_icon_theme_override(InputIconServer.INPUT_ICON_FAMILY_XBOX), "a project set is no override")
 	expect(xbox.get_key_icon(KEY_SPACE) != null, "the set of the project setting has the example icons")
 	ProjectSettings.set_setting("input_devices/icons/xbox", "")
-	InputIconServer.icon_set_changed.disconnect(on_changed)
+	InputIconServer.icon_theme_changed.disconnect(on_changed)
 
 
 func _test_example_resource() -> void:
-	var icons: InputIconSet = load(EXAMPLE_ICONS)
+	var icons: InputIconTheme = load(EXAMPLE_ICONS)
 	expect(icons.get_key_icon(KEY_ESCAPE) != null, "the example set has an Escape icon")
 	expect(icons.get_mouse_button_icon(MOUSE_BUTTON_LEFT) != null, "the example set has a left mouse button icon")
 	expect(icons.get_joy_button_icon(JOY_BUTTON_A) != null, "the example set has an A button icon")

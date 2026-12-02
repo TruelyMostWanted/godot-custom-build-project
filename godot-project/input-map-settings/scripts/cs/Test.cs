@@ -86,7 +86,7 @@ public partial class Test : FeatureTest
     private void TestRegistration()
     {
         Expect(Engine.HasSingleton("InputMapSettingsServer"), "InputMapSettingsServer is a registered singleton");
-        Expect(Server is ListSettingsServer, "InputMapSettingsServer is a ListSettingsServer");
+        Expect(Server is RecordSettingsServer, "InputMapSettingsServer is a RecordSettingsServer");
         Expect(SettingsServerManager.GetServer("input_map") == Server, "the domain is registered as input_map");
         Expect(Server.IsStarted(), "the domain was started before the main scene");
         ExpectEqual(Server.FilePath, InputMapFile, "file path");
@@ -163,23 +163,23 @@ public partial class Test : FeatureTest
         var actions = new InputMapSettingsActions();
         actions.Actions.Add(sampleAction);
         ExpectEqual(actions.Actions.Count, 1, "InputMapSettingsActions holds actions");
-        var row = GD.Load<InputMapSettingsEventRow>("res://input-map-settings/resources/settings_event_row.tres");
-        ExpectEqual(row.Input, "B", "the sample InputMapSettingsEventRow loads");
+        var row = GD.Load<InputMapSettingEvent>("res://input-map-settings/resources/settings_event_row.tres");
+        ExpectEqual(row.Input, "B", "the sample InputMapSettingEvent loads");
         ExpectEqual(row.Device, InputMapSettingsEvent.DeviceEnum.Gamepad, "the event row has a device");
         ExpectEqual(row.Index, 0, "the event row has an index");
         ExpectEqual(row.KeyMode, InputMapSettingsEvent.KeyModeEnum.Physical, "the event row has a key mode");
         ExpectEqual(row.Modifiers, "", "the event row has modifiers");
         ExpectEqual(row.DeviceId, "Any", "the event row has a DeviceId");
         Expect(Mathf.IsEqualApprox(row.Deadzone, 0.2f), "the event row has a deadzone");
-        var rows = new InputMapSettingsEventRows();
+        var rows = new InputMapSettingEvents();
         rows.Actions.Add(row);
-        ExpectEqual(rows.Actions.Count, 1, "InputMapSettingsEventRows holds rows");
-        var textRow = GD.Load<InputMapSettingsRow>("res://input-map-settings/resources/settings_row.tres");
-        ExpectEqual(textRow.Bindings, "Keyboard:W; Gamepad:B", "the sample InputMapSettingsRow loads");
+        ExpectEqual(rows.Actions.Count, 1, "InputMapSettingEvents holds rows");
+        var textRow = GD.Load<InputMapSetting>("res://input-map-settings/resources/settings_row.tres");
+        ExpectEqual(textRow.Bindings, "Keyboard:W; Gamepad:B", "the sample InputMapSetting loads");
         Expect(Mathf.IsEqualApprox(textRow.Deadzone, 0.2f), "the row has a deadzone");
-        var textRows = new InputMapSettingsRows();
+        var textRows = new Godot.InputMapSettings();
         textRows.Actions.Add(textRow);
-        ExpectEqual(textRows.Actions.Count, 1, "InputMapSettingsRows holds rows");
+        ExpectEqual(textRows.Actions.Count, 1, "InputMapSettings holds rows");
         var player = GD.Load<InputActions>("res://input-map-settings/resources/player_actions.tres");
         Expect(player.GetActionCount() > 0, "the sample InputActions loads");
         var jumpAction = GD.Load<InputAction>("res://input-map-settings/resources/jump_action.tres");
@@ -795,7 +795,7 @@ public partial class Test : FeatureTest
         const string v2Path = "user://input-map-settings-test-cs/map_v2_cs.json";
         using (var v2 = FileAccess.Open(v2Path, FileAccess.ModeFlags.Write))
         {
-            v2.StoreString("{\"$type\": \"InputMapSettingsRows\", \"metadata/settings_version\": 2, \"actions\": [{\"action\": \"jump\", \"deadzone\": 0.4, \"bindings\": \"Key:K; JoypadButton:B@2\"}]}");
+            v2.StoreString("{\"$type\": \"InputMapSettings\", \"metadata/settings_version\": 2, \"actions\": [{\"action\": \"jump\", \"deadzone\": 0.4, \"bindings\": \"Key:K; JoypadButton:B@2\"}]}");
         }
         InputMapSettingsServer.ResetAll();
         server.SetFilePath(v2Path);
@@ -818,7 +818,7 @@ public partial class Test : FeatureTest
         var server = InputMapSettingsServer.Singleton;
         InputMapSettingsServer.Rebind(Jump, PressedKey(Key.W));
         // A row of an action that a later game version no longer has.
-        server.AddEntry(new InputAction { Action = "removed", Events = InputMapSettingsServer.TextToEvents("KeyboardLabel:G") });
+        server.AddRecord(new InputAction { Action = "removed", Events = InputMapSettingsServer.TextToEvents("KeyboardLabel:G") });
         ExpectEqual(server.Save(), Error.Ok, "Save() writes the player file");
         string text = FileAccess.GetFileAsString(InputMapFile);
         Expect(text.Contains("Keyboard") && text.Contains("input_events"), "the INI file has the event fields (device Keyboard)");

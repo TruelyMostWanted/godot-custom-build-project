@@ -1,4 +1,4 @@
-[gd_resource type="AudioBusSettings" format=3]
+[gd_resource type="AudioBusSetting" format=3]
 
 [resource]
 bus_name = "Sfx"

@@ -10,7 +10,7 @@ public partial class Example : Node
     public override void _Ready()
     {
         // Create an icon set (the example uses icon.svg for every button instead of the prompt images).
-        var xbox = new InputIconSet();
+        var xbox = new InputIconTheme();
         var promptIcon = GD.Load<Texture2D>("res://icon.svg");
         xbox.SetJoyButtonIcon(JoyButton.A, promptIcon);
         xbox.SetJoyAxisIcon(JoyAxis.LeftX, -1.0f, promptIcon);
@@ -24,14 +24,14 @@ public partial class Example : Node
         GD.Print("Gamepad button icons: ", xbox.JoyButtonIcons.Keys.Count);
 
         // Register the sets in the project settings (here at runtime).
-        InputIconServer.SetIconSet(InputIconServer.InputIconFamily.Playstation, xbox);
-        GD.Print("Override: ", InputIconServer.HasIconSetOverride(InputIconServer.InputIconFamily.Playstation));
-        InputIconServer.ResetIconSet(InputIconServer.InputIconFamily.Playstation);
+        InputIconServer.SetIconTheme(InputIconServer.InputIconFamily.Playstation, xbox);
+        GD.Print("Override: ", InputIconServer.HasIconThemeOverride(InputIconServer.InputIconFamily.Playstation));
+        InputIconServer.ResetIconTheme(InputIconServer.InputIconFamily.Playstation);
 
         // Show the prompt of an action
         AddChild(_prompt);
-        InputIconServer.IconSetChanged += family => UpdatePrompt();
-        InputIconServer.SetIconSet(InputIconServer.InputIconFamily.KeyboardMouse, xbox);
+        InputIconServer.IconThemeChanged += family => UpdatePrompt();
+        InputIconServer.SetIconTheme(InputIconServer.InputIconFamily.KeyboardMouse, xbox);
         UpdatePrompt();
         GD.Print("Prompt: ", _prompt.Texture);
 
@@ -44,7 +44,7 @@ public partial class Example : Node
         var padX = new InputEventJoypadButton { ButtonIndex = JoyButton.X };
         GD.Print("Fallback icon: ", xbox.GetIcon(padX));
 
-        InputIconServer.ResetIconSet(InputIconServer.InputIconFamily.KeyboardMouse);
+        InputIconServer.ResetIconTheme(InputIconServer.InputIconFamily.KeyboardMouse);
         InputIconServer.GamepadFamily = InputIconServer.InputIconFamily.Auto;
         DirAccess.RemoveAbsolute("user://input-icons-example/xbox.tres");
         DirAccess.RemoveAbsolute("user://input-icons-example");

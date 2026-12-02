@@ -7,7 +7,7 @@ var prompt := TextureRect.new()
 
 func _ready() -> void:
 	# Create an icon set (the example uses icon.svg for every button instead of the prompt images).
-	var xbox := InputIconSet.new()
+	var xbox := InputIconTheme.new()
 	var prompt_icon: Texture2D = preload("res://icon.svg")
 	xbox.set_joy_button_icon(JOY_BUTTON_A, prompt_icon)
 	xbox.set_joy_axis_icon(JOY_AXIS_LEFT_X, -1.0, prompt_icon)
@@ -17,14 +17,14 @@ func _ready() -> void:
 	print("Gamepad button icons: ", xbox.joy_button_icons.keys())
 
 	# Register the sets in the project settings (here at runtime).
-	InputIconServer.set_icon_set(InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION, xbox)
-	print("Override: ", InputIconServer.has_icon_set_override(InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION))
-	InputIconServer.reset_icon_set(InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION)
+	InputIconServer.set_icon_theme(InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION, xbox)
+	print("Override: ", InputIconServer.has_icon_theme_override(InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION))
+	InputIconServer.reset_icon_theme(InputIconServer.INPUT_ICON_FAMILY_PLAYSTATION)
 
 	# Show the prompt of an action
 	add_child(prompt)
-	InputIconServer.icon_set_changed.connect(func(_family: int) -> void: _update_prompt())
-	InputIconServer.set_icon_set(InputIconServer.INPUT_ICON_FAMILY_KEYBOARD_MOUSE, xbox)
+	InputIconServer.icon_theme_changed.connect(func(_family: int) -> void: _update_prompt())
+	InputIconServer.set_icon_theme(InputIconServer.INPUT_ICON_FAMILY_KEYBOARD_MOUSE, xbox)
 	_update_prompt()
 	print("Prompt: ", prompt.texture)
 
@@ -38,7 +38,7 @@ func _ready() -> void:
 	pad_x.button_index = JOY_BUTTON_X
 	print("Fallback icon: ", xbox.get_icon(pad_x))
 
-	InputIconServer.reset_icon_set(InputIconServer.INPUT_ICON_FAMILY_KEYBOARD_MOUSE)
+	InputIconServer.reset_icon_theme(InputIconServer.INPUT_ICON_FAMILY_KEYBOARD_MOUSE)
 	InputIconServer.gamepad_family = InputIconServer.INPUT_ICON_FAMILY_AUTO
 	DirAccess.remove_absolute("user://input-icons-example/xbox.tres")
 	DirAccess.remove_absolute("user://input-icons-example")

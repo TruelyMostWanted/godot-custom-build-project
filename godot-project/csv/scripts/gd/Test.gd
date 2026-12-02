@@ -48,7 +48,7 @@ func _test_data_file() -> void:
 	expect_equal(units.header, PackedStringArray(["name", "class", "hp", "ranged"]), "header is the first line")
 	expect_equal(units.get_row_count(), 4, "get_row_count() without the header")
 	expect_equal(units.get_column_count(), 4, "get_column_count()")
-	expect_equal(units.get_row_as_dictionary(1), { "name": "archer", "class": "ranger", "hp": "60", "ranged": "true" }, "get_row_as_dictionary(): cells are Strings")
+	expect_equal(units.get_row_values(1), { "name": "archer", "class": "ranger", "hp": "60", "ranged": "true" }, "get_row_values(): cells are Strings")
 	expect_equal(units.data[0], PackedStringArray(["knight", "warrior", "100", "false"]), "data is an Array of PackedStringArray rows")
 
 
@@ -181,7 +181,7 @@ func _test_clipboard() -> void:
 
 
 func _test_typed() -> void:
-	var schema := DataTableSchema.create_from_dictionary({ "id": TYPE_INT, "name": TYPE_STRING, "hp": TYPE_INT })
+	var schema := DataTableSchema.create_from_data({ "id": TYPE_INT, "name": TYPE_STRING, "hp": TYPE_INT })
 	var hp_field: DataTableColumn = schema.get_column("hp")
 	hp_field.default_value = 10
 	var csv := CSV.new()

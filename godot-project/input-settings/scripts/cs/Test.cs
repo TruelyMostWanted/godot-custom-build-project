@@ -137,11 +137,11 @@ public partial class Test : FeatureTest
         ExpectEqual(InputSettingsServer.ApplyToMouseMotion(new Vector2(2, 4)), new Vector2(5, -10), "ApplyToMouseMotion: sensitivity and Y inversion");
         var motion = new InputEventMouseMotion();
         motion.ScreenRelative = new Vector2(2, 4);
-        ExpectEqual(InputSettingsServer.GetLookVector(motion), new Vector2(5, -10), "GetLookVector of a mouse motion");
-        ExpectEqual(InputSettingsServer.GetLookVector(new InputEventKey()), Vector2.Zero, "GetLookVector of a key event is zero");
+        ExpectEqual(InputSettingsServer.GetLookDirection(motion), new Vector2(5, -10), "GetLookDirection of a mouse motion");
+        ExpectEqual(InputSettingsServer.GetLookDirection(new InputEventKey()), Vector2.Zero, "GetLookDirection of a key event is zero");
         InputSettingsServer.SetSensitivity(Keyboard, 2.0f);
         InputSettingsServer.SetXInverted(Keyboard, true);
-        ExpectEqual(InputSettingsServer.ApplyToVector(Keyboard, new Vector2(1, 1)), new Vector2(-2, 2), "ApplyToVector for the keyboard");
+        ExpectEqual(InputSettingsServer.ApplyToDirection(Keyboard, new Vector2(1, 1)), new Vector2(-2, 2), "ApplyToDirection for the keyboard");
         ExpectEqual(InputSettingsServer.ApplyToStick(new Vector2(0.1f, 0.1f)), Vector2.Zero, "ApplyToStick: inside the deadzone");
         Expect(InputSettingsServer.ApplyToStick(new Vector2(0, 0.6f)).IsEqualApprox(new Vector2(0, 0.5f)), "ApplyToStick: rescaled outside the deadzone");
         InputSettingsServer.SetYInverted(Gamepad, true);

@@ -38,7 +38,7 @@ public partial class Example : Node
 
     private static void BuildInCode()
     {
-        var schema = DataTableSchema.CreateFromDictionary(new Dictionary
+        var schema = DataTableSchema.CreateFromData(new Dictionary
         {
             { "name", (int)Variant.Type.String },
             { "hp", (int)Variant.Type.Int },
@@ -68,7 +68,7 @@ public partial class Example : Node
         {
             Name = "section",
             Type = Variant.Type.Dictionary,
-            Schema = DataTableSchema.CreateFromDictionary(new Dictionary { { "hp", (int)Variant.Type.Int }, { "name", (int)Variant.Type.String } }),
+            Schema = DataTableSchema.CreateFromData(new Dictionary { { "hp", (int)Variant.Type.Int }, { "name", (int)Variant.Type.String } }),
         };
         var schema = new DataTableSchema { ExtraColumns = DataTableSchema.ExtraColumnPolicy.MatchTemplate, ExtraColumnTemplate = section };
         DataTableValidation result = GD.Load<Ini>("res://data-schemas/resources/monsters.ini").Validate(schema);
@@ -78,7 +78,7 @@ public partial class Example : Node
 
     private static void ValidateJson()
     {
-        var schema = DataTableSchema.CreateFromDictionary(new Dictionary
+        var schema = DataTableSchema.CreateFromData(new Dictionary
         {
             { "name", (int)Variant.Type.String },
             { "hp", (int)Variant.Type.Int },
@@ -94,7 +94,7 @@ public partial class Example : Node
     private static void ValidateYaml()
     {
         var enemy = new Dictionary { { "name", (int)Variant.Type.String }, { "hp", (int)Variant.Type.Int } };
-        var schema = DataTableSchema.CreateFromDictionary(new Dictionary { { "enemies", new Array { enemy } } });
+        var schema = DataTableSchema.CreateFromData(new Dictionary { { "enemies", new Array { enemy } } });
         schema.ExtraColumns = DataTableSchema.ExtraColumnPolicy.Allow;
         schema.GetColumn("enemies").ElementSchema.ExtraColumns = DataTableSchema.ExtraColumnPolicy.Allow;
         var options = new DataTableValidationOptions();
@@ -104,11 +104,11 @@ public partial class Example : Node
 
     private static void ValidateXml()
     {
-        var spawn = DataTableSchema.CreateFromDictionary(new Dictionary
+        var spawn = DataTableSchema.CreateFromData(new Dictionary
         {
             { "enemy", (int)Variant.Type.String }, { "x", (int)Variant.Type.Int }, { "y", (int)Variant.Type.Int },
         });
-        var level = DataTableSchema.CreateFromDictionary(new Dictionary
+        var level = DataTableSchema.CreateFromData(new Dictionary
         {
             { "name", (int)Variant.Type.String }, { "time", (int)Variant.Type.Int }, { "music", (int)Variant.Type.String },
         });

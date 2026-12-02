@@ -33,7 +33,7 @@ func _using_the_api() -> void:
 
 
 func _build_in_code() -> void:
-	var schema := DataTableSchema.create_from_dictionary({ "name": TYPE_STRING, "hp": TYPE_INT, "ranged": TYPE_BOOL })
+	var schema := DataTableSchema.create_from_data({ "name": TYPE_STRING, "hp": TYPE_INT, "ranged": TYPE_BOOL })
 	schema.get_column("name").unique = true
 	schema.get_column("hp").set_range(1, 200)
 	var unit_class := DataTableColumn.new()
@@ -57,7 +57,7 @@ func _validate_ini() -> void:
 	var section := DataTableColumn.new()
 	section.name = &"section"
 	section.type = TYPE_DICTIONARY
-	section.schema = DataTableSchema.create_from_dictionary({ "hp": TYPE_INT, "name": TYPE_STRING })
+	section.schema = DataTableSchema.create_from_data({ "hp": TYPE_INT, "name": TYPE_STRING })
 	var schema := DataTableSchema.new()
 	schema.extra_columns = DataTableSchema.EXTRA_COLUMN_POLICY_MATCH_TEMPLATE
 	schema.extra_column_template = section
@@ -67,7 +67,7 @@ func _validate_ini() -> void:
 
 
 func _validate_json() -> void:
-	var schema := DataTableSchema.create_from_dictionary({ "name": TYPE_STRING, "hp": TYPE_INT, "drops": [TYPE_STRING] })
+	var schema := DataTableSchema.create_from_data({ "name": TYPE_STRING, "hp": TYPE_INT, "drops": [TYPE_STRING] })
 	var text := FileAccess.get_file_as_string("res://json/resources/enemies.json")
 	var result := schema.validate(JSON.parse_string(text)["enemies"])
 	result.resolve_lines(text)
@@ -76,7 +76,7 @@ func _validate_json() -> void:
 
 
 func _validate_yaml() -> void:
-	var schema := DataTableSchema.create_from_dictionary({ "enemies": [{ "name": TYPE_STRING, "hp": TYPE_INT }] })
+	var schema := DataTableSchema.create_from_data({ "enemies": [{ "name": TYPE_STRING, "hp": TYPE_INT }] })
 	schema.extra_columns = DataTableSchema.EXTRA_COLUMN_POLICY_ALLOW
 	schema.get_column("enemies").element_schema.extra_columns = DataTableSchema.EXTRA_COLUMN_POLICY_ALLOW
 	var options := DataTableValidationOptions.new()
@@ -85,12 +85,12 @@ func _validate_yaml() -> void:
 
 
 func _validate_xml() -> void:
-	var spawn := DataTableSchema.create_from_dictionary({ "enemy": TYPE_STRING, "x": TYPE_INT, "y": TYPE_INT })
+	var spawn := DataTableSchema.create_from_data({ "enemy": TYPE_STRING, "x": TYPE_INT, "y": TYPE_INT })
 	var spawns := DataTableColumn.new()
 	spawns.name = &"spawn"
 	spawns.type = TYPE_ARRAY
 	spawns.element_schema = spawn
-	var level := DataTableSchema.create_from_dictionary({ "name": TYPE_STRING, "time": TYPE_INT, "music": TYPE_STRING })
+	var level := DataTableSchema.create_from_data({ "name": TYPE_STRING, "time": TYPE_INT, "music": TYPE_STRING })
 	level.add_column(spawns)
 	var result := (load("res://xml/resources/level.xml") as XML).validate(level)
 	print("level.xml valid: ", result.is_valid())

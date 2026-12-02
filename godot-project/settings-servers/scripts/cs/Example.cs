@@ -76,15 +76,15 @@ public partial class Example : Node
         _game.ClearSessionOverride("Difficulty");
 
         // Write a list domain.
-        var voices = GD.Load<GDScript>("res://settings-servers/scripts/gd/test_list_domain.gd").New().As<ListSettingsServer>();
+        var voices = GD.Load<GDScript>("res://settings-servers/scripts/gd/test_list_domain.gd").New().As<RecordSettingsServer>();
         voices.FilePath = "user://settings-servers-example/voices.ini";
         SettingsServerManager.RegisterServer(voices);
         var guard = GD.Load<GDScript>("res://settings-servers/scripts/gd/test_list_entry.gd").New().As<Resource>();
         guard.Set("entry_name", "guard");
-        voices.AddEntry(guard);
-        int index = voices.FindEntry("guard");
-        voices.SetEntryValue(index, "level", 7);
-        GD.Print("Guard level: ", voices.GetEntryValue(index, "level"));
+        voices.AddRecord(guard);
+        int index = voices.FindRecord("guard");
+        voices.SetRecordValue(index, "level", 7);
+        GD.Print("Guard level: ", voices.GetRecordValue(index, "level"));
 
         voices.Free();
         game.Free();
