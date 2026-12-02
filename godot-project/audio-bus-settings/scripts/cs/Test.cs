@@ -229,14 +229,14 @@ public partial class Test : FeatureTest
         var voice = new Godot.AudioBusSetting();
         voice.BusName = "Voice";
         voice.VolumeDb = -9.0f;
-        Server.AddEntry(voice);
+        Server.AddRecord(voice);
         Server.Apply();
         ExpectEqual(AudioServer.GetBusIndex("Voice"), -1, "a bus missing in the layout is skipped (a warning is printed)");
-        int index = Server.FindEntry("Voice");
+        int index = Server.FindRecord("Voice");
         Expect(index >= 0, "the entry of a missing bus is kept");
         Expect(AudioBusSettingsServer.HasBus("Voice"), "HasBus is true for an entry of a missing bus");
         ExpectEqual(AudioServer.BusCount, 3, "no bus is created: the layout builds the buses");
-        Server.RemoveEntry(index);
+        Server.RemoveRecord(index);
         Server.Apply();
         Server.ApplyMode = SettingsServer.ApplyModeEnum.Immediate;
     }

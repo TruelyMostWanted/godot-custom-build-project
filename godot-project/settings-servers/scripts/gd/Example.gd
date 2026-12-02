@@ -77,10 +77,10 @@ func _ready() -> void:
 	SettingsServerManager.register_server(voices)
 	var guard := SettingsServersTestEntry.new()
 	guard.entry_name = "guard"
-	voices.add_entry(guard)
-	var index: int = voices.find_entry("guard")
-	voices.set_entry_value(index, "level", 7)
-	print("Guard level: ", voices.get_entry_value(index, "level"))
+	voices.add_record(guard)
+	var index: int = voices.find_record("guard")
+	voices.set_record_value(index, "level", 7)
+	print("Guard level: ", voices.get_record_value(index, "level"))
 
 	voices.free()
 	game.free()

@@ -494,11 +494,11 @@ public partial class Test : FeatureTest
         RecordSettingsServer duplicate = NewList();
         ExpectEqual(SettingsServerManager.RegisterServer(duplicate), Error.AlreadyExists, "RegisterServer rejects a taken domain");
         duplicate.Free();
-        list.AddEntry(NewEntry("a", 1));
+        list.AddRecord(NewEntry("a", 1));
         Expect(SettingsServerManager.HasDirtyServers(), "HasDirtyServers is true with a pending entry");
         SettingsServerManager.RevertAll();
         Expect(!SettingsServerManager.HasDirtyServers(), "RevertAll drops pending changes");
-        list.AddEntry(NewEntry("a", 1));
+        list.AddRecord(NewEntry("a", 1));
         ExpectEqual(SettingsServerManager.ApplyAll(), Error.Ok, "ApplyAll");
         ExpectEqual(SettingsServerManager.SaveAll(), Error.Ok, "SaveAll");
         Expect(FileAccess.FileExists(list.FilePath), "SaveAll wrote the file of the list domain");
@@ -506,9 +506,9 @@ public partial class Test : FeatureTest
         list.Apply();
         ExpectEqual(SettingsServerManager.LoadAll(), Error.Ok, "LoadAll");
         SettingsServerManager.ApplyAll();
-        ExpectEqual(list.GetEntryCount(), 1, "LoadAll read the saved entry");
+        ExpectEqual(list.GetRecordCount(), 1, "LoadAll read the saved entry");
         SettingsServerManager.ResetAllToDefaults();
-        ExpectEqual(list.GetEntryCount(), 0, "ResetAllToDefaults goes back to the defaults");
+        ExpectEqual(list.GetRecordCount(), 0, "ResetAllToDefaults goes back to the defaults");
         SettingsServerManager.UnregisterServer("test_list");
         Expect(!SettingsServerManager.HasServer("test_list"), "UnregisterServer removes the server");
         ExpectEqual(Events(), "server_registered test_list; server_unregistered test_list", "ServerRegistered and ServerUnregistered carry the domain");
@@ -520,36 +520,36 @@ public partial class Test : FeatureTest
     private void TestListDomain()
     {
         RecordSettingsServer list = NewList();
-        ExpectEqual(list.GetEntryKey().ToString(), "entry_name", "GetEntryKey returns the key property");
+        ExpectEqual(list.GetRecordKey().ToString(), "entry_name", "GetRecordKey returns the key property");
         ExpectEqual(list.GetRecordsProperty().ToString(), "entries", "GetRecordsProperty is the first Array property");
-        list.AddEntry(NewEntry("a", 1));
-        list.AddEntry(NewEntry("b", 2));
-        list.AddEntry(NewEntry("c", 3));
-        list.AddEntry(NewEntry("first", 4), 0);
-        ExpectEqual(list.GetEntryCount(), 4, "AddEntry adds at the end and at an index");
-        ExpectEqual(list.GetEntryValue(0, "entry_name").AsString(), "first", "AddEntry at index 0 inserts first");
-        list.RemoveEntry(0);
-        list.MoveEntry(2, 0);
-        ExpectEqual(list.GetEntryValue(0, "entry_name").AsString(), "c", "MoveEntry moves an entry");
-        list.RemoveEntry(1);
-        ExpectEqual(list.GetEntryCount(), 2, "RemoveEntry removes an entry");
-        ExpectEqual(list.FindEntry("c"), 0, "FindEntry finds by key");
-        ExpectEqual(list.FindEntry("missing"), -1, "FindEntry returns -1 for a missing key");
-        list.SetEntryValue(1, "level", 5);
-        ExpectEqual(list.GetEntryValue(1, "level").AsInt32(), 5, "SetEntryValue changes a value");
-        Resource entry = list.GetEntry(1);
-        ExpectEqual(entry.Get("level").AsInt32(), 5, "GetEntry returns the entry");
+        list.AddRecord(NewEntry("a", 1));
+        list.AddRecord(NewEntry("b", 2));
+        list.AddRecord(NewEntry("c", 3));
+        list.AddRecord(NewEntry("first", 4), 0);
+        ExpectEqual(list.GetRecordCount(), 4, "AddRecord adds at the end and at an index");
+        ExpectEqual(list.GetRecordValue(0, "entry_name").AsString(), "first", "AddRecord at index 0 inserts first");
+        list.RemoveRecord(0);
+        list.MoveRecord(2, 0);
+        ExpectEqual(list.GetRecordValue(0, "entry_name").AsString(), "c", "MoveRecord moves an entry");
+        list.RemoveRecord(1);
+        ExpectEqual(list.GetRecordCount(), 2, "RemoveRecord removes an entry");
+        ExpectEqual(list.FindRecord("c"), 0, "FindRecord finds by key");
+        ExpectEqual(list.FindRecord("missing"), -1, "FindRecord returns -1 for a missing key");
+        list.SetRecordValue(1, "level", 5);
+        ExpectEqual(list.GetRecordValue(1, "level").AsInt32(), 5, "SetRecordValue changes a value");
+        Resource entry = list.GetRecord(1);
+        ExpectEqual(entry.Get("level").AsInt32(), 5, "GetRecord returns the entry");
         ExpectEqual(list.GetRecords().Count, 2, "GetRecords returns a copy of the list");
         list.ClearRecords();
-        ExpectEqual(list.GetEntryCount(), 0, "ClearRecords removes all entries");
+        ExpectEqual(list.GetRecordCount(), 0, "ClearRecords removes all entries");
         list.Free();
     }
 
     private void TestListFiles()
     {
         RecordSettingsServer list = NewList();
-        list.AddEntry(NewEntry("c", 3));
-        list.AddEntry(NewEntry("b", 5));
+        list.AddRecord(NewEntry("c", 3));
+        list.AddRecord(NewEntry("b", 5));
         list.Apply();
         foreach (string extension in new[] { "csv", "json", "ini" })
         {
@@ -558,9 +558,9 @@ public partial class Test : FeatureTest
             RecordSettingsServer reader = NewList();
             reader.FilePath = list.FilePath;
             ExpectEqual(reader.Load(), Error.Ok, $"list: Load as {extension}");
-            ExpectEqual(reader.GetEntryCount(), 2, $"list {extension}: entry count");
-            ExpectEqual(reader.GetEntryValue(0, "entry_name").AsString(), "c", $"list {extension}: first entry");
-            ExpectEqual(reader.GetEntryValue(1, "level").AsInt32(), 5, $"list {extension}: level of the second entry");
+            ExpectEqual(reader.GetRecordCount(), 2, $"list {extension}: entry count");
+            ExpectEqual(reader.GetRecordValue(0, "entry_name").AsString(), "c", $"list {extension}: first entry");
+            ExpectEqual(reader.GetRecordValue(1, "level").AsInt32(), 5, $"list {extension}: level of the second entry");
             reader.Free();
         }
         list.Free();
@@ -575,18 +575,18 @@ public partial class Test : FeatureTest
         Godot.Collections.Array defaultEntries = defaults.Get("entries").AsGodotArray();
         defaultEntries.Add(NewEntry("a", 1));
         list.ResetToDefaults();
-        ExpectEqual(list.GetEntryCount(), 1, "the list has the default entry");
-        Expect(list.GetEntry(0) != defaultEntries[0].AsGodotObject(), "the entry is a copy of the default entry");
+        ExpectEqual(list.GetRecordCount(), 1, "the list has the default entry");
+        Expect(list.GetRecord(0) != defaultEntries[0].AsGodotObject(), "the entry is a copy of the default entry");
         ExpectEqual(list.Save(), Error.Ok, "Save of an unchanged list");
 Expect(!FileAccess.GetFileAsString(list.FilePath).Contains("entries"), "entries equal to the defaults are not written");
-        list.SetEntryValue(0, "level", 4);
+        list.SetRecordValue(0, "level", 4);
         list.Save();
         Expect(FileAccess.GetFileAsString(list.FilePath).Contains("entries"), "a changed entry writes the list");
-        list.SetEntryValue(0, "level", 50);
-        ExpectEqual(list.GetEntryValue(0, "level").AsInt32(), MaxLevel, "SetEntryValue clamps to the range hint");
-        list.SetEntryValue(0, "level", -3);
-        ExpectEqual(list.GetEntryValue(0, "level").AsInt32(), 0, "SetEntryValue clamps the lower end");
-        list.SetEntryValue(0, "level", 7);
+        list.SetRecordValue(0, "level", 50);
+        ExpectEqual(list.GetRecordValue(0, "level").AsInt32(), MaxLevel, "SetRecordValue clamps to the range hint");
+        list.SetRecordValue(0, "level", -3);
+        ExpectEqual(list.GetRecordValue(0, "level").AsInt32(), 0, "SetRecordValue clamps the lower end");
+        list.SetRecordValue(0, "level", 7);
         list.Apply();
         string path = Dir.PathJoin("list_clamp.json");
         list.FilePath = path;
@@ -599,7 +599,7 @@ Expect(!FileAccess.GetFileAsString(list.FilePath).Contains("entries"), "entries 
         RecordSettingsServer reader = NewList();
         reader.FilePath = path;
         ExpectEqual(reader.Load(), Error.Ok, "Load of a hand-edited list");
-        ExpectEqual(reader.GetEntryValue(0, "level").AsInt32(), MaxLevel, "hand-edited entry values are clamped on Load");
+        ExpectEqual(reader.GetRecordValue(0, "level").AsInt32(), MaxLevel, "hand-edited entry values are clamped on Load");
         reader.Free();
         list.Free();
     }

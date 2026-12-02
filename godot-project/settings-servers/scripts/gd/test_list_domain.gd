@@ -10,5 +10,5 @@ func _create_settings() -> Resource:
 	return SettingsServersTestList.new()
 
 
-func _get_entry_key() -> StringName:
+func _get_record_key() -> StringName:
 	return &"entry_name"

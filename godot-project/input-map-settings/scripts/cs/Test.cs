@@ -818,7 +818,7 @@ public partial class Test : FeatureTest
         var server = InputMapSettingsServer.Singleton;
         InputMapSettingsServer.Rebind(Jump, PressedKey(Key.W));
         // A row of an action that a later game version no longer has.
-        server.AddEntry(new InputAction { Action = "removed", Events = InputMapSettingsServer.TextToEvents("KeyboardLabel:G") });
+        server.AddRecord(new InputAction { Action = "removed", Events = InputMapSettingsServer.TextToEvents("KeyboardLabel:G") });
         ExpectEqual(server.Save(), Error.Ok, "Save() writes the player file");
         string text = FileAccess.GetFileAsString(InputMapFile);
         Expect(text.Contains("Keyboard") && text.Contains("input_events"), "the INI file has the event fields (device Keyboard)");

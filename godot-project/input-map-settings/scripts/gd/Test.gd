@@ -750,7 +750,7 @@ func _test_restart() -> void:
 	var gone := InputAction.new()
 	gone.action = "removed"
 	gone.events = InputMapSettingsServer.text_to_events("KeyboardLabel:G")
-	InputMapSettingsServer.add_entry(gone)
+	InputMapSettingsServer.add_record(gone)
 	expect_equal(InputMapSettingsServer.save(), OK, "save() writes the player file")
 	var text := FileAccess.get_file_as_string(INPUT_MAP_FILE)
 	expect(text.contains("Keyboard") and text.contains("input_events"), "the INI file has the event fields (device Keyboard)")

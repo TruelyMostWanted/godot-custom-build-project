@@ -81,10 +81,10 @@ public partial class Example : Node
         SettingsServerManager.RegisterServer(voices);
         var guard = GD.Load<GDScript>("res://settings-servers/scripts/gd/test_list_entry.gd").New().As<Resource>();
         guard.Set("entry_name", "guard");
-        voices.AddEntry(guard);
-        int index = voices.FindEntry("guard");
-        voices.SetEntryValue(index, "level", 7);
-        GD.Print("Guard level: ", voices.GetEntryValue(index, "level"));
+        voices.AddRecord(guard);
+        int index = voices.FindRecord("guard");
+        voices.SetRecordValue(index, "level", 7);
+        GD.Print("Guard level: ", voices.GetRecordValue(index, "level"));
 
         voices.Free();
         game.Free();

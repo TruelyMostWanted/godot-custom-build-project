@@ -203,14 +203,14 @@ func _test_missing_bus() -> void:
 	var voice := AudioBusSetting.new()
 	voice.bus_name = "Voice"
 	voice.volume_db = -9.0
-	AudioBusSettingsServer.add_entry(voice)
+	AudioBusSettingsServer.add_record(voice)
 	AudioBusSettingsServer.apply()
 	expect_equal(AudioServer.get_bus_index(&"Voice"), -1, "a bus missing in the layout is skipped (a warning is printed)")
-	var index: int = AudioBusSettingsServer.find_entry("Voice")
+	var index: int = AudioBusSettingsServer.find_record("Voice")
 	expect(index >= 0, "the entry of a missing bus is kept")
 	expect(AudioBusSettingsServer.has_bus(&"Voice"), "has_bus is true for an entry of a missing bus")
 	expect_equal(AudioServer.get_bus_count(), 3, "no bus is created: the layout builds the buses")
-	AudioBusSettingsServer.remove_entry(index)
+	AudioBusSettingsServer.remove_record(index)
 	AudioBusSettingsServer.apply()
 	AudioBusSettingsServer.apply_mode = SettingsServer.APPLY_MODE_IMMEDIATE
 
