@@ -25,7 +25,7 @@ public partial class Test : FeatureTest
     private int _savedCount;
     private int _loadedCount;
 
-    protected override Task RunTests()
+    protected override async Task RunTests()
     {
         StatisticsServer.SavePath = SavePath;
         ConnectSignals();
@@ -43,9 +43,9 @@ public partial class Test : FeatureTest
         TestItem();
         TestView();
         TestPopup();
+        await TestPopupFit();
         TestProjectSettings();
         Cleanup();
-        return Task.CompletedTask;
     }
 
     private void ConnectSignals()
@@ -343,6 +343,24 @@ public partial class Test : FeatureTest
         ExpectEqual(popup.GetQueuedCount(), 1, "the second one waits");
         RemoveChild(popup);
         popup.Free();
+    }
+
+    private async Task TestPopupFit()
+    {
+        AchievementsServer.GetAchievement("cs/first").Description = "A very long description that wraps over many lines when the popup is still at width zero on its first layout pass, so the minimum height is huge at first.";
+        var parent = new Control();
+        parent.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.FullRect);
+        AddChild(parent);
+        var popup = new AchievementPopup();
+        parent.AddChild(popup);
+        popup.ShowAchievement("cs/first");
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Expect(popup.Visible, "the popup is visible for the fit check");
+        Expect(Mathf.Abs(popup.Size.Y - popup.GetCombinedMinimumSize().Y) <= 1.0f, "the popup height follows its minimum size on the first show");
+        RemoveChild(parent);
+        parent.Free();
     }
 
     private void TestProjectSettings()

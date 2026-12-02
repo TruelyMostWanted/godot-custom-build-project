@@ -33,6 +33,7 @@ func _run_tests() -> void:
 	_test_item()
 	_test_view()
 	_test_popup()
+	await _test_popup_fit()
 	_test_project_settings()
 	_cleanup()
 
@@ -307,6 +308,23 @@ func _test_popup() -> void:
 	expect_equal(popup.get_queued_count(), 1, "the second one waits")
 	remove_child(popup)
 	popup.free()
+
+
+func _test_popup_fit() -> void:
+	AchievementsServer.get_achievement(&"gd/first").description = "A very long description that wraps over many lines when the popup is still at width zero on its first layout pass, so the minimum height is huge at first."
+	var parent: Control = Control.new()
+	parent.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(parent)
+	var popup: AchievementPopup = AchievementPopup.new()
+	parent.add_child(popup)
+	popup.show_achievement(&"gd/first")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().process_frame
+	expect(popup.visible, "the popup is visible for the fit check")
+	expect(absf(popup.size.y - popup.get_combined_minimum_size().y) <= 1.0, "the popup height follows its minimum size on the first show")
+	remove_child(parent)
+	parent.free()
 
 
 func _test_project_settings() -> void:
