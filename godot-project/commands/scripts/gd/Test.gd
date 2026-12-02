@@ -1,261 +1,273 @@
 extends FeatureTest
-## Full API test of CommandConsole (CommandServer, CommandResult, the availability setting). Same tests as scripts/cs/Test.cs.
-## Prints no expected ERROR: duplicate names and bad parameter lists are covered by the unit tests.
+## Full API test of the command server (Command, Commands, CommandServer, CommandResult). Same tests as scripts/cs/Test.cs.
+## Prints no expected ERROR or WARNING: duplicate names and short value collisions are covered by the unit tests.
 
-const SETTING: String = "application/commands/availability"
+const RECORD: StringName = &"commands_test/record"
+const HISTORY_PATH: String = "user://commands_test_history.txt"
 const BENCH_COUNT: int = 2000
 
+var _calls: Array[Dictionary] = []
 var _outputs: Array = []
-var _console_events: Array = []
+var _commands: Commands
 
 
 func _run_tests() -> void:
 	_test_defaults()
-	_test_method_info()
-	_test_execute_errors()
-	_test_override_and_lambdas()
-	_test_cheats_and_hidden()
-	_test_freed_object()
+	_test_command_resource()
+	_setup()
+	_test_resolution()
+	_test_examples()
+	_test_quoting()
+	_test_placeholders()
+	_test_errors()
+	_test_kinds()
+	_test_help_and_completion()
 	_test_history()
 	_test_output_added()
-	await _test_console_control()
-	_test_console_unavailable()
-	_test_command_line()
-	_test_availability()
+	_test_index_follows_changes()
 	_test_measure()
+	_teardown()
 
 
-func give_item(item: String, count: int = 1) -> String:
-	return "%d x %s" % [count, item]
+func record(args: Dictionary) -> int:
+	_calls.append(args)
+	return args.size()
 
 
-func bench(a: int, b: float, c: bool) -> float:
-	return a + b if c else b
-
-
-func _command_names(commands: Array[Command]) -> PackedStringArray:
-	var names: PackedStringArray = []
-	for command: Command in commands:
-		names.append(command.name)
-	return names
-
-
-func _record(text: String, level: CommandServer.OutputLevel) -> void:
+func _on_output_added(text: String, level: CommandServer.OutputLevel) -> void:
 	_outputs.append([text, level])
 
 
+func _column(column_name: StringName, type: Variant.Type, required: bool, default_value: Variant = null, hint: PropertyHint = PROPERTY_HINT_NONE, hint_string: String = "") -> DataTableColumn:
+	var column: DataTableColumn = DataTableColumn.new()
+	column.name = column_name
+	column.type = type
+	column.required = required
+	column.default_value = default_value
+	column.hint = hint
+	column.hint_string = hint_string
+	return column
+
+
+func _command(domain: String, command_name: String, subcommand: String, columns: Array[DataTableColumn] = [], kind: Command.CommandKind = Command.KIND_GAMEPLAY, flags: int = 0) -> Command:
+	var schema: DataTableSchema = DataTableSchema.new()
+	schema.columns = columns
+	var command: Command = Command.new()
+	command.domain = domain
+	command.name = command_name
+	command.subcommand = subcommand
+	command.kind = kind
+	command.flags = flags
+	command.call_name = RECORD
+	command.parameters = schema
+	return command
+
+
+func _last_call() -> Dictionary:
+	return _calls.back() if not _calls.is_empty() else {}
+
+
 func _test_defaults() -> void:
-	expect(CommandServer.is_available(), "available in a debug build by default")
-	expect_equal(ProjectSettings.get_setting(SETTING), CommandServer.AVAILABILITY_DEBUG_ONLY, "availability defaults to DEBUG_ONLY")
+	var kinds: int = Command.KIND_CHAT | Command.KIND_GAMEPLAY | Command.KIND_DEBUG
+	expect_equal(CommandServer.enabled_kinds, kinds, "enabled_kinds defaults to CHAT | GAMEPLAY | DEBUG in a debug build")
 	expect_equal(CommandServer.history_size, 100, "history_size defaults to 100")
-	expect(not CommandServer.cheats_enabled, "cheats are disabled by default")
-	expect_equal(Command.COMMAND_CHEAT, 1, "COMMAND_CHEAT is 1")
-	expect_equal(Command.COMMAND_HIDDEN, 2, "COMMAND_HIDDEN is 2")
+	expect_equal(CommandServer.history_path, "user://command_history.txt", "history_path default")
+	expect_equal(ProjectSettings.get_setting("application/commands/console"), false, "the console setting defaults to false")
+	expect(CommandServer.is_console_available(), "the console is available in a debug build")
+	expect_equal(Command.KIND_CHAT, 1, "KIND_CHAT is 1")
+	expect_equal(Command.KIND_CHEAT, 16, "KIND_CHEAT is 16")
+	expect_equal(Command.FLAG_SHORT_VALUES, 2, "FLAG_SHORT_VALUES is 2")
 
 
-func _test_method_info() -> void:
-	var command: Command = CommandServer.add_command("give", give_item, "Give an item")
-	expect(command != null, "add_command returns the Command")
-	expect_equal(command.name, "give", "Command.name")
-	expect(command.callable == Callable(give_item), "Command.callable")
-	expect_equal(command.flags, 0, "Command.flags is 0 by default")
-	expect(CommandServer.has_command("give"), "has_command is true after add_command")
-	expect(CommandServer.get_command("give") == command, "get_command returns the same Command")
-	expect(CommandServer.get_command("missing") == null, "get_command is null for an unknown name")
-	expect_equal(command.description, "Give an item", "Command.description")
-	expect_equal(command.parameters.size(), 2, "two parameters from the method info")
-	expect_equal(command.parameters[1].type, TYPE_INT, "count is an int")
-	expect_equal(command.parameters[1].default, 1, "count has the GDScript default 1")
-	expect_equal(command.usage, "give <item: String> [count: int = 1]", "usage text")
-	var result: CommandResult = CommandServer.execute("give potion 5")
-	expect(result.ok, "execute succeeds")
-	expect_equal(result.error, OK, "error is OK")
-	expect_equal(result.value, "5 x potion", "value is the return value")
-	expect_equal(result.message, "", "message is empty on success")
-	expect_equal(CommandServer.execute("give \"red potion\"").value, "1 x red potion", "quoted token and default value")
+func _test_command_resource() -> void:
+	var amount: DataTableColumn = _column(&"ItemAmount", TYPE_INT, false, 1, PROPERTY_HINT_RANGE, "1,99")
+	var name_column: DataTableColumn = _column(&"ItemName", TYPE_STRING, true)
+	var command: Command = _command("item", "slot", "set", [name_column, amount])
+	expect_equal(command.get_full_name(), "item slot set", "get_full_name joins domain, name and subcommand")
+	expect_equal(command.get_usage(), "/item slot set <ItemName: String> [ItemAmount: int = 1]", "get_usage lists required and optional columns")
+	expect_equal(command.kind, Command.KIND_GAMEPLAY, "kind")
+	var group: Commands = Commands.new()
+	group.commands = [command]
+	expect_equal(group.commands.size(), 1, "Commands.commands holds the command")
 
 
-func _test_execute_errors() -> void:
-	var result: CommandResult = CommandServer.execute("give potion five")
-	expect_equal(result.error, ERR_INVALID_PARAMETER, "a wrong type fails")
-	expect(result.message.contains("count"), "the message names the parameter")
-	expect_equal(CommandServer.execute("give").error, ERR_INVALID_PARAMETER, "a missing parameter fails")
-	expect_equal(CommandServer.execute("give a 1 extra").error, ERR_INVALID_PARAMETER, "an extra token fails")
-	expect_equal(CommandServer.execute("nothing").error, ERR_DOES_NOT_EXIST, "an unknown command fails")
-	expect_equal(CommandServer.execute("give \"open").error, ERR_PARSE_ERROR, "an open quote fails")
-	var empty: CommandResult = CommandServer.execute("   ")
-	expect(empty.ok, "an empty line is OK")
-	expect_equal(empty.value, null, "an empty line has no value")
+func _setup() -> void:
+	CallableServer.register_callable(RECORD, record)
+	TextInsertionServer.set_value(&"self", 17)
+	CommandServer.history_path = ""
+	CommandServer.clear_history()
+	CommandServer.output_added.connect(_on_output_added)
+	var item_name: DataTableColumn = _column(&"ItemName", TYPE_STRING, true)
+	var item_amount: DataTableColumn = _column(&"ItemAmount", TYPE_INT, false, 1, PROPERTY_HINT_RANGE, "1,99")
+	var target: DataTableColumn = _column(&"TargetInventory", TYPE_INT, false)
+	var slot: DataTableColumn = _column(&"Slot", TYPE_INT, true)
+	var emote: DataTableColumn = _column(&"Emote", TYPE_STRING, true, null, PROPERTY_HINT_ENUM, "Dance,Laugh,Wave")
+	var list: Array[Command] = []
+	list.append(_command("reload", "", ""))
+	list.append(_command("emote", "", "", [emote, _column(&"Target", TYPE_INT, false)], Command.KIND_CHAT, Command.FLAG_SHORT_VALUES))
+	list.append(_command("item", "", "", [_column(&"Query", TYPE_STRING, false, "all")]))
+	list.append(_command("item", "add", "", [item_name, item_amount, target]))
+	list.append(_command("item", "add all", "", [target]))
+	list.append(_command("item", "slot", "set", [slot, item_name, item_amount, target]))
+	list.append(_command("item", "slot", "clear", [slot]))
+	list.append(_command("god", "", "", [], Command.KIND_CHEAT))
+	list.append(_command("cheats", "", "enable", [], Command.KIND_API))
+	list.append(_command("secret", "", "", [], Command.KIND_GAMEPLAY, Command.FLAG_HIDDEN))
+	var broken: Command = _command("broken", "", "")
+	broken.call_name = &"commands_test/not_registered"
+	list.append(broken)
+	_commands = Commands.new()
+	_commands.commands = list
+	CommandServer.add_commands(_commands)
 
 
-func _test_override_and_lambdas() -> void:
-	var parameters: Array = [{"name": "to", "type": TYPE_VECTOR3}, {"name": "run", "type": TYPE_BOOL, "default": false, "hint": "Run instead of walk"}]
-	var move: Callable = func(to: Vector3, run: bool) -> String: return "%s %s" % [to, run]
-	expect(CommandServer.add_command("move", move, "Move", 0, parameters) != null, "add_command with a parameters override")
-	expect_equal(CommandServer.execute("move 1,2,3 on").value, "(1.0, 2.0, 3.0) true", "Vector3 and bool tokens")
-	expect_equal(CommandServer.execute("move 4,5,6").value, "(4.0, 5.0, 6.0) false", "override default")
-	expect_equal(CommandServer.get_command("move").parameters[1].hint, "Run instead of walk", "hint is kept")
-	var join: Callable = func(a, b): return a + b
-	expect(CommandServer.add_command("join", join) != null, "add_command with an untyped lambda")
-	expect_equal(CommandServer.execute("join 1 2").value, "12", "lambda tokens are Strings")
-	expect_equal(CommandServer.execute("join 1").error, ERR_INVALID_PARAMETER, "lambda argument count is checked")
-	CommandServer.remove_command("move")
-	CommandServer.remove_command("join")
+func _teardown() -> void:
+	CommandServer.remove_commands(_commands)
+	CommandServer.output_added.disconnect(_on_output_added)
+	CommandServer.enabled_kinds = Command.KIND_CHAT | Command.KIND_GAMEPLAY | Command.KIND_DEBUG
+	CommandServer.history_path = "user://command_history.txt"
+	TextInsertionServer.remove_value(&"self")
+	CallableServer.unregister_all(self)
 
 
-func _test_cheats_and_hidden() -> void:
-	CommandServer.add_command("god", give_item.bind(1), "God mode", Command.COMMAND_CHEAT)
-	CommandServer.add_command("secret", give_item, "", Command.COMMAND_HIDDEN)
-	expect_equal(CommandServer.execute("god x").error, ERR_UNAUTHORIZED, "a cheat fails while cheats are disabled")
-	expect_equal(CommandServer.complete("g"), PackedStringArray(["give"]), "complete hides cheats while disabled")
-	CommandServer.cheats_enabled = true
-	expect_equal(CommandServer.execute("god x").value, "1 x x", "a cheat runs while cheats are enabled")
-	expect_equal(CommandServer.complete("g"), PackedStringArray(["give", "god"]), "complete lists cheats while enabled")
-	CommandServer.cheats_enabled = false
-	expect(not _command_names(CommandServer.get_commands()).has("secret"), "get_commands hides hidden commands")
-	expect(_command_names(CommandServer.get_commands(true)).has("secret"), "get_commands(true) lists hidden commands")
-	expect_equal(CommandServer.get_command("god").flags, Command.COMMAND_CHEAT, "Command.flags of a cheat")
-	expect(CommandServer.complete("s").is_empty(), "complete hides hidden commands")
-	expect(CommandServer.execute("secret a").ok, "a hidden command runs")
-	expect(CommandServer.complete("give ").is_empty(), "complete is empty after a space")
-	expect(CommandServer.remove_command("god"), "remove_command returns true")
-	expect(not CommandServer.remove_command("god"), "remove_command returns false for an unknown name")
-	CommandServer.remove_command("secret")
+func _test_resolution() -> void:
+	expect_equal(CommandServer.resolve("/reload").get_full_name(), "reload", "domain only")
+	expect_equal(CommandServer.resolve("/item add torch").get_full_name(), "item add", "name")
+	expect_equal(CommandServer.resolve("/item add all 3").get_full_name(), "item add all", "the longest name wins")
+	expect_equal(CommandServer.resolve("/item slot set 1 torch").get_full_name(), "item slot set", "subcommand")
+	expect_equal(CommandServer.resolve("/item sword").get_full_name(), "item", "default variant")
+	expect_equal(CommandServer.resolve("/dance").get_full_name(), "emote", "short value")
+	expect(CommandServer.resolve("/item slot") == null, "no default variant resolves to null")
+	expect(CommandServer.resolve("/unknown") == null, "unknown domain resolves to null")
 
 
-func _test_freed_object() -> void:
-	var helper: Node = Node.new()
-	CommandServer.add_command("rename", Callable(helper, "set_name"))
-	expect(CommandServer.has_command("rename"), "command of a live object")
-	helper.free()
-	expect(not CommandServer.has_command("rename"), "command drops with its freed object")
-	expect(CommandServer.add_command("rename", give_item) != null, "the name is free again")
-	CommandServer.remove_command("rename")
+func _test_examples() -> void:
+	_calls.clear()
+	expect(CommandServer.run("/reload").ok, "/reload runs")
+	var result: CommandResult = CommandServer.run("/item add torch 20 {self}")
+	expect(result.ok, "/item add torch 20 {self} runs")
+	expect_equal(result.value, 3, "the return value is the result value")
+	expect_equal(_last_call(), {"ItemName": "torch", "ItemAmount": 20, "TargetInventory": 17}, "/item add passes typed values")
+	expect(CommandServer.run("/item slot set 1 torch 20 {self}").ok, "/item slot set runs")
+	expect_equal(_last_call(), {"Slot": 1, "ItemName": "torch", "ItemAmount": 20, "TargetInventory": 17}, "/item slot set passes typed values")
+	expect(CommandServer.run("/item add torch").ok, "defaults fill missing words")
+	expect_equal(_last_call(), {"ItemName": "torch", "ItemAmount": 1, "TargetInventory": 0}, "column default, else the empty value")
+	expect(CommandServer.run("/emote dance").ok, "/emote dance runs")
+	var long_form: Dictionary = _last_call()
+	expect(CommandServer.run("/dance").ok, "/dance runs")
+	expect_equal(_last_call(), long_form, "/dance equals /emote dance")
+	expect_equal(long_form, {"Emote": "Dance", "Target": 0}, "enum names match case-insensitively")
+
+
+func _test_quoting() -> void:
+	expect(CommandServer.run("/item \"add\"").ok, "quoted name runs the default variant")
+	expect_equal(_last_call(), {"Query": "add"}, "a quoted word is a value")
+	expect(CommandServer.run("/item add \"torch with spaces\" 2").ok, "quoted value with spaces")
+	expect_equal(_last_call().ItemName, "torch with spaces", "quotes keep spaces")
+
+
+func _test_placeholders() -> void:
+	expect(CommandServer.run("/item add torch 2 {self}").ok, "placeholder value")
+	expect_equal(typeof(_last_call().TargetInventory), TYPE_INT, "{self} stays an int")
+	expect(CommandServer.run("/item add torch 2 \"{self}0\"").ok, "text with a placeholder inside")
+	expect_equal(_last_call().TargetInventory, 170, "mixed text converts to the column type")
+	expect_equal(CommandServer.run("/item add torch 2 {nobody}").error, ERR_CANT_RESOLVE, "unknown placeholder")
+
+
+func _test_errors() -> void:
+	expect_equal(CommandServer.run("/unknown").error, ERR_DOES_NOT_EXIST, "unknown command")
+	expect_equal(CommandServer.run("/item slot 1").error, ERR_DOES_NOT_EXIST, "missing subcommand")
+	expect_equal(CommandServer.run("/item add \"torch").error, ERR_PARSE_ERROR, "missing closing quote")
+	expect_equal(CommandServer.run("/item add").error, ERR_INVALID_PARAMETER, "missing required word")
+	expect_equal(CommandServer.run("/item add torch 1 2 3").error, ERR_INVALID_PARAMETER, "too many words")
+	var result: CommandResult = CommandServer.run("/item add torch many")
+	expect_equal(result.error, ERR_INVALID_DATA, "conversion error")
+	expect_equal(result.message, "ItemAmount expects int, got \"many\".", "the message names the column")
+	expect_equal(CommandServer.run("/item add torch 500").error, ERR_PARAMETER_RANGE_ERROR, "range hint")
+	expect_equal(CommandServer.run("/emote fly").error, ERR_PARAMETER_RANGE_ERROR, "enum hint")
+	expect_equal(CommandServer.run("/god").error, ERR_UNAUTHORIZED, "CHEAT is not enabled")
+	expect_equal(CommandServer.run("/broken").error, ERR_UNCONFIGURED, "no callable under call_name")
+	expect(not CommandServer.run("/god").ok, "ok is false on error")
+
+
+func _test_kinds() -> void:
+	expect(CommandServer.run("/cheats enable").ok, "API runs from code")
+	expect_equal(CommandServer.run("/cheats enable", true).error, ERR_UNAUTHORIZED, "API typed needs its bit")
+	CommandServer.enabled_kinds = CommandServer.enabled_kinds | Command.KIND_API | Command.KIND_CHEAT
+	expect(CommandServer.run("/cheats enable", true).ok, "API typed with its bit")
+	expect(CommandServer.run("/god").ok, "CHEAT with its bit")
+	CommandServer.enabled_kinds = Command.KIND_DEBUG
+	expect_equal(CommandServer.run("/reload").error, ERR_UNAUTHORIZED, "GAMEPLAY disabled")
+	expect_equal(CommandServer.run("/dance").error, ERR_UNAUTHORIZED, "CHAT disabled")
+	CommandServer.enabled_kinds = Command.KIND_CHAT | Command.KIND_GAMEPLAY | Command.KIND_DEBUG
+
+
+func _test_help_and_completion() -> void:
+	var help: String = CommandServer.run("/help").value
+	expect(help.contains("/item add <ItemName: String> [ItemAmount: int = 1] [TargetInventory: int]"), "/help lists the usage")
+	expect(not help.contains("/secret"), "/help skips hidden commands")
+	expect(not help.contains("/god"), "/help skips disabled kinds")
+	expect(String(CommandServer.run("/help item").value).begins_with("/item"), "/help item lists one domain")
+	expect_equal(CommandServer.complete("/it"), PackedStringArray(["item"]), "completes the domain")
+	expect_equal(CommandServer.complete("/item "), PackedStringArray(["add", "slot"]), "completes names")
+	expect_equal(CommandServer.complete("/item slot "), PackedStringArray(["clear", "set"]), "completes subcommands")
+	expect_equal(CommandServer.complete("/emote L"), PackedStringArray(["Laugh"]), "completes enum values")
+	expect(CommandServer.complete("/da").has("dance"), "completes short values")
+	expect(CommandServer.complete("/item add torch 2 {se").has("{self}"), "completes placeholders")
 
 
 func _test_history() -> void:
 	CommandServer.clear_history()
-	CommandServer.history_size = 2
-	CommandServer.execute("give a")
-	CommandServer.execute("give b")
-	CommandServer.execute("give b")
-	CommandServer.execute("give c")
-	expect_equal(CommandServer.history, PackedStringArray(["give b", "give c"]), "history keeps the last lines without repeats")
-	expect_equal(CommandServer.get_history().size(), 2, "get_history matches history")
+	CommandServer.run("/reload", true)
+	CommandServer.run("/reload")
+	CommandServer.run("/item", true)
+	CommandServer.run("/item", true)
+	expect_equal(CommandServer.history, PackedStringArray(["/reload", "/item"]), "typed lines only, no repeats")
+	CommandServer.history_size = 1
+	expect_equal(CommandServer.history, PackedStringArray(["/item"]), "history_size drops old lines")
 	CommandServer.history_size = 100
+	CommandServer.history_path = HISTORY_PATH
 	CommandServer.clear_history()
-	expect(CommandServer.history.is_empty(), "clear_history empties the history")
+	CommandServer.run("/reload", true)
+	CommandServer.history_path = ""
+	CommandServer.history_path = HISTORY_PATH
+	expect_equal(CommandServer.history, PackedStringArray(["/reload"]), "the history is loaded from history_path")
+	CommandServer.history_path = ""
+	DirAccess.remove_absolute(HISTORY_PATH)
+
+
+func _lines_of_last_run() -> Array:
+	var start: int = _outputs.find_custom(func(entry: Array) -> bool: return entry[1] == CommandServer.OUTPUT_COMMAND)
+	return _outputs.slice(start)
 
 
 func _test_output_added() -> void:
 	_outputs.clear()
-	CommandServer.output_added.connect(_record)
-	CommandServer.execute("give potion 2")
-	expect_equal(_outputs, [["give potion 2", CommandServer.OUTPUT_COMMAND], ["2 x potion", CommandServer.OUTPUT_INFO]], "line and result")
+	CommandServer.run("/item add torch 2")
+	var lines: Array = _lines_of_last_run()
+	expect_equal(lines.size(), 2, "the line and the result are reported")
+	expect_equal(lines[0], ["/item add torch 2", CommandServer.OUTPUT_COMMAND], "the line comes first")
+	expect_equal(lines[1], ["3", CommandServer.OUTPUT_INFO], "then the result")
 	_outputs.clear()
-	# The PASS lines printed since the last execute() are log output and come first.
-	CommandServer.execute("nothing")
-	var line_index: int = _outputs.find(["nothing", CommandServer.OUTPUT_COMMAND])
-	expect(line_index >= 0, "the line is reported after the queued log")
-	expect_equal(_outputs.size() - line_index, 2, "line and error come last")
-	expect_equal(_outputs[-1][1], CommandServer.OUTPUT_ERROR, "the error has OUTPUT_ERROR")
-	CommandServer.output_added.disconnect(_record)
+	CommandServer.run("/unknown")
+	lines = _lines_of_last_run()
+	expect_equal(lines[1], ["Unknown command \"/unknown\".", CommandServer.OUTPUT_ERROR], "errors are reported")
 
 
-func _on_console_opened() -> void:
-	_console_events.append("opened")
-
-
-func _on_console_closed() -> void:
-	_console_events.append("closed")
-
-
-func _test_console_control() -> void:  # Async: input events are delivered with the next frame.
-	var console: CommandConsole = CommandConsole.new()
-	console.size = Vector2(400, 300)
-	add_child(console)
-	expect_equal(console.max_lines, 500, "max_lines defaults to 500")
-	expect(console.touch_open_enabled, "touch_open_enabled defaults to true")
-	expect_equal(console.open_action, &"", "open_action defaults to empty")
-	expect(not console.visible and not console.is_open(), "a console starts closed")
-	_console_events.clear()
-	console.opened.connect(_on_console_opened)
-	console.closed.connect(_on_console_closed)
-	console.open()
-	expect(console.is_open() and console.visible, "open() shows the console")
-	console.submit("give potion 3")
-	expect_equal(CommandServer.history[-1], "give potion 3", "submit runs the line through CommandServer")
-	console.toggle()
-	expect(not console.is_open(), "toggle() closes an open console")
-	console.toggle()
-	expect(console.is_open(), "toggle() opens a closed console")
-	console.close()
-	expect_equal(_console_events, ["opened", "closed", "opened", "closed"], "opened and closed are emitted once per change")
-	console.max_lines = 0
-	expect_equal(console.max_lines, 1, "max_lines is at least 1")
-	console.clear()
-	InputMap.add_action("check_console_toggle")
-	console.open_action = &"check_console_toggle"
-	var press: InputEventAction = InputEventAction.new()
-	press.action = "check_console_toggle"
-	press.pressed = true
-	Input.parse_input_event(press)
-	await get_tree().process_frame
-	expect(console.is_open(), "the open action opens the console")
-	var press_again: InputEventAction = InputEventAction.new()
-	press_again.action = "check_console_toggle"
-	press_again.pressed = true
-	Input.parse_input_event(press_again)
-	await get_tree().process_frame
-	expect(not console.is_open(), "the open action closes the console")
-	InputMap.erase_action("check_console_toggle")
-	console.free()
-	CommandServer.clear_history()
-
-
-func _test_command_line() -> void:
-	var line: CommandLine = CommandLine.new()
-	add_child(line)
-	var values: Array = []
-	line.executed.connect(func(result: CommandResult) -> void: values.append(result.value))
-	var result: CommandResult = line.submit("give potion 4")
-	expect(result.ok, "CommandLine.submit returns the CommandResult")
-	expect_equal(values, ["4 x potion"], "executed carries the result")
-	expect(line.text.is_empty(), "submit clears the line")
-	line.free()
-
-
-func _test_console_unavailable() -> void:
-	ProjectSettings.set_setting(SETTING, CommandServer.AVAILABILITY_NEVER)
-	var console: CommandConsole = CommandConsole.new()
-	add_child(console)
-	console.open()
-	expect(not console.is_open() and not console.visible, "a console stays hidden while the server is unavailable")
-	console.show()
-	expect(not console.visible, "showing it by hand is undone")
-	console.free()
-	ProjectSettings.set_setting(SETTING, CommandServer.AVAILABILITY_DEBUG_ONLY)
-
-
-func _test_availability() -> void:
-	ProjectSettings.set_setting(SETTING, CommandServer.AVAILABILITY_NEVER)
-	expect(not CommandServer.is_available(), "NEVER makes the console unavailable")
-	expect_equal(CommandServer.execute("give a").error, ERR_UNAVAILABLE, "execute fails while unavailable")
-	ProjectSettings.set_setting(SETTING, CommandServer.AVAILABILITY_ALWAYS)
-	expect(CommandServer.is_available(), "ALWAYS makes the console available")
-	ProjectSettings.set_setting(SETTING, CommandServer.AVAILABILITY_DEBUG_ONLY)
-	CommandServer.clear_history()
+func _test_index_follows_changes() -> void:
+	var reload: Command = CommandServer.resolve("/reload")
+	reload.domain = "refresh"
+	expect(CommandServer.resolve("/reload") == null, "the old domain is gone after a change")
+	expect(CommandServer.resolve("/refresh") == reload, "the new domain resolves")
+	reload.domain = "reload"
 
 
 func _test_measure() -> void:
-	CommandServer.add_command("bench", bench)
+	CommandServer.output_added.disconnect(_on_output_added)
 	var start: int = Time.get_ticks_usec()
 	for _i: int in BENCH_COUNT:
-		CommandServer.execute("bench 1 2.5 true")
-	var average_ms: float = float(Time.get_ticks_usec() - start) / 1000.0 / BENCH_COUNT
-	print("execute() with 3 parameters: expected < 0.05 ms, measured ", snappedf(average_ms, 0.0001), " ms")
-	expect(average_ms < 0.05, "execute() with 3 parameters below 0.05 ms")
-	expect_equal(CommandServer.execute("bench 1 2.5 true").value, 3.5, "bench result")
-	CommandServer.remove_command("bench")
-	CommandServer.remove_command("give")
-	CommandServer.clear_history()
+		CommandServer.run("/item add torch 20 {self}")
+	var run_us: float = float(Time.get_ticks_usec() - start) / BENCH_COUNT
+	print("run /item add torch 20 {self}: expected < 20 us, measured ", snappedf(run_us, 0.01), " us")
+	expect(run_us < 20.0, "run() below 20 us")
+	CommandServer.output_added.connect(_on_output_added)

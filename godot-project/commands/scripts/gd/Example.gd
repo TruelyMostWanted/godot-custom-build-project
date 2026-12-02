@@ -1,45 +1,57 @@
 extends Node
-## Minimal example of CommandConsole: the snippets of the wiki guide, in order.
+## Minimal example of the command server: the snippets of the wiki guide, in order.
 ## Wiki: https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/Commands
+
+const PLAYER_ID: int = 17
+
+var commands: Commands = preload("res://commands/resources/example_commands.tres")
 
 
 func _ready() -> void:
-	CommandServer.output_added.connect(_on_output_added)
-	CommandServer.add_command("give", give_item, "Give an item")
-	CommandServer.add_command("god", set_god_mode, "Toggle god mode", Command.COMMAND_CHEAT)
-	var result: CommandResult = CommandServer.execute("give potion 5")
-	print("give returned: ", result.value)
-	result = CommandServer.execute("give potion five")
-	print("give failed: ", error_string(result.error), ", ", result.message)
-	result = CommandServer.execute("god on")
-	print("god without cheats: ", error_string(result.error))
-	CommandServer.cheats_enabled = true
-	CommandServer.execute("god on")
-	print("completion of 'g': ", CommandServer.complete("g"))
-	print("usage: ", CommandServer.get_command("give").usage)
-	print("history: ", CommandServer.history)
-	var console: CommandConsole = CommandConsole.new()
-	console.size = Vector2(480, 240)
-	add_child(console)
-	console.opened.connect(func() -> void: print("console opened"))
-	console.open()
-	console.submit("give potion 7")
-	console.close()
-	console.queue_free()
-	CommandServer.cheats_enabled = false
-	CommandServer.remove_command("give")
-	CommandServer.remove_command("god")
-	CommandServer.output_added.disconnect(_on_output_added)
+	CallableServer.register_callable(&"commands_example/reload", reload)
+	CallableServer.register_callable(&"commands_example/emote", emote)
+	CallableServer.register_callable(&"commands_example/item_add", add_item)
+	CallableServer.register_callable(&"commands_example/item_slot_set", set_slot)
+	TextInsertionServer.register_provider(&"self", get_player_id)
+	CommandServer.add_commands(commands)
+
+	var result: CommandResult = CommandServer.run("/reload")
+	print("/reload: ", result.value)
+	result = CommandServer.run("/emote dance")
+	print("/emote dance: ", result.value)
+	result = CommandServer.run("/dance")
+	print("/dance: ", result.value)
+	result = CommandServer.run("/item add torch 20 {self}")
+	print("/item add: ", result.value)
+	result = CommandServer.run("/item slot set 1 torch 20 {self}")
+	print("/item slot set: ", result.value)
+	result = CommandServer.run("/item add torch 500")
+	print("failed: ", error_string(result.error), ", ", result.message)
+	print("usage: ", CommandServer.resolve("/item add").get_usage())
+	print("completion of '/item ': ", CommandServer.complete("/item "))
+	print("help:\n", CommandServer.run("/help item").value)
+
+	CommandServer.remove_commands(commands)
+	TextInsertionServer.unregister_provider(&"self")
+	CallableServer.unregister_all(self)
 	get_tree().quit()
 
 
-func give_item(item: String, count: int = 1) -> String:
-	return "%d x %s" % [count, item]
+func get_player_id() -> int:
+	return PLAYER_ID
 
 
-func set_god_mode(enabled: bool) -> void:
-	print("god mode: ", enabled)
+func reload(_args: Dictionary) -> String:
+	return "renderer reloaded"
 
 
-func _on_output_added(text: String, level: CommandServer.OutputLevel) -> void:
-	print("  console [", level, "] ", text)
+func emote(args: Dictionary) -> String:
+	return "you %s" % args.Emote.to_lower()
+
+
+func add_item(args: Dictionary) -> String:
+	return "%d x %s into inventory %d" % [args.ItemAmount, args.ItemName, args.TargetInventory]
+
+
+func set_slot(args: Dictionary) -> String:
+	return "slot %d: %d x %s of inventory %d" % [args.Slot, args.ItemAmount, args.ItemName, args.TargetInventory]

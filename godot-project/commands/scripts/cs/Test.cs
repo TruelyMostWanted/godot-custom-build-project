@@ -1,299 +1,324 @@
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using Godot.Collections;
 using TruelyInteractive.Checks;
 
 namespace TruelyInteractive.CommandsGuide;
 
 /// <summary>
-/// Full API test of CommandConsole (CommandServer, CommandResult, the availability setting). Same tests as scripts/gd/Test.gd.
-/// Prints no expected ERROR: duplicate names and bad parameter lists are covered by the unit tests.
+/// Full API test of the command server (Command, Commands, CommandServer, CommandResult). Same tests as scripts/gd/Test.gd.
+/// Prints no expected ERROR or WARNING: duplicate names and short value collisions are covered by the unit tests.
 /// </summary>
 public partial class Test : FeatureTest
 {
-    private const string Setting = "application/commands/availability";
+    private const string Record = "commands_test/record";
+    private const string HistoryPath = "user://commands_test_history.txt";
     private const int BenchCount = 2000;
+    private const long DefaultKinds = (long)(Command.CommandKind.Chat | Command.CommandKind.Gameplay | Command.CommandKind.Debug);
 
+    private readonly List<Dictionary> _calls = new();
     private readonly List<(string Text, CommandServer.OutputLevel Level)> _outputs = new();
+    private Commands _commands;
 
-    protected override async Task RunTests()
+    protected override Task RunTests()
     {
         TestDefaults();
-        TestMethodInfo();
-        TestExecuteErrors();
-        TestOverrideAndLambdas();
-        TestCheatsAndHidden();
-        TestFreedObject();
+        TestCommandResource();
+        Setup();
+        TestResolution();
+        TestExamples();
+        TestQuoting();
+        TestPlaceholders();
+        TestErrors();
+        TestKinds();
+        TestHelpAndCompletion();
         TestHistory();
         TestOutputAdded();
-        await TestConsoleControl();
-        TestConsoleUnavailable();
-        TestCommandLine();
-        TestAvailability();
+        TestIndexFollowsChanges();
         TestMeasure();
+        Teardown();
+        return Task.CompletedTask;
     }
 
-    private string GiveItem(string item, int count)
+    private int RecordCall(Dictionary args)
     {
-        return $"{count} x {item}";
+        _calls.Add(args);
+        return args.Count;
     }
 
-    private string GiveOne(string item)
-    {
-        return GiveItem(item, 1);
-    }
-
-    private double Bench(int a, double b, bool c)
-    {
-        return c ? a + b : b;
-    }
-
-    private static List<string> CommandNames(Godot.Collections.Array<Command> commands)
-    {
-        return commands.Select(command => command.Name).ToList();
-    }
-
-    private void Record(string text, CommandServer.OutputLevel level)
+    private void OnOutputAdded(string text, CommandServer.OutputLevel level)
     {
         _outputs.Add((text, level));
     }
 
+    private static DataTableColumn Column(string name, Variant.Type type, bool required, Variant defaultValue = default, PropertyHint hint = PropertyHint.None, string hintString = "")
+    {
+        var column = new DataTableColumn();
+        column.Name = name;
+        column.Type = type;
+        column.Required = required;
+        column.DefaultValue = defaultValue;
+        column.Hint = hint;
+        column.HintString = hintString;
+        return column;
+    }
+
+    private static Command MakeCommand(string domain, string name, string subcommand, DataTableColumn[] columns = null, Command.CommandKind kind = Command.CommandKind.Gameplay, Command.CommandFlag flags = 0)
+    {
+        var schema = new DataTableSchema();
+        schema.Columns = new Array<DataTableColumn>(columns ?? System.Array.Empty<DataTableColumn>());
+        var command = new Command();
+        command.Domain = domain;
+        command.Name = name;
+        command.Subcommand = subcommand;
+        command.Kind = kind;
+        command.Flags = flags;
+        command.CallName = Record;
+        command.Parameters = schema;
+        return command;
+    }
+
+    private Dictionary LastCall()
+    {
+        return _calls.Count > 0 ? _calls[^1] : new Dictionary();
+    }
+
+    private static Dictionary Args(params (string Key, Variant Value)[] pairs)
+    {
+        var args = new Dictionary();
+        foreach (var (key, value) in pairs)
+        {
+            args[key] = value;
+        }
+        return args;
+    }
+
+    private static bool SameArgs(Dictionary actual, Dictionary expected)
+    {
+        return actual.RecursiveEqual(expected);
+    }
+
     private void TestDefaults()
     {
-        Expect(CommandServer.IsAvailable(), "available in a debug build by default");
-        ExpectEqual((int)ProjectSettings.GetSetting(Setting), (int)CommandServer.Availability.DebugOnly, "availability defaults to DEBUG_ONLY");
-        ExpectEqual(CommandServer.HistorySize, 100, "history_size defaults to 100");
-        Expect(!CommandServer.CheatsEnabled, "cheats are disabled by default");
-        ExpectEqual((long)Command.FlagsEnum.Cheat, 1L, "COMMAND_CHEAT is 1");
-        ExpectEqual((long)Command.FlagsEnum.Hidden, 2L, "COMMAND_HIDDEN is 2");
+        ExpectEqual((long)CommandServer.EnabledKinds, DefaultKinds, "EnabledKinds defaults to Chat | Gameplay | Debug in a debug build");
+        ExpectEqual(CommandServer.HistorySize, 100, "HistorySize defaults to 100");
+        ExpectEqual(CommandServer.HistoryPath, "user://command_history.txt", "HistoryPath default");
+        ExpectEqual((bool)ProjectSettings.GetSetting("application/commands/console"), false, "the console setting defaults to false");
+        Expect(CommandServer.IsConsoleAvailable(), "the console is available in a debug build");
+        ExpectEqual((long)Command.CommandKind.Chat, 1L, "Chat is 1");
+        ExpectEqual((long)Command.CommandKind.Cheat, 16L, "Cheat is 16");
+        ExpectEqual((long)Command.CommandFlag.ShortValues, 2L, "ShortValues is 2");
     }
 
-    private void TestMethodInfo()
+    private void TestCommandResource()
     {
-        Command command = CommandServer.AddCommand("give", new Callable(this, MethodName.GiveItem), "Give an item");
-        Expect(command != null, "add_command returns the Command");
-        ExpectEqual(command.Name, "give", "Command.Name");
-        ExpectEqual(command.Flags, 0L, "Command.Flags is 0 by default");
-        Expect(CommandServer.HasCommand("give"), "has_command is true after add_command");
-        Expect(CommandServer.GetCommand("give") == command, "get_command returns the same Command");
-        Expect(CommandServer.GetCommand("missing") == null, "get_command is null for an unknown name");
-        ExpectEqual(command.Description, "Give an item", "Command.Description");
-        var parameters = command.Parameters;
-        ExpectEqual(parameters.Count, 2, "two parameters from the method info");
-        var count = (Godot.Collections.Dictionary)parameters[1];
-        ExpectEqual((int)count["type"], (int)Variant.Type.Int, "count is an int");
-        Expect(!count.ContainsKey("default"), "C# exposes no default values");
-        ExpectEqual(command.Usage, "give <item: String> <count: int>", "usage text");
-        CommandResult result = CommandServer.Execute("give potion 5");
-        Expect(result.Ok, "execute succeeds");
-        ExpectEqual(result.Error, Error.Ok, "error is OK");
-        ExpectEqual((string)result.Value, "5 x potion", "value is the return value");
-        ExpectEqual(result.Message, "", "message is empty on success");
-        ExpectEqual((string)CommandServer.Execute("give \"red potion\" 1").Value, "1 x red potion", "quoted token");
+        DataTableColumn amount = Column("ItemAmount", Variant.Type.Int, false, 1, PropertyHint.Range, "1,99");
+        DataTableColumn nameColumn = Column("ItemName", Variant.Type.String, true);
+        Command command = MakeCommand("item", "slot", "set", new[] { nameColumn, amount });
+        ExpectEqual(command.GetFullName(), "item slot set", "GetFullName joins domain, name and subcommand");
+        ExpectEqual(command.GetUsage(), "/item slot set <ItemName: String> [ItemAmount: int = 1]", "GetUsage lists required and optional columns");
+        ExpectEqual(command.Kind, Command.CommandKind.Gameplay, "Kind");
+        var group = new Commands();
+        group.Commands_ = new Array<Command> { command };
+        ExpectEqual(group.Commands_.Count, 1, "Commands.Commands_ holds the command");
     }
 
-    private void TestExecuteErrors()
+    private void Setup()
     {
-        CommandResult result = CommandServer.Execute("give potion five");
-        ExpectEqual(result.Error, Error.InvalidParameter, "a wrong type fails");
-        Expect(result.Message.Contains("count"), "the message names the parameter");
-        ExpectEqual(CommandServer.Execute("give").Error, Error.InvalidParameter, "a missing parameter fails");
-        ExpectEqual(CommandServer.Execute("give a 1 extra").Error, Error.InvalidParameter, "an extra token fails");
-        ExpectEqual(CommandServer.Execute("nothing").Error, Error.DoesNotExist, "an unknown command fails");
-        ExpectEqual(CommandServer.Execute("give \"open").Error, Error.ParseError, "an open quote fails");
-        CommandResult empty = CommandServer.Execute("   ");
-        Expect(empty.Ok, "an empty line is OK");
-        ExpectEqual(empty.Value.VariantType, Variant.Type.Nil, "an empty line has no value");
+        CallableServer.RegisterCallable(Record, new Callable(this, MethodName.RecordCall));
+        TextInsertionServer.SetValue("self", 17);
+        CommandServer.HistoryPath = "";
+        CommandServer.ClearHistory();
+        CommandServer.OutputAdded += OnOutputAdded;
+        DataTableColumn itemName = Column("ItemName", Variant.Type.String, true);
+        DataTableColumn itemAmount = Column("ItemAmount", Variant.Type.Int, false, 1, PropertyHint.Range, "1,99");
+        DataTableColumn target = Column("TargetInventory", Variant.Type.Int, false);
+        DataTableColumn slot = Column("Slot", Variant.Type.Int, true);
+        DataTableColumn emote = Column("Emote", Variant.Type.String, true, default, PropertyHint.Enum, "Dance,Laugh,Wave");
+        var list = new Array<Command>();
+        list.Add(MakeCommand("reload", "", ""));
+        list.Add(MakeCommand("emote", "", "", new[] { emote, Column("Target", Variant.Type.Int, false) }, Command.CommandKind.Chat, Command.CommandFlag.ShortValues));
+        list.Add(MakeCommand("item", "", "", new[] { Column("Query", Variant.Type.String, false, "all") }));
+        list.Add(MakeCommand("item", "add", "", new[] { itemName, itemAmount, target }));
+        list.Add(MakeCommand("item", "add all", "", new[] { target }));
+        list.Add(MakeCommand("item", "slot", "set", new[] { slot, itemName, itemAmount, target }));
+        list.Add(MakeCommand("item", "slot", "clear", new[] { slot }));
+        list.Add(MakeCommand("god", "", "", null, Command.CommandKind.Cheat));
+        list.Add(MakeCommand("cheats", "", "enable", null, Command.CommandKind.Api));
+        list.Add(MakeCommand("secret", "", "", null, Command.CommandKind.Gameplay, Command.CommandFlag.Hidden));
+        Command broken = MakeCommand("broken", "", "");
+        broken.CallName = "commands_test/not_registered";
+        list.Add(broken);
+        _commands = new Commands();
+        _commands.Commands_ = list;
+        CommandServer.AddCommands(_commands);
     }
 
-    private void TestOverrideAndLambdas()
+    private void Teardown()
     {
-        var parameters = new Godot.Collections.Array
-        {
-            new Godot.Collections.Dictionary { { "name", "to" }, { "type", (int)Variant.Type.Vector3 } },
-            new Godot.Collections.Dictionary { { "name", "run" }, { "type", (int)Variant.Type.Bool }, { "default", false }, { "hint", "Run instead of walk" } },
-        };
-        var move = Callable.From((Vector3 to, bool run) => $"{to} {run}");
-        Expect(CommandServer.AddCommand("move", move, "Move", 0, parameters) != null, "add_command with a parameters override");
-        ExpectEqual((string)CommandServer.Execute("move 1,2,3 on").Value, $"{new Vector3(1, 2, 3)} True", "Vector3 and bool tokens");
-        ExpectEqual((string)CommandServer.Execute("move 4,5,6").Value, $"{new Vector3(4, 5, 6)} False", "override default");
-        var hint = (Godot.Collections.Dictionary)(CommandServer.GetCommand("move").Parameters)[1];
-        ExpectEqual((string)hint["hint"], "Run instead of walk", "hint is kept");
-        var join = Callable.From((string a, string b) => a + b);
-        Expect(CommandServer.AddCommand("join", join) != null, "add_command with a lambda");
-        ExpectEqual((string)CommandServer.Execute("join 1 2").Value, "12", "lambda tokens are Strings");
-        // A Callable.From delegate reports no parameter types: typed parameters come from the parameters override.
-        var add = Callable.From((int a, int b) => a + b);
-        var addParameters = new Godot.Collections.Array
-        {
-            new Godot.Collections.Dictionary { { "name", "a" }, { "type", (int)Variant.Type.Int } },
-            new Godot.Collections.Dictionary { { "name", "b" }, { "type", (int)Variant.Type.Int } },
-        };
-        Expect(CommandServer.AddCommand("add", add, "Add", 0, addParameters) != null, "add_command with a typed delegate and parameters");
-        ExpectEqual((int)CommandServer.Execute("add 2 3").Value, 5, "a typed delegate gets ints through parameters");
-        CommandServer.RemoveCommand("add");
-        CommandServer.RemoveCommand("move");
-        CommandServer.RemoveCommand("join");
+        CommandServer.RemoveCommands(_commands);
+        CommandServer.OutputAdded -= OnOutputAdded;
+        CommandServer.EnabledKinds = (Command.CommandKind)DefaultKinds;
+        CommandServer.HistoryPath = "user://command_history.txt";
+        TextInsertionServer.RemoveValue("self");
+        CallableServer.UnregisterAll(this);
     }
 
-    private void TestCheatsAndHidden()
+    private void TestResolution()
     {
-        CommandServer.AddCommand("god", new Callable(this, MethodName.GiveOne), "God mode", Command.FlagsEnum.Cheat);
-        CommandServer.AddCommand("secret", new Callable(this, MethodName.GiveItem), "", Command.FlagsEnum.Hidden);
-        ExpectEqual(CommandServer.Execute("god x").Error, Error.Unauthorized, "a cheat fails while cheats are disabled");
-        ExpectEqual(string.Join(",", CommandServer.Complete("g")), "give", "complete hides cheats while disabled");
-        CommandServer.CheatsEnabled = true;
-        ExpectEqual((string)CommandServer.Execute("god x").Value, "1 x x", "a cheat runs while cheats are enabled");
-        ExpectEqual(string.Join(",", CommandServer.Complete("g")), "give,god", "complete lists cheats while enabled");
-        CommandServer.CheatsEnabled = false;
-        Expect(!CommandNames(CommandServer.GetCommands()).Contains("secret"), "get_commands hides hidden commands");
-        Expect(CommandNames(CommandServer.GetCommands(true)).Contains("secret"), "get_commands(true) lists hidden commands");
-        ExpectEqual(CommandServer.GetCommand("god").Flags, (long)Command.FlagsEnum.Cheat, "Command.Flags of a cheat");
-        ExpectEqual(CommandServer.Complete("s").Length, 0, "complete hides hidden commands");
-        Expect(CommandServer.Execute("secret a 2").Ok, "a hidden command runs");
-        ExpectEqual(CommandServer.Complete("give ").Length, 0, "complete is empty after a space");
-        Expect(CommandServer.RemoveCommand("god"), "remove_command returns true");
-        Expect(!CommandServer.RemoveCommand("god"), "remove_command returns false for an unknown name");
-        CommandServer.RemoveCommand("secret");
+        ExpectEqual(CommandServer.Resolve("/reload").GetFullName(), "reload", "domain only");
+        ExpectEqual(CommandServer.Resolve("/item add torch").GetFullName(), "item add", "name");
+        ExpectEqual(CommandServer.Resolve("/item add all 3").GetFullName(), "item add all", "the longest name wins");
+        ExpectEqual(CommandServer.Resolve("/item slot set 1 torch").GetFullName(), "item slot set", "subcommand");
+        ExpectEqual(CommandServer.Resolve("/item sword").GetFullName(), "item", "default variant");
+        ExpectEqual(CommandServer.Resolve("/dance").GetFullName(), "emote", "short value");
+        Expect(CommandServer.Resolve("/item slot") == null, "no default variant resolves to null");
+        Expect(CommandServer.Resolve("/unknown") == null, "unknown domain resolves to null");
     }
 
-    private void TestFreedObject()
+    private void TestExamples()
     {
-        var helper = new Node();
-        CommandServer.AddCommand("rename", new Callable(helper, Node.MethodName.SetName));
-        Expect(CommandServer.HasCommand("rename"), "command of a live object");
-        helper.Free();
-        Expect(!CommandServer.HasCommand("rename"), "command drops with its freed object");
-        Expect(CommandServer.AddCommand("rename", new Callable(this, MethodName.GiveItem)) != null, "the name is free again");
-        CommandServer.RemoveCommand("rename");
+        _calls.Clear();
+        Expect(CommandServer.Run("/reload").Ok, "/reload runs");
+        CommandResult result = CommandServer.Run("/item add torch 20 {self}");
+        Expect(result.Ok, "/item add torch 20 {self} runs");
+        ExpectEqual((int)result.Value, 3, "the return value is the result value");
+        Expect(SameArgs(LastCall(), Args(("ItemName", "torch"), ("ItemAmount", 20), ("TargetInventory", 17))), "/item add passes typed values");
+        Expect(CommandServer.Run("/item slot set 1 torch 20 {self}").Ok, "/item slot set runs");
+        Expect(SameArgs(LastCall(), Args(("Slot", 1), ("ItemName", "torch"), ("ItemAmount", 20), ("TargetInventory", 17))), "/item slot set passes typed values");
+        Expect(CommandServer.Run("/item add torch").Ok, "defaults fill missing words");
+        Expect(SameArgs(LastCall(), Args(("ItemName", "torch"), ("ItemAmount", 1), ("TargetInventory", 0))), "column default, else the empty value");
+        Expect(CommandServer.Run("/emote dance").Ok, "/emote dance runs");
+        Dictionary longForm = LastCall();
+        Expect(CommandServer.Run("/dance").Ok, "/dance runs");
+        Expect(SameArgs(LastCall(), longForm), "/dance equals /emote dance");
+        Expect(SameArgs(longForm, Args(("Emote", "Dance"), ("Target", 0))), "enum names match case-insensitively");
+    }
+
+    private void TestQuoting()
+    {
+        Expect(CommandServer.Run("/item \"add\"").Ok, "quoted name runs the default variant");
+        Expect(SameArgs(LastCall(), Args(("Query", "add"))), "a quoted word is a value");
+        Expect(CommandServer.Run("/item add \"torch with spaces\" 2").Ok, "quoted value with spaces");
+        ExpectEqual((string)LastCall()["ItemName"], "torch with spaces", "quotes keep spaces");
+    }
+
+    private void TestPlaceholders()
+    {
+        Expect(CommandServer.Run("/item add torch 2 {self}").Ok, "placeholder value");
+        ExpectEqual(LastCall()["TargetInventory"].VariantType, Variant.Type.Int, "{self} stays an int");
+        Expect(CommandServer.Run("/item add torch 2 \"{self}0\"").Ok, "text with a placeholder inside");
+        ExpectEqual((int)LastCall()["TargetInventory"], 170, "mixed text converts to the column type");
+        ExpectEqual(CommandServer.Run("/item add torch 2 {nobody}").Error, Error.CantResolve, "unknown placeholder");
+    }
+
+    private void TestErrors()
+    {
+        ExpectEqual(CommandServer.Run("/unknown").Error, Error.DoesNotExist, "unknown command");
+        ExpectEqual(CommandServer.Run("/item slot 1").Error, Error.DoesNotExist, "missing subcommand");
+        ExpectEqual(CommandServer.Run("/item add \"torch").Error, Error.ParseError, "missing closing quote");
+        ExpectEqual(CommandServer.Run("/item add").Error, Error.InvalidParameter, "missing required word");
+        ExpectEqual(CommandServer.Run("/item add torch 1 2 3").Error, Error.InvalidParameter, "too many words");
+        CommandResult result = CommandServer.Run("/item add torch many");
+        ExpectEqual(result.Error, Error.InvalidData, "conversion error");
+        ExpectEqual(result.Message, "ItemAmount expects int, got \"many\".", "the message names the column");
+        ExpectEqual(CommandServer.Run("/item add torch 500").Error, Error.ParameterRangeError, "range hint");
+        ExpectEqual(CommandServer.Run("/emote fly").Error, Error.ParameterRangeError, "enum hint");
+        ExpectEqual(CommandServer.Run("/god").Error, Error.Unauthorized, "Cheat is not enabled");
+        ExpectEqual(CommandServer.Run("/broken").Error, Error.Unconfigured, "no callable under CallName");
+        Expect(!CommandServer.Run("/god").Ok, "Ok is false on error");
+    }
+
+    private void TestKinds()
+    {
+        Expect(CommandServer.Run("/cheats enable").Ok, "Api runs from code");
+        ExpectEqual(CommandServer.Run("/cheats enable", true).Error, Error.Unauthorized, "Api typed needs its bit");
+        CommandServer.EnabledKinds = CommandServer.EnabledKinds | Command.CommandKind.Api | Command.CommandKind.Cheat;
+        Expect(CommandServer.Run("/cheats enable", true).Ok, "Api typed with its bit");
+        Expect(CommandServer.Run("/god").Ok, "Cheat with its bit");
+        CommandServer.EnabledKinds = Command.CommandKind.Debug;
+        ExpectEqual(CommandServer.Run("/reload").Error, Error.Unauthorized, "Gameplay disabled");
+        ExpectEqual(CommandServer.Run("/dance").Error, Error.Unauthorized, "Chat disabled");
+        CommandServer.EnabledKinds = (Command.CommandKind)DefaultKinds;
+    }
+
+    private void TestHelpAndCompletion()
+    {
+        string help = (string)CommandServer.Run("/help").Value;
+        Expect(help.Contains("/item add <ItemName: String> [ItemAmount: int = 1] [TargetInventory: int]"), "/help lists the usage");
+        Expect(!help.Contains("/secret"), "/help skips hidden commands");
+        Expect(!help.Contains("/god"), "/help skips disabled kinds");
+        Expect(((string)CommandServer.Run("/help item").Value).StartsWith("/item"), "/help item lists one domain");
+        ExpectEqual(string.Join(",", CommandServer.Complete("/it")), "item", "completes the domain");
+        ExpectEqual(string.Join(",", CommandServer.Complete("/item ")), "add,slot", "completes names");
+        ExpectEqual(string.Join(",", CommandServer.Complete("/item slot ")), "clear,set", "completes subcommands");
+        ExpectEqual(string.Join(",", CommandServer.Complete("/emote L")), "Laugh", "completes enum values");
+        Expect(System.Array.IndexOf(CommandServer.Complete("/da"), "dance") >= 0, "completes short values");
+        Expect(System.Array.IndexOf(CommandServer.Complete("/item add torch 2 {se"), "{self}") >= 0, "completes placeholders");
     }
 
     private void TestHistory()
     {
         CommandServer.ClearHistory();
-        CommandServer.HistorySize = 2;
-        CommandServer.Execute("give a 1");
-        CommandServer.Execute("give b 1");
-        CommandServer.Execute("give b 1");
-        CommandServer.Execute("give c 1");
-        ExpectEqual(string.Join("|", CommandServer.History), "give b 1|give c 1", "history keeps the last lines without repeats");
-        ExpectEqual(CommandServer.GetHistory().Length, 2, "get_history matches history");
+        CommandServer.Run("/reload", true);
+        CommandServer.Run("/reload");
+        CommandServer.Run("/item", true);
+        CommandServer.Run("/item", true);
+        ExpectEqual(string.Join(",", CommandServer.History), "/reload,/item", "typed lines only, no repeats");
+        CommandServer.HistorySize = 1;
+        ExpectEqual(string.Join(",", CommandServer.History), "/item", "HistorySize drops old lines");
         CommandServer.HistorySize = 100;
+        CommandServer.HistoryPath = HistoryPath;
         CommandServer.ClearHistory();
-        ExpectEqual(CommandServer.History.Length, 0, "clear_history empties the history");
+        CommandServer.Run("/reload", true);
+        CommandServer.HistoryPath = "";
+        CommandServer.HistoryPath = HistoryPath;
+        ExpectEqual(string.Join(",", CommandServer.History), "/reload", "the history is loaded from HistoryPath");
+        CommandServer.HistoryPath = "";
+        DirAccess.RemoveAbsolute(HistoryPath);
+    }
+
+    private List<(string Text, CommandServer.OutputLevel Level)> LinesOfLastRun()
+    {
+        int start = _outputs.FindIndex(entry => entry.Level == CommandServer.OutputLevel.Command);
+        return _outputs.GetRange(start, _outputs.Count - start);
     }
 
     private void TestOutputAdded()
     {
         _outputs.Clear();
-        CommandServer.OutputAdded += Record;
-        CommandServer.Execute("give potion 2");
-        ExpectEqual(_outputs.Count, 2, "line and result");
-        ExpectEqual(_outputs.FirstOrDefault().Text, "give potion 2", "the line comes first");
-        ExpectEqual(_outputs.FirstOrDefault().Level, CommandServer.OutputLevel.Command, "the line has OUTPUT_COMMAND");
-        ExpectEqual(_outputs.LastOrDefault().Text, "2 x potion", "the result comes last");
-        ExpectEqual(_outputs.LastOrDefault().Level, CommandServer.OutputLevel.Info, "the result has OUTPUT_INFO");
+        CommandServer.Run("/item add torch 2");
+        var lines = LinesOfLastRun();
+        ExpectEqual(lines.Count, 2, "the line and the result are reported");
+        ExpectEqual(lines[0], ("/item add torch 2", CommandServer.OutputLevel.Command), "the line comes first");
+        ExpectEqual(lines[1], ("3", CommandServer.OutputLevel.Info), "then the result");
         _outputs.Clear();
-        // The PASS lines printed since the last Execute() are log output and come first.
-        CommandServer.Execute("nothing");
-        int lineIndex = _outputs.IndexOf(("nothing", CommandServer.OutputLevel.Command));
-        Expect(lineIndex >= 0, "the line is reported after the queued log");
-        ExpectEqual(_outputs.Count - lineIndex, 2, "line and error come last");
-        ExpectEqual(_outputs.LastOrDefault().Level, CommandServer.OutputLevel.Error, "the error has OUTPUT_ERROR");
-        CommandServer.OutputAdded -= Record;
+        CommandServer.Run("/unknown");
+        lines = LinesOfLastRun();
+        ExpectEqual(lines[1], ("Unknown command \"/unknown\".", CommandServer.OutputLevel.Error), "errors are reported");
     }
 
-    private async Task TestConsoleControl()
+    private void TestIndexFollowsChanges()
     {
-        var console = new CommandConsole { Size = new Vector2(400, 300) };
-        AddChild(console);
-        ExpectEqual(console.MaxLines, 500, "max_lines defaults to 500");
-        Expect(console.TouchOpenEnabled, "touch_open_enabled defaults to true");
-        ExpectEqual(console.OpenAction.ToString(), "", "open_action defaults to empty");
-        Expect(!console.Visible && !console.IsOpen(), "a console starts closed");
-        var events = new List<string>();
-        console.Opened += () => events.Add("opened");
-        console.Closed += () => events.Add("closed");
-        console.Open();
-        Expect(console.IsOpen() && console.Visible, "open() shows the console");
-        console.Submit("give potion 3");
-        ExpectEqual(CommandServer.History.LastOrDefault(), "give potion 3", "submit runs the line through CommandServer");
-        console.Toggle();
-        Expect(!console.IsOpen(), "toggle() closes an open console");
-        console.Toggle();
-        Expect(console.IsOpen(), "toggle() opens a closed console");
-        console.Close();
-        ExpectEqual(string.Join(",", events), "opened,closed,opened,closed", "opened and closed are emitted once per change");
-        console.MaxLines = 0;
-        ExpectEqual(console.MaxLines, 1, "max_lines is at least 1");
-        console.Clear();
-        InputMap.AddAction("check_console_toggle");
-        console.OpenAction = "check_console_toggle";
-        var press = new InputEventAction { Action = "check_console_toggle", Pressed = true };
-        Input.ParseInputEvent(press);
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Expect(console.IsOpen(), "the open action opens the console");
-        var pressAgain = new InputEventAction { Action = "check_console_toggle", Pressed = true };
-        Input.ParseInputEvent(pressAgain);
-        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Expect(!console.IsOpen(), "the open action closes the console");
-        InputMap.EraseAction("check_console_toggle");
-        console.Free();
-        CommandServer.ClearHistory();
-    }
-
-    private void TestCommandLine()
-    {
-        var line = new CommandLine();
-        AddChild(line);
-        var values = new List<string>();
-        line.Executed += result => values.Add((string)result.Value);
-        CommandResult result = line.Submit("give potion 4");
-        Expect(result.Ok, "CommandLine.Submit returns the CommandResult");
-        ExpectEqual(string.Join("|", values), "4 x potion", "executed carries the result");
-        Expect(line.Text.Length == 0, "submit clears the line");
-        line.Free();
-    }
-
-    private void TestConsoleUnavailable()
-    {
-        ProjectSettings.SetSetting(Setting, (int)CommandServer.Availability.Never);
-        var console = new CommandConsole();
-        AddChild(console);
-        console.Open();
-        Expect(!console.IsOpen() && !console.Visible, "a console stays hidden while the server is unavailable");
-        console.Show();
-        Expect(!console.Visible, "showing it by hand is undone");
-        console.Free();
-        ProjectSettings.SetSetting(Setting, (int)CommandServer.Availability.DebugOnly);
-    }
-
-    private void TestAvailability()
-    {
-        ProjectSettings.SetSetting(Setting, (int)CommandServer.Availability.Never);
-        Expect(!CommandServer.IsAvailable(), "NEVER makes the console unavailable");
-        ExpectEqual(CommandServer.Execute("give a 1").Error, Error.Unavailable, "execute fails while unavailable");
-        ProjectSettings.SetSetting(Setting, (int)CommandServer.Availability.Always);
-        Expect(CommandServer.IsAvailable(), "ALWAYS makes the console available");
-        ProjectSettings.SetSetting(Setting, (int)CommandServer.Availability.DebugOnly);
-        CommandServer.ClearHistory();
+        Command reload = CommandServer.Resolve("/reload");
+        reload.Domain = "refresh";
+        Expect(CommandServer.Resolve("/reload") == null, "the old domain is gone after a change");
+        Expect(CommandServer.Resolve("/refresh") == reload, "the new domain resolves");
+        reload.Domain = "reload";
     }
 
     private void TestMeasure()
     {
-        CommandServer.AddCommand("bench", new Callable(this, MethodName.Bench));
+        CommandServer.OutputAdded -= OnOutputAdded;
         ulong start = Time.GetTicksUsec();
         for (int i = 0; i < BenchCount; i++)
         {
-            CommandServer.Execute("bench 1 2.5 true");
+            CommandServer.Run("/item add torch 20 {self}");
         }
-        double averageMs = (Time.GetTicksUsec() - start) / 1000.0 / BenchCount;
-        GD.Print($"execute() with 3 parameters (C#): expected < 0.05 ms, measured {averageMs:F4} ms");
-        Expect(averageMs < 0.05, "execute() with 3 parameters below 0.05 ms");
-        ExpectEqual((double)CommandServer.Execute("bench 1 2.5 true").Value, 3.5, "bench result");
-        CommandServer.RemoveCommand("bench");
-        CommandServer.RemoveCommand("give");
-        CommandServer.ClearHistory();
+        double runUs = (double)(Time.GetTicksUsec() - start) / BenchCount;
+        GD.Print($"run /item add torch 20 {{self}}: expected < 20 us, measured {runUs:0.00} us");
+        Expect(runUs < 20.0, "Run() below 20 us");
+        CommandServer.OutputAdded += OnOutputAdded;
     }
 }
