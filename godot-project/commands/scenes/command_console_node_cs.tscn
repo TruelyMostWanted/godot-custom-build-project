@@ -1,15 +1,15 @@
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://console/scripts/cs/ConsoleNode.cs" id="1"]
+[ext_resource type="Script" path="res://commands/scripts/cs/CommandConsoleNode.cs" id="1"]
 
-[node name="ConsoleNodeCs" type="Control"]
+[node name="CommandConsoleNodeCs" type="Control"]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
 script = ExtResource("1")
 
-[node name="Console" type="Console" parent="."]
+[node name="CommandConsole" type="CommandConsole" parent="."]
 layout_mode = 1
 anchors_preset = 10
 anchor_right = 1.0
