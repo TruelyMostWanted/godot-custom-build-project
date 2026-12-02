@@ -137,9 +137,11 @@ func _test_text_formats() -> void:
 	var uid_copy := SpriteSheet.new()
 	expect_equal(uid_copy.load_from_text(uid_json, ResourceTextSerializer.FORMAT_JSON), OK, "load_from_text reads a uid:// TexturePath")
 	expect_equal(uid_copy.texture, _sheet, "the uid:// TexturePath loads the sheet")
+	var compact_json := JSON.new()
+	compact_json.indent = ""
 	var one_line := SerializerOptions.new()
-	one_line.indent = ""
-	expect(not atlas.to_text(ResourceTextSerializer.FORMAT_JSON, one_line).contains("\n"), "to_text uses SerializerOptions.indent")
+	one_line.format = compact_json
+	expect(not atlas.to_text(ResourceTextSerializer.FORMAT_JSON, one_line).contains("\n"), "to_text uses the JSON indent")
 	ResourceSaver.save(ImageTexture.create_from_image(Image.create_empty(128, 64, false, Image.FORMAT_RGBA8)), USER_DIR + "sheet.res")
 	PathPrefixServer.register_prefix_folder(PREFIX, USER_DIR)
 	var json: String = atlas.to_text(ResourceTextSerializer.FORMAT_JSON).replace(SHEET_PATH, PREFIX + "sheet.res")

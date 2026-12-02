@@ -29,9 +29,11 @@ func _test_csv() -> void:
 
 
 func _tsv_options() -> SerializerOptions:
+	var tsv_format := CSV.new()
+	tsv_format.delimiter = "\t"
+	tsv_format.headers = false
 	var options := SerializerOptions.new()
-	options.csv_delimiter = "\t"
-	options.csv_headers = false
+	options.format = tsv_format
 	return options
 
 

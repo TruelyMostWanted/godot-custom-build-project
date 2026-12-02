@@ -300,8 +300,8 @@ public partial class Test : FeatureTest
         ExpectEqual(rows.Count, 2, "csv rows: read_rows stops at the end");
         ExpectEqual(string.Join(",", rows[1].AsStringArray()), "5,6", "csv rows: last row");
         ExpectEqual(reader.ReadRow().Length, 0, "csv rows: an empty row at the end");
-        SerializerOptions options = new SerializerOptions();
-        options.CsvDelimiter = ";";
+        Csv semicolonFormat = new Csv { Delimiter = ";" };
+        SerializerOptions options = new SerializerOptions { Format = semicolonFormat };
         CsvReader semicolon = CsvReader.OpenBuffer("a;b\n1;2\n".ToUtf8Buffer(), options);
         ExpectEqual(string.Join(",", semicolon.GetHeader()), "a,b", "csv rows: delimiter option");
     }

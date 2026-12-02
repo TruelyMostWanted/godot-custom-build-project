@@ -63,8 +63,10 @@ func _test_serialize() -> void:
 	var text: String = JSON.serialize(sword)
 	expect_equal(text, ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON), "serialize() is ResourceTextSerializer.serialize(FORMAT_JSON)")
 	expect(text.begins_with("{\n  \"$type\": \"Item\",\n  \"$format_version\": 1,\n"), "serialize() writes \"$type\" and \"$format_version\" first")
+	var compact_json := JSON.new()
+	compact_json.indent = ""
 	var options := SerializerOptions.new()
-	options.indent = ""
+	options.format = compact_json
 	options.sort_keys = true
 	var compact: String = JSON.serialize(sword, options)
 	expect_equal(compact, ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, options), "serialize() passes the options")

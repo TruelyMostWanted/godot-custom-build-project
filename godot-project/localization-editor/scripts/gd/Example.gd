@@ -39,8 +39,10 @@ func _using_the_api() -> void:
 	for i: int in result.get_issue_count():
 		print(result.get_issue_path(i), " ", result.get_issue_column_name(i), " line ", result.get_issue_line(i))
 
+	var semicolon_csv := CSV.new()
+	semicolon_csv.delimiter = ";"
 	var csv_options := SerializerOptions.new()
-	csv_options.csv_delimiter = ";"
+	csv_options.format = semicolon_csv
 	print(catalog.to_text(ResourceTextSerializer.FORMAT_CSV, csv_options))
 	var pot_file: FileAccess = FileAccess.open("user://ui.pot", FileAccess.WRITE)
 	pot_file.store_string(catalog.to_po())

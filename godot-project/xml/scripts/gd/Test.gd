@@ -122,13 +122,17 @@ func _test_stringify() -> void:
 	var written: String = XML.stringify(data)
 	expect(written.begins_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"), "stringify() writes the declaration")
 	expect_equal(XML.parse_string(written), data, "stringify() reads back")
+	var compact_xml := XML.new()
+	compact_xml.indent = ""
 	var compact := SerializerOptions.new()
-	compact.indent = ""
+	compact.format = compact_xml
 	expect_equal(XML.parse_string(XML.stringify(data, compact)), data, "stringify() without indent reads back")
+	var bare_xml := XML.new()
+	bare_xml.declaration = false
 	var bare := SerializerOptions.new()
-	bare.xml_declaration = false
+	bare.format = bare_xml
 	var without: String = XML.stringify(data, bare)
-	expect(without.begins_with("<book"), "xml_declaration = false leaves out the first line")
+	expect(without.begins_with("<book"), "XML declaration = false leaves out the first line")
 	expect(without.contains("<p>Hello <b>big</b> world</p>"), "mixed content stays on one line")
 
 
@@ -151,14 +155,18 @@ func _test_serialize() -> void:
 	expect(nested.contains("<spare kind=\"null\"/>"), "null is kind=\"null\"")
 	expect(nested.contains("<items kind=\"array\">\n    <item>"), "an array is kind=\"array\" with one <item> per element")
 
+	var one_line_xml := XML.new()
+	one_line_xml.indent = ""
 	var options := SerializerOptions.new()
-	options.indent = ""
+	options.format = one_line_xml
 	options.enums_as_names = false
 	var one_line: String = XML.serialize(sword, options)
 	expect(not one_line.contains("\n"), "indent = \"\" writes one line")
 	expect(one_line.contains("<rarity>0</rarity>"), "enums_as_names = false writes numbers")
+	var bare_xml_format := XML.new()
+	bare_xml_format.declaration = false
 	options = SerializerOptions.new()
-	options.xml_declaration = false
+	options.format = bare_xml_format
 	options.include_type_marker = false
 	var bare: String = XML.serialize(sword, options)
 	expect(bare.begins_with("<resource format_version=\"1\">"), "no declaration and no type")

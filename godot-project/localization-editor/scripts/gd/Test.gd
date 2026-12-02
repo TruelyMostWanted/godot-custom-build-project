@@ -219,14 +219,16 @@ func _test_delimiters() -> void:
 	expect_equal(catalog.get_text(&"HELLO", "de"), "Hallo, Welt", "the semicolon is detected")
 	expect_equal(catalog.load_from_text(TAB_CSV, ResourceTextSerializer.FORMAT_CSV), OK, "a tab CSV loads")
 	expect_equal(catalog.get_text(&"HELLO", "de"), "Hallo", "the tab is detected")
+	var semicolon_csv := CSV.new()
+	semicolon_csv.delimiter = ";"
 	var options := SerializerOptions.new()
-	options.csv_delimiter = ";"
+	options.format = semicolon_csv
 	var text: String = catalog.to_text(ResourceTextSerializer.FORMAT_CSV, options)
-	expect(text.begins_with("keys;en;de"), "to_text uses csv_delimiter of the options")
+	expect(text.begins_with("keys;en;de"), "to_text uses delimiter of the options")
 	var copy := TextLocalizationCatalog.new()
 	expect_equal(copy.load_from_text(text, ResourceTextSerializer.FORMAT_CSV, options), OK, "load_from_text with options returns OK")
-	expect_equal(copy.get_text(&"HELLO", "en"), "Hello", "the text round-trips with csv_delimiter")
-	expect(options.csv_headers, "the options of the caller are not changed")
+	expect_equal(copy.get_text(&"HELLO", "en"), "Hello", "the text round-trips with delimiter")
+	expect(semicolon_csv.headers, "the options of the caller are not changed")
 
 
 func _test_po() -> void:

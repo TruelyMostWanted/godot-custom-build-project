@@ -245,13 +245,14 @@ public partial class Test : FeatureTest
         ExpectEqual(catalog.GetText("HELLO", "de"), "Hallo, Welt", "the semicolon is detected");
         ExpectEqual(catalog.LoadFromText(TabCsv, ResourceTextSerializer.Format.Csv), Error.Ok, "a tab CSV loads");
         ExpectEqual(catalog.GetText("HELLO", "de"), "Hallo", "the tab is detected");
-        var options = new SerializerOptions { CsvDelimiter = ";" };
+        var semicolonCsv = new Csv { Delimiter = ";" };
+        var options = new SerializerOptions { Format = semicolonCsv };
         string text = catalog.ToText(ResourceTextSerializer.Format.Csv, options);
-        Expect(text.StartsWith("keys;en;de"), "ToText uses CsvDelimiter of the options");
+        Expect(text.StartsWith("keys;en;de"), "ToText uses Delimiter of the options");
         var copy = new TextLocalizationCatalog();
         ExpectEqual(copy.LoadFromText(text, ResourceTextSerializer.Format.Csv, options), Error.Ok, "LoadFromText with options returns Ok");
-        ExpectEqual(copy.GetText("HELLO", "en"), "Hello", "the text round-trips with CsvDelimiter");
-        Expect(options.CsvHeaders, "the options of the caller are not changed");
+        ExpectEqual(copy.GetText("HELLO", "en"), "Hello", "the text round-trips with Delimiter");
+        Expect(semicolonCsv.Headers, "the options of the caller are not changed");
     }
 
     private void TestPo()

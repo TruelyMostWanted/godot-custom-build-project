@@ -45,7 +45,8 @@ public partial class Example : Node
             GD.Print(result.GetIssuePath(i), " ", result.GetIssueColumnName(i), " line ", result.GetIssueLine(i));
         }
 
-        var csvOptions = new SerializerOptions { CsvDelimiter = ";" };
+        var semicolonCsv = new Csv { Delimiter = ";" };
+        var csvOptions = new SerializerOptions { Format = semicolonCsv };
         GD.Print(catalog.ToText(ResourceTextSerializer.Format.Csv, csvOptions));
         using FileAccess potFile = FileAccess.Open("user://ui.pot", FileAccess.ModeFlags.Write);
         potFile.StoreString(catalog.ToPo());

@@ -32,9 +32,11 @@ func _run_tests() -> void:
 
 
 func _tab_options() -> SerializerOptions:
+	var csv := CSV.new()
+	csv.delimiter = "\t"
+	csv.headers = false
 	var options := SerializerOptions.new()
-	options.csv_delimiter = "\t"
-	options.csv_headers = false
+	options.format = csv
 	return options
 
 
@@ -68,9 +70,11 @@ func _test_parse() -> void:
 	expect_equal(csv.get_cell(0, 1), "a, b", "a quoted cell with the delimiter")
 	expect_equal(csv.get_cell(1, 1), "line\nbreak \"quoted\"", "a quoted cell with a line break and doubled quotes")
 	expect_equal(csv.get_cell(2, 1), "", "a missing cell is empty")
+	var semicolon_format := CSV.new()
+	semicolon_format.delimiter = ";"
+	semicolon_format.headers = false
 	var semicolons := SerializerOptions.new()
-	semicolons.csv_delimiter = ";"
-	semicolons.csv_headers = false
+	semicolons.format = semicolon_format
 	var rows: Array = CSV.parse_string("007;x\n1;2\n", semicolons)
 	expect_equal(rows, [PackedStringArray(["007", "x"]), PackedStringArray(["1", "2"])], "parse_string() without headers: rows of Strings, 007 stays \"007\"")
 	var records: Array = CSV.parse_string("name,hp\nknight,100\n")
@@ -264,8 +268,10 @@ func _test_serialize() -> void:
 	expect(text.contains("\"Bob, \"\"the\"\" 2nd\""), "serialize() quotes a cell with the delimiter and quotes")
 	var copy := CSV.deserialize(text, &"ItemTable") as ItemTable
 	expect_equal(copy.entries[0].name, sword.name, "deserialize() with the type hint")
+	var semicolon_csv := CSV.new()
+	semicolon_csv.delimiter = ";"
 	var options := SerializerOptions.new()
-	options.csv_delimiter = ";"
+	options.format = semicolon_csv
 	var semicolons: String = CSV.serialize(table, options)
 	var from_semicolons := CSV.deserialize(semicolons, &"ItemTable", options) as ItemTable
 	expect_equal(from_semicolons.entries[0].code, "007", "serialize() and deserialize() with a delimiter option")
