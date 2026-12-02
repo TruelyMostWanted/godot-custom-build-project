@@ -119,19 +119,25 @@ func _test_stringify() -> void:
 	expect_equal(back["window"], { "width": 1280, "scale": 1.5 }, "stringify() reads back")
 
 
+func _with_metadata() -> SerializerOptions:
+	var options := SerializerOptions.new()
+	options.include_metadata = true
+	return options
+
+
 func _test_serialize() -> void:
 	var settings := _make_settings()
-	var text: String = TOML.serialize(settings)
+	var text: String = TOML.serialize(settings, _with_metadata())
 	expect_equal(text, SETTINGS_TOML, "serialize() writes the text of the wiki guide")
-	expect_equal(text, ResourceTextSerializer.serialize(settings, ResourceTextSerializer.FORMAT_TOML), "serialize() is ResourceTextSerializer.serialize(FORMAT_TOML)")
+	expect_equal(text, ResourceTextSerializer.serialize(settings, ResourceTextSerializer.FORMAT_TOML, _with_metadata()), "serialize() is ResourceTextSerializer.serialize(FORMAT_TOML)")
 	var options := SerializerOptions.new()
 	options.enums_as_names = false
 	var numbers: String = TOML.serialize(settings, options)
 	expect(numbers.contains("quality = 2"), "enums_as_names = false writes numbers")
 	options = SerializerOptions.new()
-	options.include_type_marker = false
+	options.include_metadata = false
 	var untyped: String = TOML.serialize(settings, options)
-	expect(not untyped.contains("$type"), "include_type_marker = false leaves out \"$type\"")
+	expect(not untyped.contains("$type"), "include_metadata = false leaves out \"$type\"")
 	settings.profiles.append(PlayerProfile.new())
 	var two: String = TOML.serialize(settings)
 	expect_equal(two.count("\n[[profiles]]\n"), 2, "an array of resources is an array of tables")
@@ -153,15 +159,14 @@ func _test_deserialize() -> void:
 	var options := SerializerOptions.new()
 	options.sort_keys = true
 	var sorted: String = TOML.serialize(_make_settings(), options)
-	var from_sorted := TOML.deserialize(sorted, &"", options) as GameSettings
+	var from_sorted := TOML.deserialize(sorted, &"GameSettings", options) as GameSettings
 	expect_equal(from_sorted.title, "Space Trader", "sort_keys reads back")
 
 
 func _test_files() -> void:
 	var path := ROOT + "settings.toml"
 	expect_equal(ResourceSaver.save(_make_settings(), path), OK, "ResourceSaver.save() to .toml")
-	expect_equal(ResourceLoader.get_resource_type(path), "Resource", "get_resource_type() reads \"$type\" (native base of GameSettings)")
-	var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as GameSettings
-	expect_equal(loaded.title, "Space Trader", "a .toml with \"$type\" loads as its class")
+	var loaded := ResourceLoader.load(path, "GameSettings", ResourceLoader.CACHE_MODE_IGNORE) as GameSettings
+	expect_equal(loaded.title, "Space Trader", "a .toml without a marker loads with the type hint")
 	expect_equal(ResourceLoader.get_resource_type(SERVER), "TOML", "get_resource_type() of a plain .toml")
 	expect(ClassDB.class_exists("TOML"), "the toml module is built")

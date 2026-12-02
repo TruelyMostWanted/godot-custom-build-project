@@ -132,12 +132,18 @@ func _test_stringify() -> void:
 	expect(without.contains("<p>Hello <b>big</b> world</p>"), "mixed content stays on one line")
 
 
+func _with_metadata() -> SerializerOptions:
+	var options := SerializerOptions.new()
+	options.include_metadata = true
+	return options
+
+
 func _test_serialize() -> void:
 	var sword := Item.new()
 	sword.name = "Sword"
 	sword.code = "007"
-	var text: String = XML.serialize(sword)
-	expect_equal(text, ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_XML), "serialize() is ResourceTextSerializer.serialize(FORMAT_XML)")
+	var text: String = XML.serialize(sword, _with_metadata())
+	expect_equal(text, ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_XML, _with_metadata()), "serialize() is ResourceTextSerializer.serialize(FORMAT_XML)")
 	expect(text.contains("<resource type=\"Item\" format_version=\"1\">"), "the root element carries the type")
 	expect(text.contains("<code kind=\"string\">007</code>"), "kind=\"string\" for a String that would read back as a number")
 	var copy := XML.deserialize(text) as Item
@@ -161,7 +167,7 @@ func _test_serialize() -> void:
 	var bare_xml_format := XML.new()
 	bare_xml_format.declaration = false
 	options = SerializerOptions.new()
-	options.include_type_marker = false
+	options.include_metadata = false
 	var bare: String = XML.serialize(sword, options, bare_xml_format)
 	expect(bare.begins_with("<resource format_version=\"1\">"), "no declaration and no type")
 	var hinted := XML.deserialize(bare, &"Item") as Item
@@ -169,9 +175,8 @@ func _test_serialize() -> void:
 
 	var path := ROOT + "sword.xml"
 	expect_equal(ResourceSaver.save(sword, path), OK, "ResourceSaver.save() to .xml")
-	expect_equal(ResourceLoader.get_resource_type(path), "Resource", "get_resource_type() reads the type (native base of Item)")
-	var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as Item
-	expect_equal(loaded.code, "007", "an .xml with a type loads as its class")
+	var loaded := ResourceLoader.load(path, "Item", ResourceLoader.CACHE_MODE_IGNORE) as Item
+	expect_equal(loaded.code, "007", "an .xml without a marker loads with the type hint")
 
 
 func _test_writer() -> void:

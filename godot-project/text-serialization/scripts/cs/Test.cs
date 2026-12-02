@@ -7,7 +7,7 @@ using TruelyInteractive.Checks;
 namespace TruelyInteractive.TextSerialization;
 
 /// <summary>
-/// Full API test of Text Serialization: ResourceTextSerializer, SerializerOptions and the TextDataFormat base.
+/// Full API test of Text Serialization: ResourceTextSerializer, SerializerOptions and the TextDataFile base.
 /// Same tests as scripts/gd/Test.gd. The resources are the GDScript classes of scripts/gd (Item, ItemTable, Inventory).
 /// </summary>
 public partial class Test : FeatureTest
@@ -49,7 +49,7 @@ public partial class Test : FeatureTest
         TestOptions();
         TestPreset();
         TestProjectSettings();
-        TestTextDataFormat();
+        TestTextDataFile();
         return Task.CompletedTask;
     }
 
@@ -144,11 +144,11 @@ public partial class Test : FeatureTest
     private void TestCompareFormats()
     {
         Resource sword = MakeSword();
-        ExpectEqual(ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Json), SwordJson, "JSON text of the sword");
-        ExpectEqual(ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Ini), SwordIni, "INI text of the sword");
-        ExpectEqual(ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Xml), SwordXml, "XML text of the sword");
-        ExpectEqual(ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Toml), SwordToml, "TOML text of the sword");
-        ExpectEqual(ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Yaml), SwordYaml, "YAML text of the sword");
+        ExpectEqual(ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Json, MetaOptions()), SwordJson, "JSON text of the sword");
+        ExpectEqual(ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Ini, MetaOptions()), SwordIni, "INI text of the sword");
+        ExpectEqual(ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Xml, MetaOptions()), SwordXml, "XML text of the sword");
+        ExpectEqual(ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Toml, MetaOptions()), SwordToml, "TOML text of the sword");
+        ExpectEqual(ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Yaml, MetaOptions()), SwordYaml, "YAML text of the sword");
         Resource potion = New("item.gd");
         potion.Set("name", "Potion");
         potion.Set("count", 3);
@@ -169,8 +169,7 @@ public partial class Test : FeatureTest
             ExpectEqual(ResourceSaver.Save(inventory, path), Error.Ok, $".{extension}: ResourceSaver.Save()");
             string text = ResourceTextSerializer.Serialize(inventory, format);
             ExpectEqual(FileAccess.GetFileAsString(path), text, $".{extension}: the file text is Serialize()");
-            ExpectEqual(ResourceLoader.GetResourceType(path), "Resource", $".{extension}: GetResourceType() reads the type marker (native base)");
-            Resource loaded = ResourceLoader.Load(path, "", ResourceLoader.CacheMode.Ignore);
+            Resource loaded = ResourceLoader.Load(path, "Inventory", ResourceLoader.CacheMode.Ignore);
             ExpectInventory(loaded, "." + extension);
         }
     }
@@ -181,7 +180,7 @@ public partial class Test : FeatureTest
         foreach (ResourceTextSerializer.Format format in ResourceFormats)
         {
             string text = ResourceTextSerializer.Serialize(inventory, format);
-            Resource copy = ResourceTextSerializer.Deserialize(text, format);
+            Resource copy = ResourceTextSerializer.Deserialize(text, format, "Inventory");
             ExpectInventory(copy, $"Deserialize({ResourceTextSerializer.GetFormatExtension(format)})");
         }
     }
@@ -195,7 +194,7 @@ public partial class Test : FeatureTest
         {
             string label = ResourceTextSerializer.GetFormatExtension(format);
             string text = ResourceTextSerializer.Serialize(inventory, format);
-            Resource copy = ResourceTextSerializer.Deserialize(text, format);
+            Resource copy = ResourceTextSerializer.Deserialize(text, format, "Inventory");
             var notes = (Dictionary)copy.Get("notes");
             ExpectEqual(notes["lives"].VariantType, Variant.Type.Int, $"{label}: an int in an untyped Dictionary stays int");
             ExpectEqual(notes["ratio"].VariantType, Variant.Type.Float, $"{label}: a float without fraction stays float");
@@ -224,14 +223,19 @@ public partial class Test : FeatureTest
         Expect(plain is Csv, ".csv without a type hint loads as Csv");
     }
 
+    private static SerializerOptions MetaOptions()
+    {
+        return new SerializerOptions { IncludeMetadata = true };
+    }
+
     private void TestTypeHint()
     {
-        var options = new SerializerOptions { IncludeTypeMarker = false };
+        var options = new SerializerOptions { IncludeMetadata = false };
         foreach (ResourceTextSerializer.Format format in ResourceFormats)
         {
             string label = ResourceTextSerializer.GetFormatExtension(format);
             string text = ResourceTextSerializer.Serialize(MakeSword(), format, options);
-            Expect(!text.Contains("Item"), $"{label}: IncludeTypeMarker = false writes no marker");
+            Expect(!text.Contains("Item"), $"{label}: IncludeMetadata = false writes no marker");
             Resource copy = ResourceTextSerializer.Deserialize(text, format, "Item");
             ExpectEqual((string)copy.Get("code"), "007", $"{label}: text without a marker reads with the type hint");
             string path = Root + "untyped." + label;
@@ -240,19 +244,19 @@ public partial class Test : FeatureTest
                 file.StoreString(text);
             }
             Resource dataFile = ResourceLoader.Load(path, "", ResourceLoader.CacheMode.Ignore);
-            Expect(dataFile is Json or TextDataFormat, $"{label}: a file without a marker loads as the data file class");
+            Expect(dataFile is Json or TextDataFile, $"{label}: a file without a marker loads as the data file class");
         }
     }
 
     private void TestDictionaries()
     {
-        Dictionary tree = ResourceTextSerializer.ResourceToDictionary(MakeSword());
+        Dictionary tree = ResourceTextSerializer.ResourceToDictionary(MakeSword(), MetaOptions());
         ExpectEqual((string)tree["$type"], "Item", "ResourceToDictionary(): type marker");
         ExpectEqual((string)tree["name"], "Sword", "ResourceToDictionary(): property");
         ExpectEqual((string)tree["rarity"], "Epic", "ResourceToDictionary(): enum by name");
         Resource copy = ResourceTextSerializer.DictionaryToResource(tree);
         ExpectEqual((string)copy.Get("code"), "007", "DictionaryToResource() restores the resource");
-        var options = new SerializerOptions { IncludeTypeMarker = false };
+        var options = new SerializerOptions { IncludeMetadata = false };
         Dictionary untyped = ResourceTextSerializer.ResourceToDictionary(MakeSword(), options);
         Expect(!untyped.ContainsKey("$type"), "ResourceToDictionary() passes the options");
         Resource hinted = ResourceTextSerializer.DictionaryToResource(untyped, "Item");
@@ -269,7 +273,7 @@ public partial class Test : FeatureTest
         Expect(options.EnumsAsNames, "EnumsAsNames defaults to true");
         Expect(!options.SortKeys, "SortKeys defaults to false");
         Expect(!options.FullPrecisionFloats, "FullPrecisionFloats defaults to false");
-        Expect(options.IncludeTypeMarker, "IncludeTypeMarker defaults to true");
+        Expect(!options.IncludeMetadata, "IncludeMetadata defaults to false");
         Expect(options.Defaults == null, "Defaults defaults to null");
         ExpectEqual(new Csv().Delimiter, ",", "CSV Delimiter defaults to ','");
         Expect(new Csv().Headers, "CSV Headers defaults to true");
@@ -277,6 +281,7 @@ public partial class Test : FeatureTest
         Expect(new Xml().Declaration, "XML Declaration defaults to true");
         ExpectEqual((int)Ini.ValueSyntax.Plain, 0, "Ini.ValueSyntax.Plain is 0");
         ExpectEqual((int)Ini.ValueSyntax.Max, 2, "Ini.ValueSyntax.Max is 2");
+        options.IncludeMetadata = true;
         string text = ResourceTextSerializer.Serialize(MakeSword(), ResourceTextSerializer.Format.Json, options);
         ExpectEqual(text, SwordJson, "new options give the same text as null (project settings)");
     }
@@ -291,11 +296,11 @@ public partial class Test : FeatureTest
         var options = new SerializerOptions { EnumsAsNames = false };
         string numbers = ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Json, options);
         Expect(numbers.Contains("\"rarity\": 3"), "EnumsAsNames = false writes numbers");
-        Resource fromNumbers = ResourceTextSerializer.Deserialize(numbers, ResourceTextSerializer.Format.Json);
+        Resource fromNumbers = ResourceTextSerializer.Deserialize(numbers, ResourceTextSerializer.Format.Json, "Item");
         ExpectEqual((int)fromNumbers.Get("rarity"), Epic, "enum numbers read back");
 
         var oneLineJson = new Json { Indent = "" };
-        options = new SerializerOptions { SortKeys = true };
+        options = new SerializerOptions { SortKeys = true, IncludeMetadata = true };
         string compact = ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Json, options, oneLineJson);
         ExpectEqual(compact, SwordJsonCompact, "SortKeys and an empty Indent write one sorted line");
 
@@ -329,7 +334,7 @@ public partial class Test : FeatureTest
                 string plain = ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Ini, null, plainIni);
         Expect(plain.Contains("name=Sword\n"), "INI ValueStyle Plain writes strings without quotes");
         Expect(plain.Contains("code=\"007\""), "INI ValueStyle Plain quotes a string that looks like a number");
-        Resource fromPlain = ResourceTextSerializer.Deserialize(plain, ResourceTextSerializer.Format.Ini);
+        Resource fromPlain = ResourceTextSerializer.Deserialize(plain, ResourceTextSerializer.Format.Ini, "Item");
         Expect(((Vector2)fromPlain.Get("offset")).IsEqualApprox(new Vector2(0.5f, -2.0f)), "plain INI reads back");
 
         var bareXml = new Xml { Declaration = false };
@@ -340,6 +345,7 @@ public partial class Test : FeatureTest
     private void TestPreset()
     {
         var preset = GD.Load<SerializerOptions>(CompactOptions);
+        preset.IncludeMetadata = true;
         var oneLine = new Json { Indent = "" };
         string text = ResourceTextSerializer.Serialize(MakeSword(), ResourceTextSerializer.Format.Json, preset, oneLine);
         ExpectEqual(text, SwordJsonCompact, "a SerializerOptions .tres works as a preset");
@@ -362,16 +368,20 @@ public partial class Test : FeatureTest
         Expect(!ProjectSettings.HasSetting(Settings + "ini_plain_values"), "the old bool ini_plain_values is not registered");
     }
 
-    private void TestTextDataFormat()
+    private void TestTextDataFile()
     {
-        Expect(!ClassDB.CanInstantiate("TextDataFormat"), "TextDataFormat is abstract");
-        Expect(ClassDB.IsParentClass("TextDataFormat", "Resource"), "TextDataFormat is a Resource");
-        foreach (string formatClass in new[] { "INI", "CSV", "XML", "TOML", "YAML" })
+        Expect(!ClassDB.CanInstantiate("TextDataFile"), "TextDataFile is abstract");
+        Expect(ClassDB.IsParentClass("TextDataFile", "Resource"), "TextDataFile is a Resource");
+        foreach (string formatClass in new[] { "INI", "CSV", "XML", "TOML", "YAML", "CFG" })
         {
-            Expect(ClassDB.IsParentClass(formatClass, "TextDataFormat"), $"{formatClass} is a TextDataFormat");
+            Expect(ClassDB.IsParentClass(formatClass, "TextDataFile"), $"{formatClass} is a TextDataFile");
+            Expect(ClassDB.IsParentClass(formatClass, "TextFile"), $"{formatClass} is a TextFile");
         }
-        Expect(!ClassDB.IsParentClass("JSON", "TextDataFormat"), "JSON is Godot's own class");
-        Expect(new Ini().GetRecognizedExtensions().SequenceEqual(["ini", "cfg"]), "Ini extensions (#392)");
+        Expect(ClassDB.IsParentClass("JSON", "TextDataFile"), "JSON is a TextDataFile");
+        Expect(ClassDB.IsParentClass("JSON", "TextFile"), "JSON is a TextFile");
+        Expect(ClassDB.IsParentClass("TextDataFile", "TextFile"), "TextDataFile is a TextFile");
+        Expect(ClassDB.IsParentClass("TextFile", "Resource"), "TextFile is a Resource");
+        Expect(new Ini().GetRecognizedExtensions().SequenceEqual(["ini"]), "Ini extensions (#392)");
         Expect(new Csv().GetRecognizedExtensions().SequenceEqual(["csv", "tsv"]), "Csv extensions (#392)");
         Expect(new Xml().GetRecognizedExtensions().SequenceEqual(["xml"]), "Xml extensions");
         Expect(new Toml().GetRecognizedExtensions().SequenceEqual(["toml"]), "Toml extensions");
