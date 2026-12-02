@@ -2,6 +2,7 @@ extends Node2D
 ## Measurement for issue 613 (not a check): render CPU time and draw calls of a 2000x2000 layer with the camera on about 1 % of the map.
 ## Run windowed: godot --path . res://tile-map-quadrants/scenes/benchmark.tscn -- y_sort=0|1 quadrant=16
 ## Prints one line per case. On an engine without the quadrant API only the all-on case runs (baseline).
+## hold=<seconds> keeps the all-on case running before it is measured (for a sampling profiler, issue 620).
 
 const SIZE := 2000
 const FRAMES := 120
@@ -13,7 +14,10 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	var y_sort := "y_sort=1" in args
 	var quadrant := 16
+	var hold := 0.0
 	for arg in args:
+		if arg.begins_with("hold="):
+			hold = float(arg.get_slice("=", 1))
 		if arg.begins_with("quadrant="):
 			quadrant = int(arg.get_slice("=", 1))
 	get_window().size = Vector2i(800, 450)
@@ -45,6 +49,8 @@ func _ready() -> void:
 
 	var viewport := get_viewport().get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
+	if hold > 0.0:
+		await get_tree().create_timer(hold).timeout
 	await _measure("all quadrants enabled, y_sort=%s, quadrant_size=%d" % [y_sort, quadrant], viewport)
 
 	if not _layer.has_method("set_rendering_quadrants_enabled"):
