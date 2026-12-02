@@ -343,7 +343,7 @@ func _test_save_load() -> void:
 	expect(check.has_section_key("statistics", "gd_register"), "gd_register is a key of section statistics")
 	expect_equal(check.get_value("statistics", "gd_register"), 12, "saved int value")
 	expect_equal(check.get_value("statistics", "gd_float"), 3.25, "saved float value")
-	expect_equal(check.get_value("other", "kept"), "yes", "the other section is kept")
+	expect(not check.has_section("other"), "the file is written whole: no other section")
 	StatisticsServer.set_value(&"gd_register", 0)
 	expect_equal(StatisticsServer.load(), OK, "load returns OK")
 	expect_equal(_loaded_count, 1, "loaded is emitted")

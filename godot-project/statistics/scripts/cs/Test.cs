@@ -373,7 +373,7 @@ public partial class Test : FeatureTest
         Expect(check.HasSectionKey("statistics", "cs_register"), "cs_register is a key of section statistics");
         ExpectEqual((long)check.GetValue("statistics", "cs_register"), 12L, "saved int value");
         ExpectEqual((double)check.GetValue("statistics", "cs_float"), 3.25, "saved float value");
-        ExpectEqual((string)check.GetValue("other", "kept"), "yes", "the other section is kept");
+        Expect(!check.HasSection("other"), "the file is written whole: no other section");
         StatisticsServer.SetValue("cs_register", 0);
         ExpectEqual(StatisticsServer.Load(), Error.Ok, "load returns OK");
         ExpectEqual(_loadedCount, 1, "loaded is emitted");

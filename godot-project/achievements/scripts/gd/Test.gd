@@ -360,7 +360,7 @@ func _test_project_settings() -> void:
 func _test_save_paths_and_signals() -> void:
 	expect_equal(AchievementsServer.save_path, SAVE_PATH, "save_path round trip")
 	AchievementsServer.save_path = ""
-	expect_equal(AchievementsServer.save_path, "", "an empty save_path means the setting")
+	expect_equal(AchievementsServer.save_path, "user://achievements.cfg", "an empty save_path means the setting")
 	AchievementsServer.save_path = SAVE_PATH
 	expect_equal(AchievementsServer.AUTO_SAVE_INTERVAL, 1, "AutoSave INTERVAL is 1")
 	expect_equal(AchievementsServer.AUTO_SAVE_NEVER, 2, "AutoSave NEVER is 2")

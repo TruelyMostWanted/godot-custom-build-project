@@ -399,7 +399,7 @@ public partial class Test : FeatureTest
     {
         ExpectEqual(AchievementsServer.SavePath, SavePath, "save_path round trip");
         AchievementsServer.SavePath = "";
-        ExpectEqual(AchievementsServer.SavePath, "", "an empty save_path means the setting");
+        ExpectEqual(AchievementsServer.SavePath, "user://achievements.cfg", "an empty save_path means the setting");
         AchievementsServer.SavePath = SavePath;
         ExpectEqual((int)AchievementsServer.AutoSave.Interval, 1, "AutoSave INTERVAL is 1");
         ExpectEqual((int)AchievementsServer.AutoSave.Never, 2, "AutoSave NEVER is 2");
