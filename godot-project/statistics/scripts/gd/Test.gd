@@ -1,0 +1,265 @@
+extends FeatureTest
+## Full API test of Statistics (Statistic, StatisticsServer, StatisticLabel, StatisticsView). Same tests as scripts/cs/Test.cs.
+## Engine errors printed on purpose, once each: unknown id, duplicate id, increment_only.
+
+const SAVE_PATH: String = "user://statistics_test.cfg"
+const MISSING_PATH: String = "user://statistics_missing.cfg"
+const AUTO_SAVE_SETTING: String = "application/achievements/auto_save"
+
+var _changes: Array = []
+var _statistics_changed_count: int = 0
+var _saved_count: int = 0
+var _loaded_count: int = 0
+
+
+func _run_tests() -> void:
+	_test_properties()
+	_test_register()
+	_test_queries()
+	_test_set_add_reset_sync()
+	_test_clamp_and_truncation()
+	_test_increment_only()
+	_test_signals()
+	_test_unregister_keeps_value()
+	_test_save_load()
+	_test_load_missing()
+	_test_label()
+	_test_view()
+	_test_project_settings()
+	_cleanup()
+
+
+func _on_stat_changed(id: StringName, old_value: Variant, new_value: Variant, from_sync: bool) -> void:
+	_changes.append([id, old_value, new_value, from_sync])
+
+
+func _on_statistics_changed() -> void:
+	_statistics_changed_count += 1
+
+
+func _on_saved() -> void:
+	_saved_count += 1
+
+
+func _on_loaded() -> void:
+	_loaded_count += 1
+
+
+func _test_properties() -> void:
+	var stat: Statistic = Statistic.new()
+	expect_equal(stat.value_type, Statistic.TYPE_INT, "value_type defaults to INT")
+	expect_equal(stat.max_value, INF, "max_value defaults to INF")
+	expect_equal(stat.min_value, -INF, "min_value defaults to -INF")
+	expect(not stat.increment_only, "increment_only defaults to false")
+	stat.id = &"gd_props"
+	expect_equal(stat.id, &"gd_props", "id round trip")
+	stat.display_name = "Props"
+	expect_equal(stat.display_name, "Props", "display_name round trip")
+	stat.description = "Test"
+	expect_equal(stat.description, "Test", "description round trip")
+	stat.value_type = Statistic.TYPE_FLOAT
+	expect_equal(stat.value_type, Statistic.TYPE_FLOAT, "value_type round trip")
+	stat.default_value = 2.5
+	expect_equal(stat.default_value, 2.5, "default_value round trip")
+	stat.min_value = 0.0
+	expect_equal(stat.min_value, 0.0, "min_value round trip")
+	stat.max_value = 10.0
+	expect_equal(stat.max_value, 10.0, "max_value round trip")
+	stat.increment_only = true
+	expect(stat.increment_only, "increment_only round trip")
+	expect_equal(stat.get_typed_default(), 2.5, "get_typed_default keeps FLOAT")
+	stat.value_type = Statistic.TYPE_INT
+	expect_equal(stat.get_typed_default(), 2, "get_typed_default truncates to INT")
+
+
+func _test_register() -> void:
+	var stat: Statistic = Statistic.new()
+	stat.id = &"gd_register"
+	expect_equal(StatisticsServer.register_statistic(stat), OK, "register returns OK")
+	expect_equal(StatisticsServer.register_statistic(stat), OK, "the same object again is OK")
+	var other: Statistic = Statistic.new()
+	other.id = &"gd_register"
+	expect_equal(StatisticsServer.register_statistic(other), ERR_ALREADY_EXISTS, "another object with the same id fails")
+
+
+func _test_queries() -> void:
+	expect(StatisticsServer.has_statistic(&"gd_register"), "has_statistic is true")
+	expect(not StatisticsServer.has_statistic(&"gd_missing"), "has_statistic is false for an unknown id")
+	var found: Statistic = StatisticsServer.get_statistic(&"gd_register")
+	expect(found.id == &"gd_register", "get_statistic returns the registered statistic")
+	var ids: Array[StringName] = StatisticsServer.get_statistic_ids()
+	expect(ids.has(&"gd_register"), "get_statistic_ids lists the id")
+
+
+func _test_set_add_reset_sync() -> void:
+	expect_equal(StatisticsServer.set_stat(&"gd_register", 3), OK, "set_stat returns OK")
+	expect_equal(StatisticsServer.get_stat(&"gd_register"), 3, "get_stat returns the value")
+	expect_equal(StatisticsServer.add_stat(&"gd_register"), OK, "add_stat returns OK")
+	expect_equal(StatisticsServer.get_stat(&"gd_register"), 4, "add_stat default amount is 1")
+	StatisticsServer.add_stat(&"gd_register", 2)
+	expect_equal(StatisticsServer.get_stat(&"gd_register"), 6, "add_stat with amount 2")
+	expect_equal(StatisticsServer.reset_stat(&"gd_register"), OK, "reset_stat returns OK")
+	expect_equal(StatisticsServer.get_stat(&"gd_register"), 0, "reset_stat goes back to the default")
+	StatisticsServer.set_stat(&"gd_register", 5)
+	expect_equal(StatisticsServer.sync_stat(&"gd_register", 7), OK, "sync_stat returns OK")
+	expect_equal(StatisticsServer.get_stat(&"gd_register"), 7, "sync_stat sets the value")
+	expect_equal(StatisticsServer.set_stat(&"gd_unknown", 1), ERR_DOES_NOT_EXIST, "an unknown id fails")
+
+
+func _test_clamp_and_truncation() -> void:
+	var clamped: Statistic = Statistic.new()
+	clamped.id = &"gd_clamped"
+	clamped.min_value = 0.0
+	clamped.max_value = 10.0
+	StatisticsServer.register_statistic(clamped)
+	StatisticsServer.set_stat(&"gd_clamped", 50)
+	expect_equal(StatisticsServer.get_stat(&"gd_clamped"), 10, "set_stat clamps to max_value")
+	StatisticsServer.set_stat(&"gd_clamped", -5)
+	expect_equal(StatisticsServer.get_stat(&"gd_clamped"), 0, "set_stat clamps to min_value")
+	var counter: Statistic = Statistic.new()
+	counter.id = &"gd_truncated"
+	StatisticsServer.register_statistic(counter)
+	StatisticsServer.add_stat(&"gd_truncated", 2.7)
+	expect_equal(StatisticsServer.get_stat(&"gd_truncated"), 2, "a FLOAT amount truncates on an INT statistic")
+	var float_stat: Statistic = Statistic.new()
+	float_stat.id = &"gd_float"
+	float_stat.value_type = Statistic.TYPE_FLOAT
+	StatisticsServer.register_statistic(float_stat)
+	StatisticsServer.set_stat(&"gd_float", 2.5)
+	expect_equal(StatisticsServer.get_stat(&"gd_float"), 2.5, "a FLOAT statistic keeps the fraction")
+
+
+func _test_increment_only() -> void:
+	var xp: Statistic = Statistic.new()
+	xp.id = &"gd_xp"
+	xp.increment_only = true
+	StatisticsServer.register_statistic(xp)
+	StatisticsServer.set_stat(&"gd_xp", 5)
+	expect_equal(StatisticsServer.set_stat(&"gd_xp", 3), ERR_INVALID_PARAMETER, "increment_only refuses a lower value")
+	expect_equal(StatisticsServer.get_stat(&"gd_xp"), 5, "the value stays after a refused value")
+	expect_equal(StatisticsServer.set_stat(&"gd_xp", 8), OK, "increment_only accepts a higher value")
+	expect_equal(StatisticsServer.sync_stat(&"gd_xp", 1), OK, "sync_stat ignores increment_only")
+	expect_equal(StatisticsServer.get_stat(&"gd_xp"), 1, "sync_stat sets a lower value")
+	expect_equal(StatisticsServer.reset_stat(&"gd_xp"), OK, "reset_stat ignores increment_only")
+	expect_equal(StatisticsServer.get_stat(&"gd_xp"), 0, "reset_stat sets the default")
+
+
+func _test_signals() -> void:
+	StatisticsServer.set_stat(&"gd_register", 0)
+	StatisticsServer.stat_changed.connect(_on_stat_changed)
+	_changes.clear()
+	StatisticsServer.set_stat(&"gd_register", 4)
+	StatisticsServer.sync_stat(&"gd_register", 9)
+	StatisticsServer.set_stat(&"gd_register", 9)
+	expect_equal(_changes.size(), 2, "no signal for an unchanged value")
+	expect_equal(_changes[0], [&"gd_register", 0, 4, false], "stat_changed of set_stat")
+	expect_equal(_changes[1], [&"gd_register", 4, 9, true], "stat_changed of sync_stat has from_sync true")
+	StatisticsServer.stat_changed.disconnect(_on_stat_changed)
+	StatisticsServer.statistics_changed.connect(_on_statistics_changed)
+	_statistics_changed_count = 0
+	var temp: Statistic = Statistic.new()
+	temp.id = &"gd_temp"
+	StatisticsServer.register_statistic(temp)
+	expect_equal(_statistics_changed_count, 1, "statistics_changed on register")
+	StatisticsServer.unregister_statistic(&"gd_temp")
+	expect_equal(_statistics_changed_count, 2, "statistics_changed on unregister")
+
+
+func _test_unregister_keeps_value() -> void:
+	var keep: Statistic = Statistic.new()
+	keep.id = &"gd_keep"
+	StatisticsServer.register_statistic(keep)
+	StatisticsServer.set_stat(&"gd_keep", 42)
+	expect_equal(StatisticsServer.unregister_statistic(&"gd_keep"), OK, "unregister_statistic returns OK")
+	expect(not StatisticsServer.has_statistic(&"gd_keep"), "the id is gone after unregister")
+	var again: Statistic = Statistic.new()
+	again.id = &"gd_keep"
+	StatisticsServer.register_statistic(again)
+	expect_equal(StatisticsServer.get_stat(&"gd_keep"), 42, "the value is applied again on registration")
+
+
+func _test_save_load() -> void:
+	StatisticsServer.save_path = SAVE_PATH
+	StatisticsServer.saved.connect(_on_saved)
+	StatisticsServer.loaded.connect(_on_loaded)
+	StatisticsServer.set_stat(&"gd_register", 12)
+	StatisticsServer.set_stat(&"gd_float", 3.25)
+	expect(StatisticsServer.is_dirty(), "is_dirty is true after a change")
+	var file: ConfigFile = ConfigFile.new()
+	file.set_value("other", "kept", "yes")
+	file.save(SAVE_PATH)
+	expect_equal(StatisticsServer.save(), OK, "save returns OK")
+	expect(not StatisticsServer.is_dirty(), "save clears is_dirty")
+	expect_equal(_saved_count, 1, "saved is emitted")
+	var check: ConfigFile = ConfigFile.new()
+	expect_equal(check.load(SAVE_PATH), OK, "the save file is a ConfigFile")
+	expect(check.has_section_key("statistics", "gd_register"), "gd_register is a key of section statistics")
+	expect_equal(check.get_value("statistics", "gd_register"), 12, "saved int value")
+	expect_equal(check.get_value("statistics", "gd_float"), 3.25, "saved float value")
+	expect_equal(check.get_value("other", "kept"), "yes", "the other section is kept")
+	StatisticsServer.set_stat(&"gd_register", 0)
+	expect_equal(StatisticsServer.load(), OK, "load returns OK")
+	expect_equal(_loaded_count, 1, "loaded is emitted")
+	expect_equal(StatisticsServer.get_stat(&"gd_register"), 12, "load restores the int value")
+	expect_equal(StatisticsServer.get_stat(&"gd_float"), 3.25, "load restores the float value")
+
+
+func _test_load_missing() -> void:
+	StatisticsServer.save_path = MISSING_PATH
+	StatisticsServer.set_stat(&"gd_register", 5)
+	expect_equal(StatisticsServer.load(), ERR_FILE_NOT_FOUND, "load of a missing file returns ERR_FILE_NOT_FOUND")
+	expect_equal(StatisticsServer.get_stat(&"gd_register"), 0, "load of a missing file resets to the defaults")
+	expect_equal(_loaded_count, 2, "loaded is emitted for a missing file")
+	StatisticsServer.save_path = SAVE_PATH
+
+
+func _test_label() -> void:
+	var stat: Statistic = Statistic.new()
+	stat.id = &"gd_label"
+	stat.display_name = "Name"
+	StatisticsServer.register_statistic(stat)
+	StatisticsServer.set_stat(&"gd_label", 3)
+	var label: StatisticLabel = StatisticLabel.new()
+	add_child(label)
+	label.statistic = &"gd_label"
+	expect_equal(label.text, "Name: 3", "label text with the default format")
+	label.format = "{value}"
+	expect_equal(label.text, "3", "label format {value}")
+	StatisticsServer.set_stat(&"gd_label", 4)
+	expect_equal(label.text, "4", "label updates on stat_changed")
+	remove_child(label)
+	label.free()
+
+
+func _test_view() -> void:
+	var view: StatisticsView = StatisticsView.new()
+	add_child(view)
+	var table: Variant = view.get_table()
+	var ids: Array[StringName] = StatisticsServer.get_statistic_ids()
+	expect_equal(table.get_row_count(), ids.size(), "one row per registered statistic")
+	var row: int = ids.find(&"gd_label")
+	expect_equal(str(table.get_cell(row, 1)), "4", "the value cell shows the value")
+	remove_child(view)
+	view.free()
+
+
+func _test_project_settings() -> void:
+	expect_equal(ProjectSettings.get_setting("application/achievements/save_path"), "user://achievements.cfg", "save_path defaults to user://achievements.cfg")
+	expect_equal(ProjectSettings.get_setting(AUTO_SAVE_SETTING), 0, "auto_save defaults to On Unlock")
+	expect_equal(ProjectSettings.get_setting("application/achievements/auto_save_interval"), 60.0, "auto_save_interval defaults to 60")
+	ProjectSettings.set_setting(AUTO_SAVE_SETTING, StatisticsServer.AUTO_SAVE_INTERVAL)
+	expect_equal(ProjectSettings.get_setting(AUTO_SAVE_SETTING), 1, "auto_save can be set to Interval")
+	ProjectSettings.set_setting(AUTO_SAVE_SETTING, StatisticsServer.AUTO_SAVE_ON_UNLOCK)
+
+
+func _cleanup() -> void:
+	StatisticsServer.saved.disconnect(_on_saved)
+	StatisticsServer.loaded.disconnect(_on_loaded)
+	StatisticsServer.statistics_changed.disconnect(_on_statistics_changed)
+	var ids: Array[StringName] = StatisticsServer.get_statistic_ids()
+	for id: StringName in ids:
+		if String(id).begins_with("gd_"):
+			StatisticsServer.unregister_statistic(id)
+	StatisticsServer.save_path = ""
+	if FileAccess.file_exists(SAVE_PATH):
+		DirAccess.remove_absolute(SAVE_PATH)

@@ -1,0 +1,40 @@
+using Godot;
+
+namespace TruelyInteractive.StatisticsGuide;
+
+/// <summary>Minimal example of Statistics: the snippets of the wiki guide, in order. Same as scripts/gd/Example.gd.</summary>
+public partial class Example : Node
+{
+    private const string SavePath = "user://statistics_example.cfg";
+
+    public override void _Ready()
+    {
+        var kills = new Statistic();
+        kills.Id = "cs_example_kills";
+        kills.DisplayName = "Enemies killed";
+        StatisticsServer.RegisterStatistic(kills);
+        StatisticsServer.StatChanged += OnStatChanged;
+        StatisticsServer.AddStat("cs_example_kills");
+        StatisticsServer.AddStat("cs_example_kills", 2);
+        Variant value = StatisticsServer.GetStat("cs_example_kills");
+        GD.Print("kills: ", value);
+        StatisticsServer.SavePath = SavePath;
+        Error error = StatisticsServer.Save();
+        GD.Print("save: ", error);
+        StatisticsServer.SetStat("cs_example_kills", 0);
+        error = StatisticsServer.Load();
+        GD.Print("load: ", error);
+        value = StatisticsServer.GetStat("cs_example_kills");
+        GD.Print("kills after load: ", value);
+        StatisticsServer.UnregisterStatistic("cs_example_kills");
+        StatisticsServer.StatChanged -= OnStatChanged;
+        StatisticsServer.SavePath = "";
+        DirAccess.RemoveAbsolute(SavePath);
+        GetTree().Quit();
+    }
+
+    private void OnStatChanged(StringName id, Variant oldValue, Variant newValue, bool fromSync)
+    {
+        GD.Print("  stat ", id, ": ", oldValue, " -> ", newValue, " (sync: ", fromSync, ")");
+    }
+}
