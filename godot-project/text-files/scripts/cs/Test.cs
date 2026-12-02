@@ -75,8 +75,8 @@ public partial class Test : FeatureTest
         ExpectEqual(copy.ItemName, "sword", "round trip keeps ItemName");
         ExpectEqual(copy.Count, 3, "round trip keeps Count");
         ExpectEqual(copy.Weight, 2.0f, "round trip keeps Weight");
-        ExpectEqual(copy.Get("count").VariantType, Variant.Type.Int, "Count stays an int");
-        ExpectEqual(copy.Get("weight").VariantType, Variant.Type.Float, "Weight stays a float");
+        ExpectEqual(copy.Get(TextFilesItemCs.PropertyName.Count).VariantType, Variant.Type.Int, "Count stays an int");
+        ExpectEqual(copy.Get(TextFilesItemCs.PropertyName.Weight).VariantType, Variant.Type.Float, "Weight stays a float");
     }
 
     private void TestScriptClassWithMetadata()
