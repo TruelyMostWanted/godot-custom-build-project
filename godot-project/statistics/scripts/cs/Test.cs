@@ -294,6 +294,8 @@ public partial class Test : FeatureTest
             }
         }
         StatisticsServer.SavePath = "";
+        // Loads the player file again: the kept values of the unregistered ids are dropped, so quitting saves nothing of the test.
+        StatisticsServer.Load();
         if (FileAccess.FileExists(SavePathTest))
         {
             DirAccess.RemoveAbsolute(SavePathTest);

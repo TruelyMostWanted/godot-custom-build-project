@@ -261,5 +261,7 @@ func _cleanup() -> void:
 		if String(id).begins_with("gd_"):
 			StatisticsServer.unregister_statistic(id)
 	StatisticsServer.save_path = ""
+	# Loads the player file again: the kept values of the unregistered ids are dropped, so quitting saves nothing of the test.
+	StatisticsServer.load()
 	if FileAccess.file_exists(SAVE_PATH):
 		DirAccess.remove_absolute(SAVE_PATH)

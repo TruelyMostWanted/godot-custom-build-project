@@ -29,6 +29,8 @@ public partial class Example : Node
         StatisticsServer.UnregisterStatistic("cs_example_kills");
         StatisticsServer.StatChanged -= OnStatChanged;
         StatisticsServer.SavePath = "";
+        // Loads the player file again: the kept values of the unregistered ids are dropped, so quitting saves nothing of the test.
+        StatisticsServer.Load();
         DirAccess.RemoveAbsolute(SavePath);
         GetTree().Quit();
     }

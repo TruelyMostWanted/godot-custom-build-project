@@ -26,6 +26,8 @@ func _ready() -> void:
 	StatisticsServer.unregister_statistic(&"gd_example_kills")
 	StatisticsServer.stat_changed.disconnect(_on_stat_changed)
 	StatisticsServer.save_path = ""
+	# Loads the player file again: the kept values of the unregistered ids are dropped, so quitting saves nothing of the test.
+	StatisticsServer.load()
 	DirAccess.remove_absolute(SAVE_PATH)
 	get_tree().quit()
 
