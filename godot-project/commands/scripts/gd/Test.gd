@@ -87,8 +87,8 @@ func _test_command_resource() -> void:
 	expect_equal(command.get_usage(), "/item slot set <ItemName: String> [ItemAmount: int = 1]", "get_usage lists required and optional columns")
 	expect_equal(command.kind, Command.KIND_GAMEPLAY, "kind")
 	var group: Commands = Commands.new()
-	group.commands = [command]
-	expect_equal(group.commands.size(), 1, "Commands.commands holds the command")
+	group.entries = [command]
+	expect_equal(group.entries.size(), 1, "Commands.entries holds the command")
 
 
 func _setup() -> void:
@@ -117,7 +117,7 @@ func _setup() -> void:
 	broken.call_name = &"commands_test/not_registered"
 	list.append(broken)
 	_commands = Commands.new()
-	_commands.commands = list
+	_commands.entries = list
 	CommandServer.add_commands(_commands)
 
 

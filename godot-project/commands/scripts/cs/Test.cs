@@ -120,8 +120,8 @@ public partial class Test : FeatureTest
         ExpectEqual(command.GetUsage(), "/item slot set <ItemName: String> [ItemAmount: int = 1]", "GetUsage lists required and optional columns");
         ExpectEqual(command.Kind, Command.CommandKind.Gameplay, "Kind");
         var group = new Commands();
-        group.Commands_ = new Array<Command> { command };
-        ExpectEqual(group.Commands_.Count, 1, "Commands.Commands_ holds the command");
+        group.Entries = new Array<Command> { command };
+        ExpectEqual(group.Entries.Count, 1, "Commands.Entries holds the command");
     }
 
     private void Setup()
@@ -151,7 +151,7 @@ public partial class Test : FeatureTest
         broken.CallName = "commands_test/not_registered";
         list.Add(broken);
         _commands = new Commands();
-        _commands.Commands_ = list;
+        _commands.Entries = list;
         CommandServer.AddCommands(_commands);
     }
 

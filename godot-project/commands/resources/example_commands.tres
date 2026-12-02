@@ -74,4 +74,4 @@ parameters = SubResource("item_slot_set_schema")
 description = "Puts items into one slot of an inventory."
 
 [resource]
-commands = Array[Command]([SubResource("reload"), SubResource("emote"), SubResource("item_add"), SubResource("item_slot_set")])
+entries = Array[Command]([SubResource("reload"), SubResource("emote"), SubResource("item_add"), SubResource("item_slot_set")])
