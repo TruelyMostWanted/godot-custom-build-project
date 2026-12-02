@@ -476,8 +476,8 @@ public partial class Test : FeatureTest
         ExpectEqual(defaults.Steps.Count, 3, "FillKeysFromName makes one step per character");
         ExpectEqual(defaults.Steps[0].Key.Keycode, Key.A, "a lowercase letter becomes its key");
         ExpectEqual(defaults.Steps[2].Key.Keycode, Key.Key1, "a digit becomes its key");
-        Expect(defaults.Steps[0].Matches(KeyEvent(Key.A, true, false)), "CheatStep.Matches compares the key");
-        Expect(!defaults.Steps[0].Matches(KeyEvent(Key.A, true, true)), "CheatStep.Matches compares the modifiers");
+        Expect(defaults.Steps[0].MatchesEvent(KeyEvent(Key.A, true, false)), "CheatStep.MatchesEvent compares the key");
+        Expect(!defaults.Steps[0].MatchesEvent(KeyEvent(Key.A, true, true)), "CheatStep.MatchesEvent compares the modifiers");
 
         // The guide example: hold Ctrl and type the name; the API command runs even while Cheat is off.
         CheatCode triblade = MakeCheatCode("TRIBLADE", "/cheats enable");

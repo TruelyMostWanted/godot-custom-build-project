@@ -411,8 +411,8 @@ func _test_cheat_codes() -> void:
 	expect_equal(defaults.steps.size(), 3, "fill_keys_from_name makes one step per character")
 	expect_equal(defaults.steps[0].key.keycode, KEY_A, "a lowercase letter becomes its key")
 	expect_equal(defaults.steps[2].key.keycode, KEY_1, "a digit becomes its key")
-	expect(defaults.steps[0].matches(_key_event(KEY_A, true, false)), "CheatStep.matches compares the key")
-	expect(not defaults.steps[0].matches(_key_event(KEY_A, true, true)), "CheatStep.matches compares the modifiers")
+	expect(defaults.steps[0].matches_event(_key_event(KEY_A, true, false)), "CheatStep.matches_event compares the key")
+	expect(not defaults.steps[0].matches_event(_key_event(KEY_A, true, true)), "CheatStep.matches_event compares the modifiers")
 
 	# The guide example: hold Ctrl and type the name; the API command runs even while CHEAT is off.
 	var triblade: CheatCode = _cheat_code("TRIBLADE", "/cheats enable")
