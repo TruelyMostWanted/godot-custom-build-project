@@ -1,7 +1,7 @@
 extends Node2D
 ## Measurement for issue 613 (not a check): render CPU time and draw calls of a 2000x2000 layer with the camera on about 1 % of the map.
 ## Run windowed: godot --path . res://tile-map-quadrants/scenes/benchmark.tscn -- y_sort=0|1 quadrant=16
-## Prints one line per case.
+## Prints one line per case. On an engine without the quadrant API only the all-on case runs (baseline).
 
 const SIZE := 2000
 const FRAMES := 120
@@ -47,10 +47,14 @@ func _ready() -> void:
 	RenderingServer.viewport_set_measure_render_time(viewport, true)
 	await _measure("all quadrants enabled, y_sort=%s, quadrant_size=%d" % [y_sort, quadrant], viewport)
 
+	if not _layer.has_method("set_rendering_quadrants_enabled"):
+		# Engine without the quadrant API (base branch): only the all-on case exists.
+		get_tree().quit()
+		return
 	var all := Rect2i(0, 0, ceili(float(SIZE) / quadrant), ceili(float(SIZE) / quadrant))
 	var center := Vector2i(SIZE / 2, SIZE / 2) / quadrant
-	_layer.set_rendering_quadrants_enabled(all, false)
-	_layer.set_rendering_quadrants_enabled(Rect2i(center - Vector2i(10, 10) * 16 / quadrant, Vector2i(20, 20) * 16 / quadrant), true)
+	_layer.call("set_rendering_quadrants_enabled", all, false)
+	_layer.call("set_rendering_quadrants_enabled", Rect2i(center - Vector2i(10, 10) * 16 / quadrant, Vector2i(20, 20) * 16 / quadrant), true)
 	await _measure("off-screen quadrants disabled, y_sort=%s, quadrant_size=%d" % [y_sort, quadrant], viewport)
 	get_tree().quit()
 
