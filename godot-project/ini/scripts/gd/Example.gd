@@ -39,6 +39,6 @@ func _apply_settings() -> void:
 	var vsync: bool = settings.get_value("video", "vsync", true)
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_ENABLED if vsync else DisplayServer.VSYNC_DISABLED)
 
-	settings.value_style = INI.VALUE_STYLE_PLAIN
+	settings.value_style = INI.VALUE_SYNTAX_PLAIN
 	settings.save("user://settings.ini")
 	print(FileAccess.get_file_as_string("user://settings.ini"))

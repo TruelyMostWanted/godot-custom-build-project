@@ -209,10 +209,10 @@ func _test_option_defaults() -> void:
 	expect(options.defaults == null, "defaults defaults to null")
 	expect_equal(CSV.new().delimiter, ",", "CSV delimiter defaults to ','")
 	expect(CSV.new().headers, "CSV headers defaults to true")
-	expect_equal(INI.new().value_style, INI.VALUE_STYLE_GODOT_VARIANT, "INI value_style defaults to VALUE_STYLE_GODOT_VARIANT")
+	expect_equal(INI.new().value_style, INI.VALUE_SYNTAX_GODOT_VARIANT, "INI value_style defaults to VALUE_SYNTAX_GODOT_VARIANT")
 	expect(XML.new().declaration, "XML declaration defaults to true")
-	expect_equal(INI.VALUE_STYLE_PLAIN, 0, "INI.VALUE_STYLE_PLAIN is 0")
-	expect_equal(INI.VALUE_STYLE_MAX, 2, "INI.VALUE_STYLE_MAX is 2")
+	expect_equal(INI.VALUE_SYNTAX_PLAIN, 0, "INI.VALUE_SYNTAX_PLAIN is 0")
+	expect_equal(INI.VALUE_SYNTAX_MAX, 2, "INI.VALUE_SYNTAX_MAX is 2")
 	var text: String = ResourceTextSerializer.serialize(_make_sword(), ResourceTextSerializer.FORMAT_JSON, options)
 	expect_equal(text, SWORD_JSON, "new options give the same text as null (project settings)")
 
@@ -268,7 +268,7 @@ func _test_options() -> void:
 	expect_equal(from_rows.entries[0].code, "007", "CSV headers = false reads back with the same options")
 
 	var plain_ini := INI.new()
-	plain_ini.value_style = INI.VALUE_STYLE_PLAIN
+	plain_ini.value_style = INI.VALUE_SYNTAX_PLAIN
 	options = SerializerOptions.new()
 	var plain: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_INI, options, plain_ini)
 	expect(plain.contains("name=Sword\n"), "INI value_style PLAIN writes strings without quotes")
@@ -302,7 +302,7 @@ func _test_project_settings() -> void:
 	expect_equal(ProjectSettings.get_setting(SETTINGS + "full_precision_floats"), false, "project setting full_precision_floats")
 	expect_equal(ProjectSettings.get_setting(SETTINGS + "csv_delimiter"), ",", "project setting csv_delimiter")
 	expect_equal(ProjectSettings.get_setting(SETTINGS + "csv_headers"), true, "project setting csv_headers")
-	expect_equal(ProjectSettings.get_setting(SETTINGS + "ini_value_style"), INI.VALUE_STYLE_GODOT_VARIANT, "project setting ini_value_style")
+	expect_equal(ProjectSettings.get_setting(SETTINGS + "ini_value_style"), INI.VALUE_SYNTAX_GODOT_VARIANT, "project setting ini_value_style")
 	expect_equal(ProjectSettings.get_setting(SETTINGS + "xml_declaration"), true, "project setting xml_declaration")
 	expect(not ProjectSettings.has_setting(SETTINGS + "ini_plain_values"), "the old bool ini_plain_values is not registered")
 
@@ -334,8 +334,8 @@ func _test_text_data_format() -> void:
 	var loaded := INI.new()
 	expect_equal(loaded.load(path), OK, "load()")
 	expect_equal(loaded.get_value("a", "b"), 1, "load() reads the file")
-	loaded.value_style = INI.VALUE_STYLE_PLAIN
-	expect_equal(loaded.value_style, INI.VALUE_STYLE_PLAIN, "value_style is set on the instance")
+	loaded.value_style = INI.VALUE_SYNTAX_PLAIN
+	expect_equal(loaded.value_style, INI.VALUE_SYNTAX_PLAIN, "value_style is set on the instance")
 	expect_equal(loaded.parse("[broken"), ERR_PARSE_ERROR, "parse() of broken text")
 	expect_equal(loaded.get_error_line(), 1, "get_error_line()")
 	expect_equal(loaded.get_error_column(), 0, "get_error_column(): INI reports no column")

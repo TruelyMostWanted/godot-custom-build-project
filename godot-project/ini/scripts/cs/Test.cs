@@ -173,7 +173,7 @@ public partial class Test : FeatureTest
         Expect(typed.Contains("device=\"Speakers (USB)\""), "Stringify(): Godot Variant style quotes strings");
         Dictionary typedBack = Ini.ParseString(typed);
         ExpectEqual((Vector2I)typedBack["video"].AsGodotDictionary()["size"], new Vector2I(1280, 720), "Godot Variant style reads back");
-        var plainIni = new Ini { ValueStyle = Ini.ValueStyleEnum.Plain };
+        var plainIni = new Ini { ValueStyle = Ini.ValueSyntax.Plain };
         string plainText = Ini.Stringify(data, null, plainIni);
         Expect(plainText.Contains("device=Speakers (USB)"), "Stringify() with the Plain style: no quotes");
         Expect(plainText.Contains("mute=false"), "Stringify() with the Plain style: bool");
@@ -187,7 +187,7 @@ public partial class Test : FeatureTest
         var settings = new Ini();
         settings.Parse("[audio]\ndevice=\"Speakers\"\n");
         Expect(settings.EncodeToText().Contains("device=\"Speakers\""), "Godot Variant style is the default");
-        settings.ValueStyle = Ini.ValueStyleEnum.Plain;
+        settings.ValueStyle = Ini.ValueSyntax.Plain;
         ExpectEqual(settings.EncodeToText(), "[audio]\ndevice=Speakers\n", "ValueStyle = Plain writes device=Speakers");
     }
 
@@ -210,7 +210,7 @@ public partial class Test : FeatureTest
         Expect(sections.Contains("\n[root/main_hand]\n"), "a nested resource is a section [root/main_hand]");
         Expect(sections.Contains("\n[root/items/0]\n"), "an array element is a section [root/items/0]");
 
-        var plainIni = new Ini { ValueStyle = Ini.ValueStyleEnum.Plain };
+        var plainIni = new Ini { ValueStyle = Ini.ValueSyntax.Plain };
         string plainText = Ini.Serialize(sword, null, plainIni);
         Expect(plainText.Contains("\nname=Sword\n"), "Plain style: name=Sword");
         Expect(plainText.Contains("\noffset=0.5, -2.0\n"), "Plain style: offset=0.5, -2.0");

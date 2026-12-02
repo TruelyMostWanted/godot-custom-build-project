@@ -130,32 +130,32 @@ public partial class Test : FeatureTest
         ExpectEqual(ColumnNames(mixedTable), "Tint,Name", "include mode: the columns follow the order of the filter");
         ExpectEqual(mixedTable.GetCell(0, 1).AsString(), "Sword", "include mode: the cells follow the columns");
 
-        var exclude = new SerializerOptions { PropertyFilter = ["p:Count"], FilterMode = SerializerOptions.FilterModeEnum.Exclude };
+        var exclude = new SerializerOptions { PropertyFilter = ["p:Count"], FilterMode = SerializerOptions.FilterRule.Exclude };
         DataTable excluded = DataTable.CreateFromArray(entries, null, exclude);
         Expect(excluded.FindColumn("Count") == -1, "Exclude leaves the listed property out");
         Expect(excluded.FindColumn("Name") != -1 && excluded.FindColumn("Tint") != -1, "Exclude keeps the other properties");
 
-        var objectMode = new SerializerOptions { NestedMode = SerializerOptions.NestedModeEnum.Object };
+        var objectMode = new SerializerOptions { NestedMode = SerializerOptions.NestedLayout.Object };
         DataTable objects = DataTable.CreateFromArray(entries, null, objectMode);
         Expect(objects.FindColumn("Data") != -1 && objects.FindColumn("Data.Price") == -1, "NestedMode Object keeps one column for the nested resource");
-        var defaults = new SerializerOptions { NestedMode = SerializerOptions.NestedModeEnum.Default };
+        var defaults = new SerializerOptions { NestedMode = SerializerOptions.NestedLayout.Default };
         DataTable byDefault = DataTable.CreateFromArray(entries, null, defaults);
         Expect(byDefault.FindColumn("Data") != -1, "NestedMode Default keeps the nested resource in a column");
 
-        var flatten = new SerializerOptions { NestedMode = SerializerOptions.NestedModeEnum.Flatten };
+        var flatten = new SerializerOptions { NestedMode = SerializerOptions.NestedLayout.Flatten };
         DataTable flat = DataTable.CreateFromArray(entries, null, flatten);
         Expect(flat.FindColumn("Data.Price") != -1 && flat.FindColumn("Data.Currency") != -1, "NestedMode Flatten writes one column per field (Data.Price)");
         Expect(flat.FindColumn("Data") == -1, "NestedMode Flatten has no column for the nested resource itself");
         ExpectEqual(flat.GetCell(1, flat.FindColumn("Data.Price")).AsInt64(), 30L, "a flattened cell is the nested field");
 
-        var priceOnly = new SerializerOptions { PropertyFilter = ["p:Name", "p:Data.Price"], NestedMode = SerializerOptions.NestedModeEnum.Flatten };
+        var priceOnly = new SerializerOptions { PropertyFilter = ["p:Name", "p:Data.Price"], NestedMode = SerializerOptions.NestedLayout.Flatten };
         ExpectEqual(ColumnNames(DataTable.CreateFromArray(entries, null, priceOnly)), "Name,Data.Price", "filter p:data.price picks one nested field");
 
         var saved = (ItemEntry)entries[0];
         const string pricePath = "user://data_tables_price_cs.tres";
         ExpectEqual(ResourceSaver.Save(saved.Data, pricePath), Error.Ok, "a nested resource saves as a file");
         saved.Data.TakeOverPath(pricePath);
-        var pathMode = new SerializerOptions { NestedMode = SerializerOptions.NestedModeEnum.Path };
+        var pathMode = new SerializerOptions { NestedMode = SerializerOptions.NestedLayout.Path };
         DataTable paths = DataTable.CreateFromArray(entries, null, pathMode);
         ExpectEqual(paths.GetCell(0, paths.FindColumn("Data")).AsString(), pricePath, "NestedMode Path writes the resource path");
         DirAccess.RemoveAbsolute(pricePath);

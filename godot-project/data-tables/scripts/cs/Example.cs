@@ -217,7 +217,7 @@ public partial class Example : Node
 
         // Choose the columns of an array of resources and flatten nested resources (SerializerOptions).
         var entries = new Array<ItemEntry> { new ItemEntry { Name = "Sword", Tint = Colors.Red, Data = new PriceData { Price = 15 } } };
-        var tableOptions = new SerializerOptions { PropertyFilter = ["p:Name", "t:Color", "p:Data.Price"], NestedMode = SerializerOptions.NestedModeEnum.Flatten };
+        var tableOptions = new SerializerOptions { PropertyFilter = ["p:Name", "t:Color", "p:Data.Price"], NestedMode = SerializerOptions.NestedLayout.Flatten };
         DataTable itemTable = DataTable.CreateFromArray((Godot.Collections.Array)entries, null, tableOptions);
         GD.Print("Item columns: ", itemTable.GetColumnCount());
         DataTable.SaveArray((Godot.Collections.Array)entries, "user://items.csv", tableOptions);

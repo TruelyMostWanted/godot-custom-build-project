@@ -264,8 +264,8 @@ public partial class Test : FeatureTest
         var options = new SerializerOptions();
         ExpectEqual(new Json().Indent, "  ", "JSON Indent defaults to two spaces");
         Expect(options.PropertyFilter.Length == 0, "PropertyFilter defaults to empty");
-        ExpectEqual(options.FilterMode, SerializerOptions.FilterModeEnum.IncludeOnly, "FilterMode defaults to IncludeOnly");
-        ExpectEqual(options.NestedMode, SerializerOptions.NestedModeEnum.Default, "NestedMode defaults to Default");
+        ExpectEqual(options.FilterMode, SerializerOptions.FilterRule.IncludeOnly, "FilterMode defaults to IncludeOnly");
+        ExpectEqual(options.NestedMode, SerializerOptions.NestedLayout.Default, "NestedMode defaults to Default");
         Expect(options.EnumsAsNames, "EnumsAsNames defaults to true");
         Expect(!options.SortKeys, "SortKeys defaults to false");
         Expect(!options.FullPrecisionFloats, "FullPrecisionFloats defaults to false");
@@ -273,10 +273,10 @@ public partial class Test : FeatureTest
         Expect(options.Defaults == null, "Defaults defaults to null");
         ExpectEqual(new Csv().Delimiter, ",", "CSV Delimiter defaults to ','");
         Expect(new Csv().Headers, "CSV Headers defaults to true");
-        ExpectEqual(new Ini().ValueStyle, Ini.ValueStyleEnum.GodotVariant, "INI ValueStyle defaults to GodotVariant");
+        ExpectEqual(new Ini().ValueStyle, Ini.ValueSyntax.GodotVariant, "INI ValueStyle defaults to GodotVariant");
         Expect(new Xml().Declaration, "XML Declaration defaults to true");
-        ExpectEqual((int)Ini.ValueStyleEnum.Plain, 0, "Ini.ValueStyleEnum.Plain is 0");
-        ExpectEqual((int)Ini.ValueStyleEnum.Max, 2, "Ini.ValueStyleEnum.Max is 2");
+        ExpectEqual((int)Ini.ValueSyntax.Plain, 0, "Ini.ValueSyntax.Plain is 0");
+        ExpectEqual((int)Ini.ValueSyntax.Max, 2, "Ini.ValueSyntax.Max is 2");
         string text = ResourceTextSerializer.Serialize(MakeSword(), ResourceTextSerializer.Format.Json, options);
         ExpectEqual(text, SwordJson, "new options give the same text as null (project settings)");
     }
@@ -325,7 +325,7 @@ public partial class Test : FeatureTest
         var rowEntries = (Array)fromRows.Get("entries");
         ExpectEqual((string)rowEntries[0].As<Resource>().Get("code"), "007", "CSV Headers = false reads back with the same options");
 
-        var plainIni = new Ini { ValueStyle = Ini.ValueStyleEnum.Plain };
+        var plainIni = new Ini { ValueStyle = Ini.ValueSyntax.Plain };
                 string plain = ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Ini, null, plainIni);
         Expect(plain.Contains("name=Sword\n"), "INI ValueStyle Plain writes strings without quotes");
         Expect(plain.Contains("code=\"007\""), "INI ValueStyle Plain quotes a string that looks like a number");
@@ -357,7 +357,7 @@ public partial class Test : FeatureTest
         ExpectEqual((bool)ProjectSettings.GetSetting(Settings + "full_precision_floats"), false, "project setting full_precision_floats");
         ExpectEqual((string)ProjectSettings.GetSetting(Settings + "csv_delimiter"), ",", "project setting csv_delimiter");
         ExpectEqual((bool)ProjectSettings.GetSetting(Settings + "csv_headers"), true, "project setting csv_headers");
-        ExpectEqual((int)ProjectSettings.GetSetting(Settings + "ini_value_style"), (int)Ini.ValueStyleEnum.GodotVariant, "project setting ini_value_style");
+        ExpectEqual((int)ProjectSettings.GetSetting(Settings + "ini_value_style"), (int)Ini.ValueSyntax.GodotVariant, "project setting ini_value_style");
         ExpectEqual((bool)ProjectSettings.GetSetting(Settings + "xml_declaration"), true, "project setting xml_declaration");
         Expect(!ProjectSettings.HasSetting(Settings + "ini_plain_values"), "the old bool ini_plain_values is not registered");
     }
@@ -392,8 +392,8 @@ public partial class Test : FeatureTest
         var loaded = new Ini();
         ExpectEqual(loaded.Load(path), Error.Ok, "Load()");
         ExpectEqual((int)loaded.GetValue("a", "b"), 1, "Load() reads the file");
-        loaded.ValueStyle = Ini.ValueStyleEnum.Plain;
-        ExpectEqual(loaded.ValueStyle, Ini.ValueStyleEnum.Plain, "ValueStyle is set on the instance");
+        loaded.ValueStyle = Ini.ValueSyntax.Plain;
+        ExpectEqual(loaded.ValueStyle, Ini.ValueSyntax.Plain, "ValueStyle is set on the instance");
         ExpectEqual(loaded.Parse("[broken"), Error.ParseError, "Parse() of broken text");
         ExpectEqual(loaded.GetErrorLine(), 1, "GetErrorLine()");
         ExpectEqual(loaded.GetErrorColumn(), 0, "GetErrorColumn(): INI reports no column");
