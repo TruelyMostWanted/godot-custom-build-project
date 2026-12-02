@@ -96,7 +96,7 @@ func _test_constants() -> void:
 	expect_equal(DataTableSchema.EXTRA_COLUMN_POLICY_MATCH_TEMPLATE, 2, "EXTRA_COLUMN_POLICY_MATCH_TEMPLATE")
 	expect_equal(DataTableSchema.EXTRA_COLUMN_POLICY_MAX, 3, "EXTRA_COLUMN_POLICY_MAX")
 	var kinds := [DataTableValidation.ISSUE_KIND_MISSING_COLUMN, DataTableValidation.ISSUE_KIND_UNKNOWN_COLUMN, DataTableValidation.ISSUE_KIND_TYPE_MISMATCH, DataTableValidation.ISSUE_KIND_OUT_OF_RANGE, DataTableValidation.ISSUE_KIND_NOT_IN_ENUM, DataTableValidation.ISSUE_KIND_PATTERN_MISMATCH, DataTableValidation.ISSUE_KIND_EMPTY_REQUIRED, DataTableValidation.ISSUE_KIND_DUPLICATE_KEY, DataTableValidation.ISSUE_KIND_PARSE_ERROR, DataTableValidation.ISSUE_KIND_INVALID_LOCALE, DataTableValidation.ISSUE_KIND_MAX]
-	expect_equal(kinds, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "ISSUE_KIND_* are 0 to 9, ISSUE_KIND_MAX is 10")
+	expect_equal(kinds, [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 17], "ISSUE_KIND_* of data tables are 0 to 9, ISSUE_KIND_MAX is 17 (Markdown kinds follow)")
 	expect_equal(DataTableValidation.POSITION_NONE, -1, "POSITION_NONE is -1")
 
 

@@ -130,7 +130,7 @@ public partial class Test : FeatureTest
             DataTableValidation.IssueKind.EmptyRequired, DataTableValidation.IssueKind.DuplicateKey, DataTableValidation.IssueKind.ParseError,
             DataTableValidation.IssueKind.InvalidLocale, DataTableValidation.IssueKind.Max,
         ];
-        Expect(kinds.Select(kind => (int)kind).SequenceEqual(Enumerable.Range(0, 11)), "IssueKind values are 0 to 9, Max is 10");
+        Expect(kinds.Select(kind => (int)kind).SequenceEqual(Enumerable.Range(0, 10).Append(17)), "IssueKind values of data tables are 0 to 9, Max is 17 (Markdown kinds follow)");
         ExpectEqual((int)DataTableValidation.PositionNone, -1, "PositionNone is -1");
     }
 
