@@ -61,6 +61,15 @@ public partial class Example : Node
         bool intact = PckPackageServer.Verify(package) == Error.Ok;
         GD.Print(readme, " ", intact);
 
+        // Ask what a mounted pack brought (also for packs mounted by LoadResourcePack).
+        PckPackageServer.PackMounted += (path, result) =>
+        {
+            GD.Print(path, ": ", result.FileCount, " files");
+            GD.Print("new: ", string.Join(", ", result.AddedFiles));
+            GD.Print("replaced: ", string.Join(", ", result.ReplacedFiles));
+        };
+        PckPackageServer.ResourcesReloaded += paths => GD.Print("Reloaded: ", string.Join(", ", paths));
+
         // Mount a DLC and unmount it again (the guide changes to the scene of the DLC; the example prints the file).
         if (PckPackageServer.Mount("user://dlc/forest.pck") == Error.Ok)
         {

@@ -21,6 +21,9 @@ public partial class Test : FeatureTest
 
     private readonly List<string> _mounted = [];
     private readonly List<string> _unmounted = [];
+    private readonly List<PckMountResult> _mountResults = [];
+    private readonly List<PckMountResult> _unmountResults = [];
+    private readonly List<string[]> _reloaded = [];
 
     protected override Task RunTests()
     {
@@ -31,6 +34,7 @@ public partial class Test : FeatureTest
         TestOpenAndRead();
         TestEditBuildMount();
         TestProvidingPackAndUnmount();
+        TestMountResultResources();
         TestEncryption();
         TestResourceLoading();
         TestDescription();
@@ -122,6 +126,13 @@ public partial class Test : FeatureTest
         Expect(PckPackageServer.IsMounted(edited), "IsMounted");
         Expect(PckPackageServer.GetMountedPacks().Contains(edited), "GetMountedPacks lists the pack");
         Expect(_mounted.SequenceEqual([edited]), "PackMounted is emitted");
+        PckMountResult mounted = _mountResults[0];
+        ExpectEqual(mounted.Path, edited, "PckMountResult.Path");
+        ExpectEqual(mounted.FileCount, 2, "PckMountResult.FileCount");
+        Expect(mounted.AddedFiles.OrderBy(file => file).SequenceEqual(["res://pck/b2.txt", "res://pck/c.txt"]), "PckMountResult.AddedFiles");
+        ExpectEqual(mounted.ReplacedFiles.Length, 0, "PckMountResult.ReplacedFiles is empty for new files");
+        Expect(mounted.ReplaceFiles, "PckMountResult.ReplaceFiles");
+        ExpectEqual(mounted.Offset, 0L, "PckMountResult.Offset");
         ExpectEqual(FileAccess.GetFileAsString("res://pck/c.txt"), "Gamma", "the added file is in res://");
         ExpectEqual(FileAccess.GetFileAsString("res://pck/b2.txt"), "Beta", "the renamed file is in res://");
         Expect(!FileAccess.FileExists("res://pck/a.txt"), "the removed file is not in res://");
@@ -134,12 +145,17 @@ public partial class Test : FeatureTest
         WritePack(overlay, new() { ["pck/c.txt"] = "Overlay", ["pck/only_overlay.txt"] = "Only" });
         Expect(ProjectSettings.LoadResourcePack(overlay), "LoadResourcePack still works");
         Expect(PckPackageServer.IsMounted(overlay), "LoadResourcePack goes through the server");
+        PckMountResult overlaid = _mountResults[1];
+        Expect(overlaid.AddedFiles.SequenceEqual(["res://pck/only_overlay.txt"]), "PackMounted lists the new file");
+        Expect(overlaid.ReplacedFiles.SequenceEqual(["res://pck/c.txt"]), "PackMounted lists the replaced file");
         ExpectEqual(PckPackageServer.GetProvidingPack("res://pck/c.txt"), overlay, "GetProvidingPack names the later pack");
         ExpectEqual(PckPackageServer.GetProvidingPack("res://pck/b2.txt"), edited, "GetProvidingPack names the only pack");
         ExpectEqual(PckPackageServer.GetProvidingPack("res://project.godot"), "", "GetProvidingPack is empty for a project file");
         ExpectEqual(FileAccess.GetFileAsString("res://pck/c.txt"), "Overlay", "the later pack replaces the file");
         ExpectEqual(PckPackageServer.Unmount(overlay), Error.Ok, "Unmount");
         Expect(_unmounted.SequenceEqual([overlay]), "PackUnmounted is emitted");
+        Expect(_unmountResults[0].RemovedFiles.SequenceEqual(["res://pck/only_overlay.txt"]), "PackUnmounted lists the removed file");
+        Expect(_unmountResults[0].RestoredFiles.SequenceEqual(["res://pck/c.txt"]), "PackUnmounted lists the restored file");
         Expect(!PckPackageServer.IsMounted(overlay), "IsMounted is false after Unmount");
         Expect(!FileAccess.FileExists("res://pck/only_overlay.txt"), "the file of the unmounted pack is gone");
         ExpectEqual(PckPackageServer.GetProvidingPack("res://pck/c.txt"), edited, "GetProvidingPack names the remaining pack");
@@ -148,6 +164,45 @@ public partial class Test : FeatureTest
         Expect(!FileAccess.FileExists("res://pck/c.txt"), "all files of the packs are gone");
         PckPackageServer.PackMounted -= OnPackMounted;
         PckPackageServer.PackUnmounted -= OnPackUnmounted;
+    }
+
+    // A pack that replaces a file of a cached resource: ProjectSettings application/packs/replaced_resources.
+    private void TestMountResultResources()
+    {
+        PckPackageServer.PackMounted += OnPackMounted;
+        PckPackageServer.ResourcesReloaded += OnResourcesReloaded;
+        const string file = "res://pck_reload/value.tres";
+        string first = Root + "reload_first.pck";
+        string second = Root + "reload_second.pck";
+        WritePack(first, new() { ["pck_reload/value.tres"] = "[gd_resource type=\"Resource\" format=3]\n\n[resource]\nresource_name = \"One\"\n" });
+        WritePack(second, new() { ["pck_reload/value.tres"] = "[gd_resource type=\"Resource\" format=3]\n\n[resource]\nresource_name = \"Two\"\n" });
+        ExpectEqual((int)ProjectSettings.GetSetting("application/packs/replaced_resources"), (int)PckPackageServer.ReplacedResources.Reload, "the default setting is Reload");
+        ExpectEqual(PckPackageServer.Mount(first), Error.Ok, "mount the first pack");
+        Resource resource = GD.Load<Resource>(file);
+        ExpectEqual(resource.ResourceName, "One", "the cached resource has the first content");
+        _reloaded.Clear();
+        ExpectEqual(PckPackageServer.Mount(second), Error.Ok, "mount the second pack");
+        ExpectEqual(resource.ResourceName, "Two", "Reload: the cached resource has the new content");
+        ExpectEqual(_reloaded.Count, 1, "ResourcesReloaded is emitted");
+        Expect(_reloaded[0].SequenceEqual([file]), "ResourcesReloaded lists the path");
+        Expect(_mountResults[^1].ReplacedFiles.SequenceEqual([file]), "the result lists the replaced file");
+        PckPackageServer.Unmount(second);
+        ExpectEqual(resource.ResourceName, "One", "Reload: unmount brings the old content back");
+        ProjectSettings.SetSetting("application/packs/replaced_resources", (int)PckPackageServer.ReplacedResources.Keep);
+        _reloaded.Clear();
+        PckPackageServer.Mount(second);
+        ExpectEqual(resource.ResourceName, "One", "Keep: the cached resource stays");
+        ExpectEqual(_reloaded.Count, 0, "Keep: ResourcesReloaded is not emitted");
+        PckPackageServer.Unmount(second);
+        ProjectSettings.SetSetting("application/packs/replaced_resources", (int)PckPackageServer.ReplacedResources.Evict);
+        PckPackageServer.Mount(second);
+        ExpectEqual(resource.ResourcePath, "", "Evict: the old resource leaves the cache");
+        ExpectEqual(GD.Load<Resource>(file).ResourceName, "Two", "Evict: load reads the new file");
+        ProjectSettings.SetSetting("application/packs/replaced_resources", (int)PckPackageServer.ReplacedResources.Reload);
+        PckPackageServer.Unmount(second);
+        PckPackageServer.Unmount(first);
+        PckPackageServer.ResourcesReloaded -= OnResourcesReloaded;
+        PckPackageServer.PackMounted -= OnPackMounted;
     }
 
     private void TestEncryption()
@@ -455,9 +510,19 @@ public partial class Test : FeatureTest
     }
 #endif
 
-    private void OnPackMounted(string path) => _mounted.Add(path);
+    private void OnPackMounted(string path, PckMountResult result)
+    {
+        _mounted.Add(path);
+        _mountResults.Add(result);
+    }
 
-    private void OnPackUnmounted(string path) => _unmounted.Add(path);
+    private void OnPackUnmounted(string path, PckMountResult result)
+    {
+        _unmounted.Add(path);
+        _unmountResults.Add(result);
+    }
+
+    private void OnResourcesReloaded(string[] paths) => _reloaded.Add(paths);
 
     private static void RemoveFolder(string absolute)
     {
