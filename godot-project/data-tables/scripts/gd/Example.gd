@@ -180,6 +180,15 @@ func _ready() -> void:
 	DataTable.load_array("user://squad.csv", loaded_squad)
 	print("Loaded units: ", loaded_squad.size())
 
+	# Only some columns, and a nested resource as dotted columns
+	var gear: Array[DataTableGear] = [DataTableGear.new()]
+	gear[0].data = DataTableGearData.new()
+	var gear_options := SerializerOptions.new()
+	gear_options.property_filter = PackedStringArray(["p:name", "t:Color", "p:data.price"])
+	gear_options.nested_mode = SerializerOptions.NESTED_FLATTEN
+	var gear_table := DataTable.create_from_array(gear, null, gear_options)
+	print("Gear columns: ", gear_table.get_column_count())
+
 	# Row header and matrix: a levels x stats matrix with int keys.
 	var levels: DataTable = DataTable.create_matrix(range(1, 4), ["hp", "attack"], TYPE_INT, 0, &"Level", TYPE_INT)
 	levels.set_value(2, &"attack", 12)

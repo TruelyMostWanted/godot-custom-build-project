@@ -129,9 +129,9 @@ func _test_stringify() -> void:
 	expect(text.begins_with("name: Game\nwindow:\n  width: 1280\n  scale: 1.5\ntags:\n  - a\n  - \"b: c\"\nplayers:\n  - name: Ann\n    level: 3\n"), "stringify(): block style in key order")
 	expect(text.contains("\nnothing: null\nflag: \"true\"\n"), "stringify(): null, and quotes for a String that looks like a bool")
 	expect_equal(YAML.parse_string(text), data, "stringify() reads back")
-	var options := SerializerOptions.new()
-	options.indent = ""
-	expect_equal(YAML.stringify(data["players"], options), "[{name: Ann, level: 3}]\n", "stringify() with an empty indent writes flow style")
+	var yaml := YAML.new()
+	yaml.indent = ""
+	expect_equal(YAML.stringify(data["players"], null, yaml), "[{name: Ann, level: 3}]\n", "stringify() with an empty indent writes flow style")
 
 
 func _test_serialize() -> void:
@@ -149,9 +149,9 @@ func _test_serialize() -> void:
 	options.enums_as_names = false
 	var numbers: String = YAML.serialize(settings, options)
 	expect(numbers.contains("quality: 2"), "enums_as_names = false writes numbers")
-	options = SerializerOptions.new()
-	options.indent = "    "
-	var wide: String = YAML.serialize(_make_settings(), options)
+	var wide_yaml := YAML.new()
+	wide_yaml.indent = "    "
+	var wide: String = YAML.serialize(_make_settings(), null, wide_yaml)
 	expect(wide.contains("\n    music_volume: 0.5\n"), "indent sets the spaces of a nesting level")
 
 

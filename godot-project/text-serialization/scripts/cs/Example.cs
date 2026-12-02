@@ -46,8 +46,9 @@ public partial class Example : Node
         GD.Print(path, ":\n", FileAccess.GetFileAsString(path));
 
         // Options
-        var options = new SerializerOptions { Indent = "", SortKeys = true };
-        GD.Print(ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Json, options));
+        var compactJson = new Json { Indent = "" };
+        var options = new SerializerOptions { SortKeys = true };
+        GD.Print(ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Json, options, compactJson));
 
         // Add a format in a C++ module: engine modules only, no script example.
         GetTree().Quit();

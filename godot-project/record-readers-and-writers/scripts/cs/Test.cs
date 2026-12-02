@@ -300,9 +300,8 @@ public partial class Test : FeatureTest
         ExpectEqual(rows.Count, 2, "csv rows: read_rows stops at the end");
         ExpectEqual(string.Join(",", rows[1].AsStringArray()), "5,6", "csv rows: last row");
         ExpectEqual(reader.ReadRow().Length, 0, "csv rows: an empty row at the end");
-        SerializerOptions options = new SerializerOptions();
-        options.CsvDelimiter = ";";
-        CsvReader semicolon = CsvReader.OpenBuffer("a;b\n1;2\n".ToUtf8Buffer(), options);
+        Csv semicolonFormat = new Csv { Delimiter = ";" };
+        CsvReader semicolon = CsvReader.OpenBuffer("a;b\n1;2\n".ToUtf8Buffer(), null, semicolonFormat);
         ExpectEqual(string.Join(",", semicolon.GetHeader()), "a,b", "csv rows: delimiter option");
     }
 
@@ -319,7 +318,7 @@ public partial class Test : FeatureTest
         ExpectEqual(options.MaxRecordSize, 16777216L, "errors: max_record_size default");
         options.MaxRecordSize = 16;
         ExpectEqual(options.MaxRecordSize, 16L, "errors: max_record_size set");
-        CsvReader large = CsvReader.OpenBuffer("a\nthis record is much larger than sixteen bytes\n".ToUtf8Buffer(), options);
+        CsvReader large = CsvReader.OpenBuffer("a\nthis record is much larger than sixteen bytes\n".ToUtf8Buffer(), options, new Csv { Delimiter = ";" });
         large.ReadRecord();
         ExpectEqual(large.GetError(), Error.OutOfMemory, "errors: a record above max_record_size");
     }

@@ -143,8 +143,8 @@ public partial class Test : FeatureTest
         var uidCopy = new SpriteSheet();
         ExpectEqual(uidCopy.LoadFromText(uidJson, ResourceTextSerializer.Format.Json), Error.Ok, "LoadFromText reads a uid:// TexturePath");
         ExpectEqual(uidCopy.Texture, _sheet, "the uid:// TexturePath loads the sheet");
-        var oneLine = new SerializerOptions { Indent = "" };
-        Expect(!atlas.ToText(ResourceTextSerializer.Format.Json, oneLine).Contains('\n'), "ToText uses SerializerOptions.Indent");
+        var compactJson = new Json { Indent = "" };
+        Expect(!atlas.ToText(ResourceTextSerializer.Format.Json, compactJson).Contains('\n'), "ToText uses SerializerOptions.Indent");
         Image emptyImage = Image.CreateEmpty(128, 64, false, Image.Format.Rgba8);
         ResourceSaver.Save(ImageTexture.CreateFromImage(emptyImage), UserDir + "sheet.res");
         PathPrefixServer.RegisterPrefixFolder(Prefix, UserDir);

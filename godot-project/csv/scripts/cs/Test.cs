@@ -43,9 +43,10 @@ public partial class Test : FeatureTest
         return Task.CompletedTask;
     }
 
-    private static SerializerOptions TabOptions()
+    private static Csv TabFormat()
     {
-        return new SerializerOptions { CsvDelimiter = "\t", CsvHeaders = false };
+        var csv = new Csv { Delimiter = "\t", Headers = false };
+        return csv;
     }
 
     /// <summary>The rows of an Array of PackedStringArray, joined with '|' per row and '/' between rows.</summary>
@@ -95,8 +96,8 @@ public partial class Test : FeatureTest
         ExpectEqual(csv.GetCell(0, 1), "a, b", "a quoted cell with the delimiter");
         ExpectEqual(csv.GetCell(1, 1), "line\nbreak \"quoted\"", "a quoted cell with a line break and doubled quotes");
         ExpectEqual(csv.GetCell(2, 1), "", "a missing cell is empty");
-        var semicolons = new SerializerOptions { CsvDelimiter = ";", CsvHeaders = false };
-        Array rows = Csv.ParseString("007;x\n1;2\n", semicolons);
+        var semicolonFormat = new Csv { Delimiter = ";", Headers = false };
+        Array rows = Csv.ParseString("007;x\n1;2\n", null, semicolonFormat);
         ExpectEqual(Rows(rows), "007|x/1|2", "ParseString() without headers: rows of Strings, 007 stays \"007\"");
         Array records = Csv.ParseString("name,hp\nknight,100\n");
         Dictionary knight = records[0].AsGodotDictionary();
@@ -202,13 +203,13 @@ public partial class Test : FeatureTest
     {
         // Spreadsheets copy tab-separated rows with CRLF and quote cells with line breaks.
         string text = "Sword\t10\r\nBow\t\"long\nrange\"\r\n";
-        Array rows = Csv.ParseString(text, TabOptions());
+        Array rows = Csv.ParseString(text, null, TabFormat());
         ExpectEqual(Rows(rows), "Sword|10/Bow|long\nrange", "tab-separated clipboard text");
         var csv = new Csv();
         csv.Parse("item,value\nAxe,1\n");
         csv.SetCells(0, 0, rows);
-        string copied = Csv.Stringify(csv.GetCells(0, 0, 2, 2), TabOptions());
-        Array pasted = Csv.ParseString(copied, TabOptions());
+        string copied = Csv.Stringify(csv.GetCells(0, 0, 2, 2), null, TabFormat());
+        Array pasted = Csv.ParseString(copied, null, TabFormat());
         ExpectEqual(Rows(pasted), Rows(rows), "copy out and paste back gives the same block");
     }
 
@@ -249,7 +250,7 @@ public partial class Test : FeatureTest
         Array back = Csv.ParseString(written, headers);
         ExpectEqual((string)back[1].AsGodotDictionary()["level"], "3", "Stringify() reads back, cells are Strings");
         var table = new Array { new[] { "a", "b c", "" }, new[] { "1", "2", "3" } };
-        string tabbed = Csv.Stringify(table, TabOptions());
+        string tabbed = Csv.Stringify(table, null, TabFormat());
         ExpectEqual(tabbed, "a\tb c\t\n1\t2\t3\n", "Stringify() of rows with a tab delimiter");
     }
 
@@ -309,9 +310,9 @@ public partial class Test : FeatureTest
         Resource copy = Csv.Deserialize(text, "ItemTable");
         var copyEntries = (Array)copy.Get("entries");
         ExpectEqual((string)copyEntries[0].As<Resource>().Get("name"), "Bob, \"the\" 2nd", "Deserialize() with the type hint");
-        var options = new SerializerOptions { CsvDelimiter = ";" };
-        string semicolons = Csv.Serialize(table, options);
-        Resource fromSemicolons = Csv.Deserialize(semicolons, "ItemTable", options);
+        var semicolonCsv = new Csv { Delimiter = ";" };
+        string semicolons = Csv.Serialize(table, null, semicolonCsv);
+        Resource fromSemicolons = Csv.Deserialize(semicolons, "ItemTable", null, semicolonCsv);
         var semicolonEntries = (Array)fromSemicolons.Get("entries");
         ExpectEqual((string)semicolonEntries[0].As<Resource>().Get("code"), "007", "Serialize() and Deserialize() with a delimiter option");
     }

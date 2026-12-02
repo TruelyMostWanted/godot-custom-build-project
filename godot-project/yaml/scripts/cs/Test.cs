@@ -167,8 +167,8 @@ public partial class Test : FeatureTest
         Expect(text.StartsWith("name: Game\nwindow:\n  width: 1280\n  scale: 1.5\ntags:\n  - a\n  - \"b: c\"\nplayers:\n  - name: Ann\n    level: 3\n"), "Stringify(): block style in key order");
         Expect(text.Contains("\nnothing: null\nflag: \"true\"\n"), "Stringify(): null, and quotes for a String that looks like a bool");
         ExpectEqual(Yaml.Stringify(Yaml.ParseString(text)), text, "Stringify() reads back");
-        var options = new SerializerOptions { Indent = "" };
-        ExpectEqual(Yaml.Stringify(data["players"], options), "[{name: Ann, level: 3}]\n", "Stringify() with an empty Indent writes flow style");
+        var yaml = new Yaml { Indent = "" };
+        ExpectEqual(Yaml.Stringify(data["players"], null, yaml), "[{name: Ann, level: 3}]\n", "Stringify() with an empty Indent writes flow style");
     }
 
     private void TestSerialize()
@@ -186,9 +186,9 @@ public partial class Test : FeatureTest
         var options = new SerializerOptions { EnumsAsNames = false };
         string numbers = Yaml.Serialize(settings, options);
         Expect(numbers.Contains("quality: 2"), "EnumsAsNames = false writes numbers");
-        options = new SerializerOptions { Indent = "    " };
-        string wide = Yaml.Serialize(MakeSettings(), options);
-        Expect(wide.Contains("\n    music_volume: 0.5\n"), "Indent sets the spaces of a nesting level");
+        var wideYaml = new Yaml { Indent = "    " };
+        string wide = Yaml.Serialize(MakeSettings(), null, wideYaml);
+        Expect(wide.Contains("\n    music_volume: 0.5\n"), "indent sets the spaces of a nesting level");
     }
 
     private void TestDeserialize()

@@ -33,10 +33,8 @@ public partial class Test : FeatureTest
         csv.SetCells(0, 1, before);
         ExpectEqual(csv.GetCell(1, 1), "80", "undo of Remove Column: InsertColumn() + SetCells()");
         Expect(csv.GetParsedText().Length == 0, "an API change drops the kept text (the dock reloads the text editor)");
-        var options = new SerializerOptions();
-        options.CsvDelimiter = "\t";
-        options.CsvHeaders = false;
-        string tsv = Csv.Stringify(new Array { new string[] { "a", "b" } }, options);
+        var tsvFormat = new Csv { Delimiter = "\t", Headers = false };
+        string tsv = Csv.Stringify(new Array { new string[] { "a", "b" } }, null, tsvFormat);
         ExpectEqual(tsv.StripEdges(), "a\tb", "copy as tab-separated text");
     }
 

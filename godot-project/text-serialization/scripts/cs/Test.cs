@@ -262,18 +262,21 @@ public partial class Test : FeatureTest
     private void TestOptionDefaults()
     {
         var options = new SerializerOptions();
-        ExpectEqual(options.Indent, "  ", "Indent defaults to two spaces");
+        ExpectEqual(new Json().Indent, "  ", "JSON Indent defaults to two spaces");
+        Expect(options.PropertyFilter.Length == 0, "PropertyFilter defaults to empty");
+        ExpectEqual(options.FilterMode, SerializerOptions.FilterRule.IncludeOnly, "FilterMode defaults to IncludeOnly");
+        ExpectEqual(options.NestedMode, SerializerOptions.NestedLayout.Default, "NestedMode defaults to Default");
         Expect(options.EnumsAsNames, "EnumsAsNames defaults to true");
         Expect(!options.SortKeys, "SortKeys defaults to false");
         Expect(!options.FullPrecisionFloats, "FullPrecisionFloats defaults to false");
         Expect(options.IncludeTypeMarker, "IncludeTypeMarker defaults to true");
         Expect(options.Defaults == null, "Defaults defaults to null");
-        ExpectEqual(options.CsvDelimiter, ",", "CsvDelimiter defaults to ','");
-        Expect(options.CsvHeaders, "CsvHeaders defaults to true");
-        ExpectEqual(options.IniValueStyle, SerializerOptions.IniValueSyntax.GodotVariant, "IniValueSyntax defaults to GodotVariant");
-        Expect(options.XmlDeclaration, "XmlDeclaration defaults to true");
-        ExpectEqual((int)SerializerOptions.IniValueSyntax.Plain, 0, "IniValueSyntax.Plain is 0");
-        ExpectEqual((int)SerializerOptions.IniValueSyntax.Max, 2, "IniValueSyntax.Max is 2");
+        ExpectEqual(new Csv().Delimiter, ",", "CSV Delimiter defaults to ','");
+        Expect(new Csv().Headers, "CSV Headers defaults to true");
+        ExpectEqual(new Ini().ValueStyle, Ini.ValueSyntax.GodotVariant, "INI ValueStyle defaults to GodotVariant");
+        Expect(new Xml().Declaration, "XML Declaration defaults to true");
+        ExpectEqual((int)Ini.ValueSyntax.Plain, 0, "Ini.ValueSyntax.Plain is 0");
+        ExpectEqual((int)Ini.ValueSyntax.Max, 2, "Ini.ValueSyntax.Max is 2");
         string text = ResourceTextSerializer.Serialize(MakeSword(), ResourceTextSerializer.Format.Json, options);
         ExpectEqual(text, SwordJson, "new options give the same text as null (project settings)");
     }
@@ -281,18 +284,19 @@ public partial class Test : FeatureTest
     private void TestOptions()
     {
         Resource sword = MakeSword();
-        var options = new SerializerOptions { Indent = "\t" };
-        string tabs = ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Json, options);
+        var tabJson = new Json { Indent = "\t" };
+        string tabs = ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Json, null, tabJson);
         Expect(tabs.Contains("\n\t\"name\""), "Indent");
 
-        options = new SerializerOptions { EnumsAsNames = false };
+        var options = new SerializerOptions { EnumsAsNames = false };
         string numbers = ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Json, options);
         Expect(numbers.Contains("\"rarity\": 3"), "EnumsAsNames = false writes numbers");
         Resource fromNumbers = ResourceTextSerializer.Deserialize(numbers, ResourceTextSerializer.Format.Json);
         ExpectEqual((int)fromNumbers.Get("rarity"), Epic, "enum numbers read back");
 
-        options = new SerializerOptions { SortKeys = true, Indent = "" };
-        string compact = ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Json, options);
+        var oneLineJson = new Json { Indent = "" };
+        options = new SerializerOptions { SortKeys = true };
+        string compact = ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Json, options, oneLineJson);
         ExpectEqual(compact, SwordJsonCompact, "SortKeys and an empty Indent write one sorted line");
 
         options = new SerializerOptions { Defaults = New("item.gd") };
@@ -311,32 +315,33 @@ public partial class Test : FeatureTest
         Resource table = New("item_table.gd");
         var entries = (Array)table.Get("entries");
         entries.Add(sword);
-        options = new SerializerOptions { CsvDelimiter = ";" };
-        string semicolons = ResourceTextSerializer.Serialize(table, ResourceTextSerializer.Format.Csv, options);
-        Expect(semicolons.Contains("\nSword;1;"), "CsvDelimiter");
-        options.CsvHeaders = false;
-        string rows = ResourceTextSerializer.Serialize(table, ResourceTextSerializer.Format.Csv, options);
-        Expect(rows.StartsWith("Sword;"), "CsvHeaders = false writes no header");
-        Resource fromRows = ResourceTextSerializer.Deserialize(rows, ResourceTextSerializer.Format.Csv, "ItemTable", options);
+        var semicolonCsv = new Csv { Delimiter = ";" };
+                string semicolons = ResourceTextSerializer.Serialize(table, ResourceTextSerializer.Format.Csv, null, semicolonCsv);
+        Expect(semicolons.Contains("\nSword;1;"), "CSV Delimiter");
+        semicolonCsv.Headers = false;
+        string rows = ResourceTextSerializer.Serialize(table, ResourceTextSerializer.Format.Csv, null, semicolonCsv);
+        Expect(rows.StartsWith("Sword;"), "CSV Headers = false writes no header");
+        Resource fromRows = ResourceTextSerializer.Deserialize(rows, ResourceTextSerializer.Format.Csv, "ItemTable", null, semicolonCsv);
         var rowEntries = (Array)fromRows.Get("entries");
-        ExpectEqual((string)rowEntries[0].As<Resource>().Get("code"), "007", "CsvHeaders = false reads back with the same options");
+        ExpectEqual((string)rowEntries[0].As<Resource>().Get("code"), "007", "CSV Headers = false reads back with the same options");
 
-        options = new SerializerOptions { IniValueStyle = SerializerOptions.IniValueSyntax.Plain };
-        string plain = ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Ini, options);
-        Expect(plain.Contains("name=Sword\n"), "IniValueSyntax Plain writes strings without quotes");
-        Expect(plain.Contains("code=\"007\""), "IniValueSyntax Plain quotes a string that looks like a number");
+        var plainIni = new Ini { ValueStyle = Ini.ValueSyntax.Plain };
+                string plain = ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Ini, null, plainIni);
+        Expect(plain.Contains("name=Sword\n"), "INI ValueStyle Plain writes strings without quotes");
+        Expect(plain.Contains("code=\"007\""), "INI ValueStyle Plain quotes a string that looks like a number");
         Resource fromPlain = ResourceTextSerializer.Deserialize(plain, ResourceTextSerializer.Format.Ini);
         Expect(((Vector2)fromPlain.Get("offset")).IsEqualApprox(new Vector2(0.5f, -2.0f)), "plain INI reads back");
 
-        options = new SerializerOptions { XmlDeclaration = false };
-        string bare = ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Xml, options);
-        Expect(bare.StartsWith("<resource"), "XmlDeclaration = false");
+        var bareXml = new Xml { Declaration = false };
+                string bare = ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Xml, null, bareXml);
+        Expect(bare.StartsWith("<resource"), "XML Declaration = false");
     }
 
     private void TestPreset()
     {
         var preset = GD.Load<SerializerOptions>(CompactOptions);
-        string text = ResourceTextSerializer.Serialize(MakeSword(), ResourceTextSerializer.Format.Json, preset);
+        var oneLine = new Json { Indent = "" };
+        string text = ResourceTextSerializer.Serialize(MakeSword(), ResourceTextSerializer.Format.Json, preset, oneLine);
         ExpectEqual(text, SwordJsonCompact, "a SerializerOptions .tres works as a preset");
         string path = Root + "options.tres";
         ExpectEqual(ResourceSaver.Save(preset, path), Error.Ok, "save SerializerOptions as .tres");
@@ -352,7 +357,7 @@ public partial class Test : FeatureTest
         ExpectEqual((bool)ProjectSettings.GetSetting(Settings + "full_precision_floats"), false, "project setting full_precision_floats");
         ExpectEqual((string)ProjectSettings.GetSetting(Settings + "csv_delimiter"), ",", "project setting csv_delimiter");
         ExpectEqual((bool)ProjectSettings.GetSetting(Settings + "csv_headers"), true, "project setting csv_headers");
-        ExpectEqual((int)ProjectSettings.GetSetting(Settings + "ini_value_style"), (int)SerializerOptions.IniValueSyntax.GodotVariant, "project setting ini_value_style");
+        ExpectEqual((int)ProjectSettings.GetSetting(Settings + "ini_value_style"), (int)Ini.ValueSyntax.GodotVariant, "project setting ini_value_style");
         ExpectEqual((bool)ProjectSettings.GetSetting(Settings + "xml_declaration"), true, "project setting xml_declaration");
         Expect(!ProjectSettings.HasSetting(Settings + "ini_plain_values"), "the old bool ini_plain_values is not registered");
     }
@@ -387,9 +392,8 @@ public partial class Test : FeatureTest
         var loaded = new Ini();
         ExpectEqual(loaded.Load(path), Error.Ok, "Load()");
         ExpectEqual((int)loaded.GetValue("a", "b"), 1, "Load() reads the file");
-        var options = new SerializerOptions();
-        loaded.Options = options;
-        Expect(loaded.Options == options, "Options");
+        loaded.ValueStyle = Ini.ValueSyntax.Plain;
+        ExpectEqual(loaded.ValueStyle, Ini.ValueSyntax.Plain, "ValueStyle is set on the instance");
         ExpectEqual(loaded.Parse("[broken"), Error.ParseError, "Parse() of broken text");
         ExpectEqual(loaded.GetErrorLine(), 1, "GetErrorLine()");
         ExpectEqual(loaded.GetErrorColumn(), 0, "GetErrorColumn(): INI reports no column");

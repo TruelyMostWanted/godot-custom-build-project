@@ -39,10 +39,11 @@ func _ready() -> void:
 	print(path, ":\n", FileAccess.get_file_as_string(path))
 
 	# Options
+	var compact_json := JSON.new()
+	compact_json.indent = ""
 	var options := SerializerOptions.new()
-	options.indent = ""
 	options.sort_keys = true
-	print(ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, options))
+	print(ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, options, compact_json))
 
 	# Add a format in a C++ module: engine modules only, no script example.
 	get_tree().quit()

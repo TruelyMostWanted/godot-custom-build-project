@@ -278,9 +278,9 @@ func _test_csv_reader_rows() -> void:
 	expect_equal(rows.size(), 2, "csv rows: read_rows stops at the end")
 	expect_equal(rows[1], PackedStringArray(["5", "6"]), "csv rows: last row")
 	expect_equal(reader.read_row().size(), 0, "csv rows: an empty row at the end")
-	var options := SerializerOptions.new()
-	options.csv_delimiter = ";"
-	var semicolon := CSVReader.open_buffer("a;b\n1;2\n".to_utf8_buffer(), options)
+	var semicolon_format := CSV.new()
+	semicolon_format.delimiter = ";"
+	var semicolon := CSVReader.open_buffer("a;b\n1;2\n".to_utf8_buffer(), null, semicolon_format)
 	expect_equal(semicolon.get_header(), PackedStringArray(["a", "b"]), "csv rows: delimiter option")
 
 

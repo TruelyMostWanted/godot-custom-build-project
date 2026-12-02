@@ -24,15 +24,15 @@ func _test_csv() -> void:
 	csv.set_cells(0, 1, before)
 	expect_equal(csv.get_cell(1, 1), "80", "undo of Remove Column: insert_column() + set_cells()")
 	expect(csv.get_parsed_text().is_empty(), "an API change drops the kept text (the dock reloads the text editor)")
-	var tsv := CSV.stringify([PackedStringArray(["a", "b"])], _tsv_options())
+	var tsv := CSV.stringify([PackedStringArray(["a", "b"])], null, _tsv_format())
 	expect_equal(tsv.strip_edges(), "a\tb", "copy as tab-separated text")
 
 
-func _tsv_options() -> SerializerOptions:
-	var options := SerializerOptions.new()
-	options.csv_delimiter = "\t"
-	options.csv_headers = false
-	return options
+func _tsv_format() -> CSV:
+	var tsv_format := CSV.new()
+	tsv_format.delimiter = "\t"
+	tsv_format.headers = false
+	return tsv_format
 
 
 func _test_records() -> void:
