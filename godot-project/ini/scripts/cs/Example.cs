@@ -44,7 +44,7 @@ public partial class Example : Node
         bool vsync = (bool)settings.GetValue("video", "vsync", true);
         DisplayServer.WindowSetVsyncMode(vsync ? DisplayServer.VSyncMode.Enabled : DisplayServer.VSyncMode.Disabled);
 
-        settings.Options = new SerializerOptions { IniValueStyle = SerializerOptions.IniValueSyntax.Plain };
+        settings.ValueStyle = Ini.ValueSyntax.Plain;
         settings.Save("user://settings.ini");
         GD.Print(FileAccess.GetFileAsString("user://settings.ini"));
     }

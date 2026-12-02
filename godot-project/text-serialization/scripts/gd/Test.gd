@@ -198,27 +198,31 @@ func _test_dictionaries() -> void:
 
 func _test_option_defaults() -> void:
 	var options := SerializerOptions.new()
-	expect_equal(options.indent, "  ", "indent defaults to two spaces")
+	expect_equal(JSON.new().indent, "  ", "JSON indent defaults to two spaces")
+	expect(options.property_filter.is_empty(), "property_filter defaults to empty")
+	expect(options.filter_mode == SerializerOptions.FILTER_INCLUDE_ONLY, "filter_mode defaults to FILTER_INCLUDE_ONLY")
+	expect(options.nested_mode == SerializerOptions.NESTED_DEFAULT, "nested_mode defaults to NESTED_DEFAULT")
 	expect(options.enums_as_names, "enums_as_names defaults to true")
 	expect(not options.sort_keys, "sort_keys defaults to false")
 	expect(not options.full_precision_floats, "full_precision_floats defaults to false")
 	expect(options.include_type_marker, "include_type_marker defaults to true")
 	expect(options.defaults == null, "defaults defaults to null")
-	expect_equal(options.csv_delimiter, ",", "csv_delimiter defaults to ','")
-	expect(options.csv_headers, "csv_headers defaults to true")
-	expect_equal(options.ini_value_style, SerializerOptions.INI_VALUE_SYNTAX_GODOT_VARIANT, "ini_value_style defaults to GODOT_VARIANT")
-	expect(options.xml_declaration, "xml_declaration defaults to true")
-	expect_equal(SerializerOptions.INI_VALUE_SYNTAX_PLAIN, 0, "INI_VALUE_SYNTAX_PLAIN is 0")
-	expect_equal(SerializerOptions.INI_VALUE_SYNTAX_MAX, 2, "INI_VALUE_SYNTAX_MAX is 2")
+	expect_equal(CSV.new().delimiter, ",", "CSV delimiter defaults to ','")
+	expect(CSV.new().headers, "CSV headers defaults to true")
+	expect_equal(INI.new().value_style, INI.VALUE_SYNTAX_GODOT_VARIANT, "INI value_style defaults to VALUE_SYNTAX_GODOT_VARIANT")
+	expect(XML.new().declaration, "XML declaration defaults to true")
+	expect_equal(INI.VALUE_SYNTAX_PLAIN, 0, "INI.VALUE_SYNTAX_PLAIN is 0")
+	expect_equal(INI.VALUE_SYNTAX_MAX, 2, "INI.VALUE_SYNTAX_MAX is 2")
 	var text: String = ResourceTextSerializer.serialize(_make_sword(), ResourceTextSerializer.FORMAT_JSON, options)
 	expect_equal(text, SWORD_JSON, "new options give the same text as null (project settings)")
 
 
 func _test_options() -> void:
 	var sword := _make_sword()
+	var tab_json := JSON.new()
+	tab_json.indent = "\t"
 	var options := SerializerOptions.new()
-	options.indent = "\t"
-	var tabs: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, options)
+	var tabs: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, options, tab_json)
 	expect(tabs.contains("\n\t\"name\""), "indent")
 
 	options = SerializerOptions.new()
@@ -228,10 +232,11 @@ func _test_options() -> void:
 	var from_numbers := ResourceTextSerializer.deserialize(numbers, ResourceTextSerializer.FORMAT_JSON) as Item
 	expect_equal(from_numbers.rarity, Item.Rarity.Epic, "enum numbers read back")
 
+	var one_line_json := JSON.new()
+	one_line_json.indent = ""
 	options = SerializerOptions.new()
 	options.sort_keys = true
-	options.indent = ""
-	var compact: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, options)
+	var compact: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, options, one_line_json)
 	expect_equal(compact, SWORD_JSON_COMPACT, "sort_keys and an empty indent write one sorted line")
 
 	options = SerializerOptions.new()
@@ -251,33 +256,38 @@ func _test_options() -> void:
 
 	var table := ItemTable.new()
 	table.entries = [sword]
+	var semicolon_csv := CSV.new()
+	semicolon_csv.delimiter = ";"
 	options = SerializerOptions.new()
-	options.csv_delimiter = ";"
-	var semicolons: String = ResourceTextSerializer.serialize(table, ResourceTextSerializer.FORMAT_CSV, options)
-	expect(semicolons.contains("\nSword;1;"), "csv_delimiter")
-	options.csv_headers = false
-	var rows: String = ResourceTextSerializer.serialize(table, ResourceTextSerializer.FORMAT_CSV, options)
-	expect(rows.begins_with("Sword;"), "csv_headers = false writes no header")
-	var from_rows := ResourceTextSerializer.deserialize(rows, ResourceTextSerializer.FORMAT_CSV, &"ItemTable", options) as ItemTable
-	expect_equal(from_rows.entries[0].code, "007", "csv_headers = false reads back with the same options")
+	var semicolons: String = ResourceTextSerializer.serialize(table, ResourceTextSerializer.FORMAT_CSV, options, semicolon_csv)
+	expect(semicolons.contains("\nSword;1;"), "CSV delimiter")
+	semicolon_csv.headers = false
+	var rows: String = ResourceTextSerializer.serialize(table, ResourceTextSerializer.FORMAT_CSV, options, semicolon_csv)
+	expect(rows.begins_with("Sword;"), "CSV headers = false writes no header")
+	var from_rows := ResourceTextSerializer.deserialize(rows, ResourceTextSerializer.FORMAT_CSV, &"ItemTable", options, semicolon_csv) as ItemTable
+	expect_equal(from_rows.entries[0].code, "007", "CSV headers = false reads back with the same options")
 
+	var plain_ini := INI.new()
+	plain_ini.value_style = INI.VALUE_SYNTAX_PLAIN
 	options = SerializerOptions.new()
-	options.ini_value_style = SerializerOptions.INI_VALUE_SYNTAX_PLAIN
-	var plain: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_INI, options)
-	expect(plain.contains("name=Sword\n"), "ini_value_style PLAIN writes strings without quotes")
-	expect(plain.contains("code=\"007\""), "ini_value_style PLAIN quotes a string that looks like a number")
+	var plain: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_INI, options, plain_ini)
+	expect(plain.contains("name=Sword\n"), "INI value_style PLAIN writes strings without quotes")
+	expect(plain.contains("code=\"007\""), "INI value_style PLAIN quotes a string that looks like a number")
 	var from_plain := ResourceTextSerializer.deserialize(plain, ResourceTextSerializer.FORMAT_INI) as Item
 	expect(from_plain.offset.is_equal_approx(Vector2(0.5, -2.0)), "plain INI reads back")
 
+	var bare_xml := XML.new()
+	bare_xml.declaration = false
 	options = SerializerOptions.new()
-	options.xml_declaration = false
-	var bare: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_XML, options)
-	expect(bare.begins_with("<resource"), "xml_declaration = false")
+	var bare: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_XML, options, bare_xml)
+	expect(bare.begins_with("<resource"), "XML declaration = false")
 
 
 func _test_preset() -> void:
 	var preset := load(COMPACT_OPTIONS) as SerializerOptions
-	var text: String = ResourceTextSerializer.serialize(_make_sword(), ResourceTextSerializer.FORMAT_JSON, preset)
+	var one_line := JSON.new()
+	one_line.indent = ""
+	var text: String = ResourceTextSerializer.serialize(_make_sword(), ResourceTextSerializer.FORMAT_JSON, preset, one_line)
 	expect_equal(text, SWORD_JSON_COMPACT, "a SerializerOptions .tres works as a preset")
 	var path := ROOT + "options.tres"
 	expect_equal(ResourceSaver.save(preset, path), OK, "save SerializerOptions as .tres")
@@ -292,7 +302,7 @@ func _test_project_settings() -> void:
 	expect_equal(ProjectSettings.get_setting(SETTINGS + "full_precision_floats"), false, "project setting full_precision_floats")
 	expect_equal(ProjectSettings.get_setting(SETTINGS + "csv_delimiter"), ",", "project setting csv_delimiter")
 	expect_equal(ProjectSettings.get_setting(SETTINGS + "csv_headers"), true, "project setting csv_headers")
-	expect_equal(ProjectSettings.get_setting(SETTINGS + "ini_value_style"), SerializerOptions.INI_VALUE_SYNTAX_GODOT_VARIANT, "project setting ini_value_style")
+	expect_equal(ProjectSettings.get_setting(SETTINGS + "ini_value_style"), INI.VALUE_SYNTAX_GODOT_VARIANT, "project setting ini_value_style")
 	expect_equal(ProjectSettings.get_setting(SETTINGS + "xml_declaration"), true, "project setting xml_declaration")
 	expect(not ProjectSettings.has_setting(SETTINGS + "ini_plain_values"), "the old bool ini_plain_values is not registered")
 
@@ -324,9 +334,8 @@ func _test_text_data_format() -> void:
 	var loaded := INI.new()
 	expect_equal(loaded.load(path), OK, "load()")
 	expect_equal(loaded.get_value("a", "b"), 1, "load() reads the file")
-	var options := SerializerOptions.new()
-	loaded.options = options
-	expect(loaded.options == options, "options")
+	loaded.value_style = INI.VALUE_SYNTAX_PLAIN
+	expect_equal(loaded.value_style, INI.VALUE_SYNTAX_PLAIN, "value_style is set on the instance")
 	expect_equal(loaded.parse("[broken"), ERR_PARSE_ERROR, "parse() of broken text")
 	expect_equal(loaded.get_error_line(), 1, "get_error_line()")
 	expect_equal(loaded.get_error_column(), 0, "get_error_column(): INI reports no column")

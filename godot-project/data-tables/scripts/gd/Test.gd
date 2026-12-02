@@ -23,6 +23,9 @@ func _run_tests() -> void:
 	_test_row_header_and_matrix()
 	_test_create_from_class()
 	_test_arrays()
+	_test_property_filter()
+	_test_nested_mode()
+	_test_nested_deep()
 	_test_table_grid()
 	_test_table_container()
 	_test_operations()
@@ -452,6 +455,120 @@ func _test_arrays() -> void:
 		expect_equal(loaded.size(), 3, "all rows of " + extension)
 		expect_equal(loaded[1].name, "Knight", "the text of " + extension)
 		expect_equal(loaded[2].hp, 42, "the numbers of " + extension)
+
+func _make_gear() -> Array[DataTableGear]:
+	var gear: Array[DataTableGear] = []
+	for index in 2:
+		var item := DataTableGear.new()
+		item.id = index + 1
+		item.name = "Gear %d" % (index + 1)
+		item.tint = Color.RED
+		item.data = DataTableGearData.new()
+		item.data.price = 10 * (index + 1)
+		item.data.label = "L%d" % (index + 1)
+		gear.append(item)
+	return gear
+
+
+func _column_names(table: DataTable) -> PackedStringArray:
+	var names := PackedStringArray()
+	for column in table.get_column_count():
+		names.append(str(table.get_column_name(column)))
+	return names
+
+
+func _test_property_filter() -> void:
+	var gear := _make_gear()
+	var options := SerializerOptions.new()
+	options.property_filter = PackedStringArray(["p:name"])
+	expect_equal(_column_names(DataTable.create_from_array(gear, null, options)), PackedStringArray(["name"]), "p:name keeps one column")
+	options.property_filter = PackedStringArray(["c:DataTableGear"])
+	var by_class := _column_names(DataTable.create_from_array(gear, null, options))
+	expect(by_class.has("id") and by_class.has("name") and by_class.has("tint"), "c:Class keeps the properties the class declares")
+	options.property_filter = PackedStringArray(["t:Color"])
+	expect_equal(_column_names(DataTable.create_from_array(gear, null, options)), PackedStringArray(["tint"]), "t:Color keeps the Color properties")
+	options.property_filter = PackedStringArray(["t:Color", "p:id"])
+	var mixed := _column_names(DataTable.create_from_array(gear, null, options))
+	expect_equal(mixed, PackedStringArray(["tint", "id"]), "mixed entries; include mode: the columns follow the order of the filter")
+	options.property_filter = PackedStringArray(["name", "id"])
+	expect_equal(_column_names(DataTable.create_from_array(gear, null, options)), PackedStringArray(["name", "id"]), "an entry without a prefix is a property, in filter order")
+	options.property_filter = PackedStringArray(["p:tint"])
+	options.filter_mode = SerializerOptions.FILTER_EXCLUDE
+	var excluded := _column_names(DataTable.create_from_array(gear, null, options))
+	expect(not excluded.has("tint"), "FILTER_EXCLUDE leaves the listed property out")
+	expect(excluded.has("id") and excluded.has("name"), "FILTER_EXCLUDE writes all other properties")
+	options.property_filter = PackedStringArray(["t:Color"])
+	expect(not _column_names(DataTable.create_from_array(gear, null, options)).has("tint"), "FILTER_EXCLUDE with t:Color")
+	var path := "user://data_tables_gear_filter.csv"
+	options.filter_mode = SerializerOptions.FILTER_INCLUDE_ONLY
+	options.property_filter = PackedStringArray(["p:name", "p:id"])
+	expect_equal(DataTable.save_array(gear, path, options), OK, "save_array with a filter")
+	expect_equal(FileAccess.get_file_as_string(path).split("\n")[0].strip_edges(), "name,id", "save_array writes the columns in filter order")
+	var loaded: Array[DataTableGear] = []
+	expect_equal(DataTable.load_array(path, loaded), OK, "load_array reads the filtered file")
+	expect_equal(loaded[1].name, "Gear 2", "the filtered column is read back")
+
+
+func _test_nested_mode() -> void:
+	var gear := _make_gear()
+	var options := SerializerOptions.new()
+	options.nested_mode = SerializerOptions.NESTED_DEFAULT
+	var default_table := DataTable.create_from_array(gear, null, options)
+	expect(default_table.find_column(&"data") != -1, "NESTED_DEFAULT: the nested resource stays one column")
+	expect_equal(default_table.get_cell(0, default_table.find_column(&"data")), null, "NESTED_DEFAULT: a nested resource without a path has no cell")
+	options.nested_mode = SerializerOptions.NESTED_OBJECT
+	var object_table := DataTable.create_from_array(gear, null, options)
+	expect(object_table.find_column(&"data") != -1, "NESTED_OBJECT: one column with the object")
+	var object_cell: Dictionary = object_table.get_cell(1, object_table.find_column(&"data"))
+	expect_equal(object_cell.get("price"), 20, "NESTED_OBJECT: the object holds the price")
+	expect_equal(object_cell.get("label"), "L2", "NESTED_OBJECT: the object holds the label")
+	expect(not object_cell.has("$type"), "NESTED_OBJECT: no $type when the class is the declared one")
+	options.nested_mode = SerializerOptions.NESTED_PATH
+	var data_path := "user://data_tables_gear_data.tres"
+	expect_equal(ResourceSaver.save(gear[1].data, data_path), OK, "a nested resource saves as a file")
+	gear[1].data.take_over_path(data_path)
+	var path_table := DataTable.create_from_array(gear, null, options)
+	expect(path_table.find_column(&"data") != -1, "NESTED_PATH: one column with the resource path")
+	expect_equal(path_table.get_cell(1, path_table.find_column(&"data")), data_path, "NESTED_PATH: the cell is the resource path")
+	DirAccess.remove_absolute(data_path)
+	options.nested_mode = SerializerOptions.NESTED_FLATTEN
+	var flat := DataTable.create_from_array(gear, null, options)
+	expect(flat.find_column(&"data.price") != -1, "NESTED_FLATTEN: the column data.price")
+	expect(flat.find_column(&"data.label") != -1, "NESTED_FLATTEN: the column data.label")
+	expect_equal(flat.get_cell(1, flat.find_column(&"data.price")), 20, "NESTED_FLATTEN: the cell holds the nested value")
+	options.property_filter = PackedStringArray(["p:name", "p:data.price"])
+	var filtered := _column_names(DataTable.create_from_array(gear, null, options))
+	expect_equal(filtered, PackedStringArray(["name", "data.price"]), "p:data.price selects a nested field")
+	var path := "user://data_tables_gear_flat.csv"
+	options.property_filter = PackedStringArray()
+	expect_equal(DataTable.save_array(gear, path, options), OK, "save_array with NESTED_FLATTEN")
+	expect(FileAccess.get_file_as_string(path).split("\n")[0].contains("data.price"), "the file has the dotted column")
+	var loaded: Array[DataTableGear] = []
+	expect_equal(DataTable.load_array(path, loaded), OK, "load_array reads dotted columns")
+	expect_equal(loaded.size(), 2, "all rows of the flattened file")
+	expect_equal(loaded[1].data.price, 20, "load_array sets the nested property from data.price")
+	expect_equal(loaded[0].data.label, "L1", "load_array sets the nested label from data.label")
+
+
+func _test_nested_deep() -> void:
+	var slots: Array[DataTableGearSlot] = []
+	for index in 2:
+		var slot := DataTableGearSlot.new()
+		slot.slot = "S%d" % index
+		slot.gear = _make_gear()[index]
+		slots.append(slot)
+	var options := SerializerOptions.new()
+	options.property_filter = PackedStringArray(["slot", "gear.name", "gear.data.price"])
+	var path := "user://data_tables_slot_deep.csv"
+	expect_equal(DataTable.save_array(slots, path, options), OK, "save_array writes two nested levels")
+	var loaded: Array[DataTableGearSlot] = []
+	expect_equal(DataTable.load_array(path, loaded, options), OK, "load_array reads two nested levels")
+	expect_equal(loaded.size(), 2, "one slot per row")
+	expect_equal(loaded[1].slot, "S1", "the plain column is read back")
+	expect_equal(loaded[1].gear.name, "Gear 2", "level one is created from the declared class")
+	expect_equal(loaded[1].gear.data.price, 20, "level two is created from the declared class of level one")
+	DirAccess.remove_absolute(path)
+
 
 func _test_table_grid() -> void:
 	var table := _make_units()

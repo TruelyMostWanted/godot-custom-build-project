@@ -147,9 +147,9 @@ func _test_stringify() -> void:
 	expect(typed.contains("[audio]\n"), "stringify(): a section header")
 	expect(typed.contains("device=\"Speakers (USB)\""), "stringify(): Godot Variant style quotes strings")
 	expect_equal(INI.parse_string(typed), data, "Godot Variant style reads back")
-	var plain := SerializerOptions.new()
-	plain.ini_value_style = SerializerOptions.INI_VALUE_SYNTAX_PLAIN
-	var plain_text: String = INI.stringify(data, plain)
+	var plain_ini := INI.new()
+	plain_ini.value_style = INI.VALUE_SYNTAX_PLAIN
+	var plain_text: String = INI.stringify(data, null, plain_ini)
 	expect(plain_text.contains("device=Speakers (USB)"), "stringify() with the Plain style: no quotes")
 	expect(plain_text.contains("mute=false"), "stringify() with the Plain style: bool")
 	expect_equal(INI.parse_string(plain_text), data, "Plain style reads back")
@@ -159,10 +159,8 @@ func _test_value_styles() -> void:
 	var settings := INI.new()
 	settings.parse("[audio]\ndevice=\"Speakers\"\n")
 	expect(settings.encode_to_text().contains("device=\"Speakers\""), "Godot Variant style is the default")
-	var plain := SerializerOptions.new()
-	plain.ini_value_style = SerializerOptions.INI_VALUE_SYNTAX_PLAIN
-	settings.options = plain
-	expect_equal(settings.encode_to_text(), "[audio]\ndevice=Speakers\n", "options.ini_value_style = PLAIN writes device=Speakers")
+	settings.value_style = INI.VALUE_SYNTAX_PLAIN
+	expect_equal(settings.encode_to_text(), "[audio]\ndevice=Speakers\n", "value_style = PLAIN writes device=Speakers")
 
 
 func _test_serialize() -> void:
@@ -182,13 +180,13 @@ func _test_serialize() -> void:
 	expect(sections.contains("\n[root/main_hand]\n"), "a nested resource is a section [root/main_hand]")
 	expect(sections.contains("\n[root/items/0]\n"), "an array element is a section [root/items/0]")
 
-	var plain := SerializerOptions.new()
-	plain.ini_value_style = SerializerOptions.INI_VALUE_SYNTAX_PLAIN
-	var plain_text: String = INI.serialize(sword, plain)
+	var plain_ini := INI.new()
+	plain_ini.value_style = INI.VALUE_SYNTAX_PLAIN
+	var plain_text: String = INI.serialize(sword, null, plain_ini)
 	expect(plain_text.contains("\nname=Sword\n"), "Plain style: name=Sword")
 	expect(plain_text.contains("\noffset=0.5, -2.0\n"), "Plain style: offset=0.5, -2.0")
 	expect(plain_text.contains("\ncode=\"007\"\n"), "Plain style keeps a string that looks like a number quoted")
-	var from_plain := INI.deserialize(plain_text, &"", plain) as Item
+	var from_plain := INI.deserialize(plain_text, &"", null, plain_ini) as Item
 	expect_equal(from_plain.code, "007", "deserialize() of the Plain style")
 
 
