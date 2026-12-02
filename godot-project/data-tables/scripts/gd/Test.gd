@@ -158,7 +158,7 @@ func _test_schema() -> void:
 	expect_equal(table.get_column_count(), 4, "a field added to the schema adds a column")
 	table.schema.remove_column(1)
 	expect_equal(table.get_column_name(1), &"hp", "a field removed from the schema removes its column")
-	var shared := DataTableSchema.create_from_dictionary({ "hp": TYPE_INT, "id": TYPE_INT })
+	var shared := DataTableSchema.create_from_data({ "hp": TYPE_INT, "id": TYPE_INT })
 	table.schema = shared
 	expect_equal(table.get_cell(0, 0), 40, "a new schema keeps cells of fields with the same name")
 	var other := DataTable.new()
@@ -234,7 +234,7 @@ func _test_formats() -> void:
 	var hinted := DataTable.load_table("user://data_tables_formats.csv")
 	expect_equal(hinted.get_row_count(), 2, "load_table reads a CSV without a schema")
 	DirAccess.remove_absolute("user://data_tables_formats.csv")
-	var table := DataTable.create_from_text("id,name,hp\n1,Archer,40\n2,Knight,\n", DataTable.FORMAT_CSV, DataTableSchema.create_from_dictionary({ "id": TYPE_INT, "hp": TYPE_INT }))
+	var table := DataTable.create_from_text("id,name,hp\n1,Archer,40\n2,Knight,\n", DataTable.FORMAT_CSV, DataTableSchema.create_from_data({ "id": TYPE_INT, "hp": TYPE_INT }))
 	expect_equal(table.get_column_type(2), TYPE_INT, "create_from_text takes types from the schema")
 	expect_equal(table.get_column_type(1), TYPE_STRING, "other CSV columns are String")
 	expect(not table.has_cell(1, 2), "an empty typed CSV cell is absent")

@@ -19,7 +19,7 @@ public partial class Example : Node
         int hp = table.FindColumn("hp");
         for (int row = 0; row < table.GetRowCount(); row++)
             GD.Print(table.GetCell(row, 0), ": ", table.GetCell(row, hp).ToInt(), " hp");
-        GD.Print(table.GetRowAsDictionary(1));
+        GD.Print(table.GetRowValues(1));
         var schema = GD.Load<DataTableSchema>("res://csv/resources/units_schema.tres");
         Godot.Collections.Dictionary archer = table.GetTypedRow(1, schema);
         GD.Print((int)archer["hp"] + 10);

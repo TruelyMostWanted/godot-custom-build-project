@@ -25,7 +25,7 @@ func _ready() -> void:
 	buses.apply()
 
 	# Presets (the preset is a resource of this folder)
-	var night_mode := load("res://audio-bus-settings/resources/night_mode_preset.tres") as AudioBusListSettings
+	var night_mode := load("res://audio-bus-settings/resources/night_mode_preset.tres") as AudioBusSettings
 	AudioBusSettingsServer.apply_preset(night_mode)
 	print(AudioBusSettingsServer.get_bus_volume_db(&"Music")) # -18.0
 	print(AudioBusSettingsServer.get_current_preset() == night_mode) # true

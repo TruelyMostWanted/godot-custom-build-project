@@ -72,7 +72,7 @@ func _ready() -> void:
 	game.clear_session_override("difficulty")
 
 	# Write a list domain.
-	var voices: ListSettingsServer = ListDomain.new()
+	var voices: RecordSettingsServer = ListDomain.new()
 	voices.file_path = "user://settings-servers-example/voices.ini"
 	SettingsServerManager.register_server(voices)
 	var guard := SettingsServersTestEntry.new()

@@ -7,7 +7,7 @@ using TruelyInteractive.Checks;
 namespace TruelyInteractive.SettingsServers;
 
 /// <summary>
-/// Full API test of Settings Servers: SettingsServer, ListSettingsServer, SettingsServerManager. Same tests as scripts/gd/Test.gd.
+/// Full API test of Settings Servers: SettingsServer, RecordSettingsServer, SettingsServerManager. Same tests as scripts/gd/Test.gd.
 /// The domains "test_gd" (GDScript) and "test_cs" (C#) are listed in settings/startup/custom_servers and started before the main scene.
 /// Setting names are the C# property names (Volume, not volume).
 /// </summary>
@@ -61,9 +61,9 @@ public partial class Test : FeatureTest
         return domain;
     }
 
-    private static ListSettingsServer NewList()
+    private static RecordSettingsServer NewList()
     {
-        var list = GD.Load<GDScript>(ListScript).New().As<ListSettingsServer>();
+        var list = GD.Load<GDScript>(ListScript).New().As<RecordSettingsServer>();
         list.ApplyMode = SettingsServer.ApplyModeEnum.Manual;
         return list;
     }
@@ -102,7 +102,7 @@ public partial class Test : FeatureTest
         ExpectEqual((int)SettingsServer.ViewportTargetMode.RootOnly, 0, "ViewportTargetMode.RootOnly is 0");
         ExpectEqual((int)SettingsServer.ViewportTargetMode.Group, 1, "ViewportTargetMode.Group is 1");
         ExpectEqual((int)SettingsServer.ViewportTargetMode.AllViewports, 2, "ViewportTargetMode.AllViewports is 2");
-        Expect(ClassDB.IsParentClass("ListSettingsServer", "SettingsServer"), "ListSettingsServer extends SettingsServer");
+        Expect(ClassDB.IsParentClass("RecordSettingsServer", "SettingsServer"), "RecordSettingsServer extends SettingsServer");
     }
 
     private void TestStartup()
@@ -480,7 +480,7 @@ public partial class Test : FeatureTest
         ExpectEqual(SettingsServerManager.GetServers().Count, domains.Length, "GetServers has one server per domain");
         Expect(!SettingsServerManager.HasServer("missing"), "HasServer is false for a missing domain");
         Expect(SettingsServerManager.GetServer("missing") == null, "GetServer returns null for a missing domain");
-        ListSettingsServer list = NewList();
+        RecordSettingsServer list = NewList();
         list.FilePath = Dir.PathJoin("manager_list.ini");
         _events.Clear();
         SettingsServerManager.ServerRegisteredEventHandler onRegistered = domain => Log($"server_registered {domain}");
@@ -491,7 +491,7 @@ public partial class Test : FeatureTest
         Expect(SettingsServerManager.GetServer("test_list") == list, "GetServer returns the registered server");
         Expect(list.IsStarted(), "RegisterServer starts the server at once");
         ExpectEqual(SettingsServerManager.RegisterServer(null), Error.InvalidParameter, "RegisterServer rejects null");
-        ListSettingsServer duplicate = NewList();
+        RecordSettingsServer duplicate = NewList();
         ExpectEqual(SettingsServerManager.RegisterServer(duplicate), Error.AlreadyExists, "RegisterServer rejects a taken domain");
         duplicate.Free();
         list.AddEntry(NewEntry("a", 1));
@@ -502,7 +502,7 @@ public partial class Test : FeatureTest
         ExpectEqual(SettingsServerManager.ApplyAll(), Error.Ok, "ApplyAll");
         ExpectEqual(SettingsServerManager.SaveAll(), Error.Ok, "SaveAll");
         Expect(FileAccess.FileExists(list.FilePath), "SaveAll wrote the file of the list domain");
-        list.ClearEntries();
+        list.ClearRecords();
         list.Apply();
         ExpectEqual(SettingsServerManager.LoadAll(), Error.Ok, "LoadAll");
         SettingsServerManager.ApplyAll();
@@ -519,9 +519,9 @@ public partial class Test : FeatureTest
 
     private void TestListDomain()
     {
-        ListSettingsServer list = NewList();
+        RecordSettingsServer list = NewList();
         ExpectEqual(list.GetEntryKey().ToString(), "entry_name", "GetEntryKey returns the key property");
-        ExpectEqual(list.GetListProperty().ToString(), "entries", "GetListProperty is the first Array property");
+        ExpectEqual(list.GetRecordsProperty().ToString(), "entries", "GetRecordsProperty is the first Array property");
         list.AddEntry(NewEntry("a", 1));
         list.AddEntry(NewEntry("b", 2));
         list.AddEntry(NewEntry("c", 3));
@@ -539,15 +539,15 @@ public partial class Test : FeatureTest
         ExpectEqual(list.GetEntryValue(1, "level").AsInt32(), 5, "SetEntryValue changes a value");
         Resource entry = list.GetEntry(1);
         ExpectEqual(entry.Get("level").AsInt32(), 5, "GetEntry returns the entry");
-        ExpectEqual(list.GetEntries().Count, 2, "GetEntries returns a copy of the list");
-        list.ClearEntries();
-        ExpectEqual(list.GetEntryCount(), 0, "ClearEntries removes all entries");
+        ExpectEqual(list.GetRecords().Count, 2, "GetRecords returns a copy of the list");
+        list.ClearRecords();
+        ExpectEqual(list.GetEntryCount(), 0, "ClearRecords removes all entries");
         list.Free();
     }
 
     private void TestListFiles()
     {
-        ListSettingsServer list = NewList();
+        RecordSettingsServer list = NewList();
         list.AddEntry(NewEntry("c", 3));
         list.AddEntry(NewEntry("b", 5));
         list.Apply();
@@ -555,7 +555,7 @@ public partial class Test : FeatureTest
         {
             list.FilePath = Dir.PathJoin("list." + extension);
             ExpectEqual(list.Save(), Error.Ok, $"list: Save as {extension}");
-            ListSettingsServer reader = NewList();
+            RecordSettingsServer reader = NewList();
             reader.FilePath = list.FilePath;
             ExpectEqual(reader.Load(), Error.Ok, $"list: Load as {extension}");
             ExpectEqual(reader.GetEntryCount(), 2, $"list {extension}: entry count");
@@ -568,7 +568,7 @@ public partial class Test : FeatureTest
 
     private void TestListDefaultsAndValidation()
     {
-        ListSettingsServer list = NewList();
+        RecordSettingsServer list = NewList();
         list.ApplyMode = SettingsServer.ApplyModeEnum.Immediate;
         list.FilePath = Dir.PathJoin("list_defaults.ini");
         Resource defaults = list.GetDefaultSettings();
@@ -596,7 +596,7 @@ Expect(!FileAccess.GetFileAsString(list.FilePath).Contains("entries"), "entries 
         {
             file.StoreString(text.Replace("7", "99"));
         }
-        ListSettingsServer reader = NewList();
+        RecordSettingsServer reader = NewList();
         reader.FilePath = path;
         ExpectEqual(reader.Load(), Error.Ok, "Load of a hand-edited list");
         ExpectEqual(reader.GetEntryValue(0, "level").AsInt32(), MaxLevel, "hand-edited entry values are clamped on Load");

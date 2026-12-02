@@ -1,5 +1,5 @@
 extends FeatureTest
-## Full API test of Settings Servers: SettingsServer, ListSettingsServer, SettingsServerManager. Same tests as scripts/cs/Test.cs.
+## Full API test of Settings Servers: SettingsServer, RecordSettingsServer, SettingsServerManager. Same tests as scripts/cs/Test.cs.
 ## The domains "test_gd" (GDScript) and "test_cs" (C#) are listed in settings/startup/custom_servers and started before the main scene.
 
 const DIR := "user://settings-servers-test-gd"
@@ -49,8 +49,8 @@ func _new_domain(file_name: String) -> SettingsServer:
 	return domain
 
 
-func _new_list() -> ListSettingsServer:
-	var list: ListSettingsServer = load(LIST_SCRIPT).new()
+func _new_list() -> RecordSettingsServer:
+	var list: RecordSettingsServer = load(LIST_SCRIPT).new()
 	list.apply_mode = SettingsServer.APPLY_MODE_MANUAL
 	return list
 
@@ -81,7 +81,7 @@ func _test_constants() -> void:
 	expect_equal(SettingsServer.VIEWPORT_TARGET_ROOT_ONLY, 0, "VIEWPORT_TARGET_ROOT_ONLY is 0")
 	expect_equal(SettingsServer.VIEWPORT_TARGET_GROUP, 1, "VIEWPORT_TARGET_GROUP is 1")
 	expect_equal(SettingsServer.VIEWPORT_TARGET_ALL_VIEWPORTS, 2, "VIEWPORT_TARGET_ALL_VIEWPORTS is 2")
-	expect(ClassDB.is_parent_class("ListSettingsServer", "SettingsServer"), "ListSettingsServer extends SettingsServer")
+	expect(ClassDB.is_parent_class("RecordSettingsServer", "SettingsServer"), "RecordSettingsServer extends SettingsServer")
 
 
 func _test_startup() -> void:
@@ -456,7 +456,7 @@ func _test_manager() -> void:
 	expect_equal(SettingsServerManager.apply_all(), OK, "apply_all")
 	expect_equal(SettingsServerManager.save_all(), OK, "save_all")
 	expect(FileAccess.file_exists(list.file_path), "save_all wrote the file of the list domain")
-	list.clear_entries()
+	list.clear_records()
 	list.apply()
 	expect_equal(SettingsServerManager.load_all(), OK, "load_all")
 	SettingsServerManager.apply_all()
@@ -474,7 +474,7 @@ func _test_manager() -> void:
 func _test_list_domain() -> void:
 	var list := _new_list()
 	expect_equal(list.get_entry_key(), &"entry_name", "get_entry_key returns the key property")
-	expect_equal(list.get_list_property(), &"entries", "get_list_property is the first Array property")
+	expect_equal(list.get_records_property(), &"entries", "get_records_property is the first Array property")
 	list.add_entry(_new_entry("a", 1))
 	list.add_entry(_new_entry("b", 2))
 	list.add_entry(_new_entry("c", 3))
@@ -492,9 +492,9 @@ func _test_list_domain() -> void:
 	expect_equal(list.get_entry_value(1, &"level"), 5, "set_entry_value changes a value")
 	var entry: Resource = list.get_entry(1)
 	expect_equal(entry.get("level"), 5, "get_entry returns the entry")
-	expect_equal(list.get_entries().size(), 2, "get_entries returns a copy of the list")
-	list.clear_entries()
-	expect_equal(list.get_entry_count(), 0, "clear_entries removes all entries")
+	expect_equal(list.get_records().size(), 2, "get_records returns a copy of the list")
+	list.clear_records()
+	expect_equal(list.get_entry_count(), 0, "clear_records removes all entries")
 	list.free()
 
 
@@ -507,7 +507,7 @@ func _test_list_files() -> void:
 		var path: String = DIR.path_join("list." + extension)
 		list.file_path = path
 		expect_equal(list.save(), OK, "list: save as %s" % extension)
-		var reader: ListSettingsServer = load(LIST_SCRIPT).new()
+		var reader: RecordSettingsServer = load(LIST_SCRIPT).new()
 		reader.file_path = path
 		expect_equal(reader.load(), OK, "list: load as %s" % extension)
 		expect_equal(reader.get_entry_count(), 2, "list %s: entry count" % extension)
@@ -518,7 +518,7 @@ func _test_list_files() -> void:
 
 
 func _test_list_defaults_and_validation() -> void:
-	var list: ListSettingsServer = load(LIST_SCRIPT).new()
+	var list: RecordSettingsServer = load(LIST_SCRIPT).new()
 	list.file_path = DIR.path_join("list_defaults.ini")
 	var defaults: SettingsServersTestList = list.get_default_settings()
 	defaults.entries.append(_new_entry("a", 1))
@@ -543,7 +543,7 @@ func _test_list_defaults_and_validation() -> void:
 	var file := FileAccess.open(path, FileAccess.WRITE)
 	file.store_string(text.replace("7", "99"))
 	file.close()
-	var reader: ListSettingsServer = load(LIST_SCRIPT).new()
+	var reader: RecordSettingsServer = load(LIST_SCRIPT).new()
 	reader.file_path = path
 	expect_equal(reader.load(), OK, "load of a hand-edited list")
 	expect_equal(reader.get_entry_value(0, &"level"), MAX_LEVEL, "hand-edited entry values are clamped on load")

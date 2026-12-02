@@ -1,4 +1,4 @@
-[gd_resource type="InputMapSettingsRow" format=3]
+[gd_resource type="InputMapSetting" format=3]
 
 [resource]
 action = &"jump"

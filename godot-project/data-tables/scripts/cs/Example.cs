@@ -105,7 +105,7 @@ public partial class Example : Node
         GD.Print(weapons.ToText(DataTable.Format.Json));
 
         // Share the columns between tables.
-        DataTableSchema shared = DataTableSchema.CreateFromDictionary(new Dictionary { { "id", (int)Variant.Type.Int }, { "name", (int)Variant.Type.String } });
+        DataTableSchema shared = DataTableSchema.CreateFromData(new Dictionary { { "id", (int)Variant.Type.Int }, { "name", (int)Variant.Type.String } });
         var heroes = new DataTable();
         heroes.Schema = shared;
         var villains = new DataTable();

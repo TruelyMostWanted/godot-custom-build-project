@@ -7,7 +7,7 @@ using TruelyInteractive.Checks;
 namespace TruelyInteractive.AudioBusSettingsGuide;
 
 /// <summary>
-/// Full API test of Audio Bus Settings: AudioBusSettingsServer, AudioBusSettings, AudioBusListSettings, AudioBusSettingsRow(s).
+/// Full API test of Audio Bus Settings: AudioBusSettingsServer, AudioBusSetting, AudioBusSettings.
 /// Same tests as scripts/gd/Test.gd. The project's bus layout (resources/bus_layout.tres) has the buses Master, Music (-6 dB) and Sfx.
 /// </summary>
 public partial class Test : FeatureTest
@@ -63,7 +63,7 @@ public partial class Test : FeatureTest
     private void TestRegistration()
     {
         Expect(Engine.HasSingleton("AudioBusSettingsServer"), "AudioBusSettingsServer is a registered singleton");
-        Expect(Server is ListSettingsServer, "AudioBusSettingsServer is a ListSettingsServer");
+        Expect(Server is RecordSettingsServer, "AudioBusSettingsServer is a RecordSettingsServer");
         Expect(SettingsServerManager.GetServer("audio_bus") == Server, "the domain is registered as audio_bus");
         Expect(Server.IsStarted(), "the domain was started before the main scene");
         ExpectEqual(Server.FilePath, BusesFile, "bus file path");
@@ -82,36 +82,26 @@ public partial class Test : FeatureTest
 
     private void TestResources()
     {
-        var bus = new Godot.AudioBusSettings();
+        var bus = new Godot.AudioBusSetting();
         bus.BusName = "Voice";
         bus.VolumeDb = -9.0f;
         bus.Mute = true;
         bus.Solo = true;
-        ExpectEqual(bus.BusName, "Voice", "AudioBusSettings.BusName");
-        ExpectEqual(bus.VolumeDb, -9.0f, "AudioBusSettings.VolumeDb");
-        Expect(bus.Mute && bus.Solo, "AudioBusSettings.Mute and Solo");
+        ExpectEqual(bus.BusName, "Voice", "AudioBusSetting.BusName");
+        ExpectEqual(bus.VolumeDb, -9.0f, "AudioBusSetting.VolumeDb");
+        Expect(bus.Mute && bus.Solo, "AudioBusSetting.Mute and Solo");
         bus.SetVolumeLinear(0.5f);
-        Expect(Mathf.Abs(bus.GetVolumeLinear() - 0.5f) < 0.01f, "AudioBusSettings volume linear round trip");
+        Expect(Mathf.Abs(bus.GetVolumeLinear() - 0.5f) < 0.01f, "AudioBusSetting volume linear round trip");
         bus.SetVolumeLinear(0.0f);
         ExpectEqual(bus.VolumeDb, -80.0f, "linear 0.0 is -80 dB");
-        var list = new AudioBusListSettings();
+        var list = new Godot.AudioBusSettings();
         list.Buses.Add(bus);
-        ExpectEqual(list.Buses.Count, 1, "AudioBusListSettings.Buses holds AudioBusSettings");
-        var row = new AudioBusSettingsRow();
-        row.BusName = "Voice";
-        row.VolumeDb = -9.0f;
-        row.Mute = true;
-        row.Solo = true;
-        ExpectEqual(row.BusName, "Voice", "AudioBusSettingsRow.BusName");
-        ExpectEqual(row.VolumeDb, -9.0f, "AudioBusSettingsRow.VolumeDb");
-        Expect(row.Mute && row.Solo, "AudioBusSettingsRow.Mute and Solo");
-        var rows = new AudioBusSettingsRows();
-        rows.Buses.Add(row);
-        ExpectEqual(rows.Buses.Count, 1, "AudioBusSettingsRows.Buses holds rows");
-        var sample = GD.Load<AudioBusSettingsRows>("res://audio-bus-settings/resources/bus_rows.tres");
-        ExpectEqual(sample.Buses[0].BusName, "Sfx", "the sample AudioBusSettingsRows loads");
-        var sampleBus = GD.Load<Godot.AudioBusSettings>("res://audio-bus-settings/resources/sfx_bus.tres");
-        ExpectEqual(sampleBus.VolumeDb, -3.0f, "the sample AudioBusSettings loads");
+        ExpectEqual(list.Buses.Count, 1, "AudioBusSettings.Buses holds AudioBusSetting");
+        var sample = GD.Load<Godot.AudioBusSettings>("res://audio-bus-settings/resources/sample_buses.tres");
+        ExpectEqual(sample.Buses[0].BusName, "Sfx", "the sample AudioBusSettings loads");
+        ExpectEqual(sample.Buses[0].VolumeDb, -6.0f, "the sample AudioBusSetting has its volume");
+        var sampleBus = GD.Load<Godot.AudioBusSetting>("res://audio-bus-settings/resources/sfx_bus.tres");
+        ExpectEqual(sampleBus.VolumeDb, -3.0f, "the sample AudioBusSetting loads");
     }
 
     private void TestBuses()
@@ -236,7 +226,7 @@ public partial class Test : FeatureTest
     private void TestMissingBus()
     {
         Server.ApplyMode = SettingsServer.ApplyModeEnum.Manual;
-        var voice = new Godot.AudioBusSettings();
+        var voice = new Godot.AudioBusSetting();
         voice.BusName = "Voice";
         voice.VolumeDb = -9.0f;
         Server.AddEntry(voice);
@@ -319,7 +309,7 @@ public partial class Test : FeatureTest
 
     private void TestPresets()
     {
-        var preset = GD.Load<AudioBusListSettings>(NightPreset);
+        var preset = GD.Load<Godot.AudioBusSettings>(NightPreset);
         ExpectEqual(preset.Buses.Count, 1, "the preset resource loads");
         AudioBusSettingsServer.SetBusVolumeDb("Sfx", -5.0f);
         Expect(AudioBusSettingsServer.IsCustom(), "no preset applied: custom");

@@ -1,4 +1,4 @@
-extends ListSettingsServer
+extends RecordSettingsServer
 ## List domain "test_list" (not registered at startup).
 
 

@@ -73,8 +73,8 @@ public partial class Test : FeatureTest
         Expect(units.Header.SequenceEqual(["name", "class", "hp", "ranged"]), "Header is the first line");
         ExpectEqual(units.GetRowCount(), 4, "GetRowCount() without the header");
         ExpectEqual(units.GetColumnCount(), 4, "GetColumnCount()");
-        Dictionary archer = units.GetRowAsDictionary(1);
-        Expect(archer.Count == 4 && (string)archer["name"] == "archer" && (string)archer["class"] == "ranger" && (string)archer["hp"] == "60" && (string)archer["ranged"] == "true", "GetRowAsDictionary(): cells are Strings");
+        Dictionary archer = units.GetRowValues(1);
+        Expect(archer.Count == 4 && (string)archer["name"] == "archer" && (string)archer["class"] == "ranger" && (string)archer["hp"] == "60" && (string)archer["ranged"] == "true", "GetRowValues(): cells are Strings");
         ExpectEqual(Rows(units.Data.AsGodotArray().Slice(0, 1)), "knight|warrior|100|false", "Data is an Array of PackedStringArray rows");
     }
 
@@ -216,7 +216,7 @@ public partial class Test : FeatureTest
     private void TestTyped()
     {
         var shape = new Dictionary { ["id"] = (int)Variant.Type.Int, ["name"] = (int)Variant.Type.String, ["hp"] = (int)Variant.Type.Int };
-        DataTableSchema schema = DataTableSchema.CreateFromDictionary(shape);
+        DataTableSchema schema = DataTableSchema.CreateFromData(shape);
         DataTableColumn hpField = schema.GetColumn("hp");
         hpField.DefaultValue = 10;
         var csv = new Csv();

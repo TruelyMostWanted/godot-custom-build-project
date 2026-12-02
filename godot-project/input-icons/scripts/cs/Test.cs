@@ -6,7 +6,7 @@ using TruelyInteractive.Checks;
 namespace TruelyInteractive.InputIcons;
 
 /// <summary>
-/// Full API test of Input Icons: InputIconServer and InputIconSet. Same tests as scripts/gd/Test.gd.
+/// Full API test of Input Icons: InputIconServer and InputIconTheme. Same tests as scripts/gd/Test.gd.
 /// The icons are made at runtime (solid colors, CC0): the size tells them apart.
 /// </summary>
 public partial class Test : FeatureTest
@@ -59,8 +59,8 @@ public partial class Test : FeatureTest
     private void TestClasses()
     {
         DirAccess.MakeDirRecursiveAbsolute(Dir);
-        Expect(ClassDB.ClassExists("InputIconSet"), "InputIconSet class exists");
-        Expect(ClassDB.IsParentClass("InputIconSet", "Resource"), "InputIconSet is a Resource");
+        Expect(ClassDB.ClassExists("InputIconTheme"), "InputIconTheme class exists");
+        Expect(ClassDB.IsParentClass("InputIconTheme", "Resource"), "InputIconTheme is a Resource");
         Expect(Engine.HasSingleton("InputIconServer"), "InputIconServer singleton exists");
         Expect(ProjectSettings.HasSetting("input_devices/icons/xbox"), "project setting input_devices/icons/xbox exists");
         Expect((int)InputIconServer.InputIconFamily.Auto == -1, "INPUT_ICON_FAMILY_AUTO is -1");
@@ -69,7 +69,7 @@ public partial class Test : FeatureTest
 
     private void TestSetLookup()
     {
-        var icons = new InputIconSet();
+        var icons = new InputIconTheme();
         Texture2D space = MakeIcon(10);
         Texture2D left = MakeIcon(11);
         Texture2D a = MakeIcon(12);
@@ -104,7 +104,7 @@ public partial class Test : FeatureTest
 
     private void TestTextAndInspector()
     {
-        var icons = new InputIconSet();
+        var icons = new InputIconTheme();
         Texture2D press = MakeIcon(20);
         Texture2D up = MakeIcon(21);
         Texture2D wheel = MakeIcon(22);
@@ -132,12 +132,12 @@ public partial class Test : FeatureTest
     private void TestSaveLoad()
     {
         DirAccess.MakeDirRecursiveAbsolute(Dir);
-        var icons = new InputIconSet();
+        var icons = new InputIconTheme();
         icons.SetKeyIcon(Key.Escape, MakeIcon(30));
         icons.SetJoyAxisIcon(JoyAxis.RightX, 1.0f, MakeIcon(31));
-        Expect(ResourceSaver.Save(icons, SavePath) == Error.Ok, "InputIconSet saves as .tres");
-        var loaded = ResourceLoader.Load(SavePath, "", ResourceLoader.CacheMode.Ignore) as InputIconSet;
-        Expect(loaded != null, "InputIconSet loads from .tres");
+        Expect(ResourceSaver.Save(icons, SavePath) == Error.Ok, "InputIconTheme saves as .tres");
+        var loaded = ResourceLoader.Load(SavePath, "", ResourceLoader.CacheMode.Ignore) as InputIconTheme;
+        Expect(loaded != null, "InputIconTheme loads from .tres");
         if (loaded == null)
         {
             return;
@@ -150,9 +150,9 @@ public partial class Test : FeatureTest
 
     private void TestServer()
     {
-        var keyboard = new InputIconSet();
-        var generic = new InputIconSet();
-        var playstation = new InputIconSet();
+        var keyboard = new InputIconTheme();
+        var generic = new InputIconTheme();
+        var playstation = new InputIconTheme();
         Texture2D keyW = MakeIcon(40);
         Texture2D genericA = MakeIcon(41);
         Texture2D genericB = MakeIcon(42);
@@ -165,18 +165,18 @@ public partial class Test : FeatureTest
         playstation.FallbackJoyButtonIcon = psFallback;
 
         var changed = new List<InputIconServer.InputIconFamily>();
-        InputIconServer.IconSetChangedEventHandler onChanged = family => changed.Add(family);
-        InputIconServer.IconSetChanged += onChanged;
-        InputIconServer.SetIconSet(InputIconServer.InputIconFamily.KeyboardMouse, keyboard);
-        InputIconServer.SetIconSet(InputIconServer.InputIconFamily.GenericGamepad, generic);
-        InputIconServer.SetIconSet(InputIconServer.InputIconFamily.Playstation, playstation);
-        Expect(changed.Count == 3 && changed[2] == InputIconServer.InputIconFamily.Playstation, "icon_set_changed on set_icon_set");
+        InputIconServer.IconThemeChangedEventHandler onChanged = family => changed.Add(family);
+        InputIconServer.IconThemeChanged += onChanged;
+        InputIconServer.SetIconTheme(InputIconServer.InputIconFamily.KeyboardMouse, keyboard);
+        InputIconServer.SetIconTheme(InputIconServer.InputIconFamily.GenericGamepad, generic);
+        InputIconServer.SetIconTheme(InputIconServer.InputIconFamily.Playstation, playstation);
+        Expect(changed.Count == 3 && changed[2] == InputIconServer.InputIconFamily.Playstation, "icon_theme_changed on set_icon_theme");
         playstation.SetJoyButtonIcon(JoyButton.Y, MakeIcon(45));
-        Expect(changed.Count == 4, "icon_set_changed when a set is edited");
-        InputIconServer.IconSetChanged -= onChanged;
+        Expect(changed.Count == 4, "icon_theme_changed when a set is edited");
+        InputIconServer.IconThemeChanged -= onChanged;
 
         const InputIconServer.InputIconFamily ps = InputIconServer.InputIconFamily.Playstation;
-        Expect(InputIconServer.GetIconSet(ps) == playstation, "get_icon_set");
+        Expect(InputIconServer.GetIconTheme(ps) == playstation, "get_icon_theme");
         Expect(InputIconServer.GetIcon(KeyEvent(Key.W)) == keyW, "keys use KEYBOARD_MOUSE");
         Expect(InputIconServer.GetEventFamily(KeyEvent(Key.W)) == InputIconServer.InputIconFamily.KeyboardMouse, "family of a key");
         Expect(InputIconServer.GetIcon(JoyButtonEvent(JoyButton.A), ps) == psA, "specific icon of the family");
@@ -194,16 +194,16 @@ public partial class Test : FeatureTest
         Expect(InputIconServer.GetFamilyForJoyName("057e-2009-Pro Controller") == InputIconServer.InputIconFamily.Nintendo, "browser Gamepad.id");
         Expect(InputIconServer.GetFamilyForJoyName("Some Pad") == InputIconServer.InputIconFamily.GenericGamepad, "unknown name");
 
-        InputIconServer.ResetIconSet(ps);
-        Expect(!InputIconServer.HasIconSetOverride(ps), "reset_icon_set drops the override");
-        Expect(InputIconServer.GetIconSet(ps) == null, "no project setting: no set");
+        InputIconServer.ResetIconTheme(ps);
+        Expect(!InputIconServer.HasIconThemeOverride(ps), "reset_icon_theme drops the override");
+        Expect(InputIconServer.GetIconTheme(ps) == null, "no project setting: no set");
     }
 
     private static void ResetServer()
     {
         for (int i = 0; i < (int)InputIconServer.InputIconFamily.Max; i++)
         {
-            InputIconServer.ResetIconSet((InputIconServer.InputIconFamily)i);
+            InputIconServer.ResetIconTheme((InputIconServer.InputIconFamily)i);
         }
         InputIconServer.GamepadFamily = InputIconServer.InputIconFamily.Auto;
     }
@@ -227,16 +227,16 @@ public partial class Test : FeatureTest
             Expect(ProjectSettings.HasSetting("input_devices/icons/" + familyName), $"project setting input_devices/icons/{familyName} exists");
         }
         ProjectSettings.SetSetting("input_devices/icons/xbox", ExampleIcons);
-        InputIconSet xbox = InputIconServer.GetIconSet(InputIconServer.InputIconFamily.Xbox);
+        InputIconTheme xbox = InputIconServer.GetIconTheme(InputIconServer.InputIconFamily.Xbox);
         Expect(xbox != null, "the set of the project setting is loaded");
-        Expect(!InputIconServer.HasIconSetOverride(InputIconServer.InputIconFamily.Xbox), "a project set is no override");
+        Expect(!InputIconServer.HasIconThemeOverride(InputIconServer.InputIconFamily.Xbox), "a project set is no override");
         Expect(xbox.GetKeyIcon(Key.Space) != null, "the set of the project setting has the example icons");
         ProjectSettings.SetSetting("input_devices/icons/xbox", "");
     }
 
     private void TestExampleResource()
     {
-        var icons = GD.Load<InputIconSet>(ExampleIcons);
+        var icons = GD.Load<InputIconTheme>(ExampleIcons);
         Expect(icons.GetKeyIcon(Key.Escape) != null, "the example set has an Escape icon");
         Expect(icons.GetMouseButtonIcon(MouseButton.Left) != null, "the example set has a left mouse button icon");
         Expect(icons.GetJoyButtonIcon(JoyButton.A) != null, "the example set has an A button icon");

@@ -38,7 +38,7 @@ func _run_tests() -> void:
 
 ## id (int, unique, required), name (not empty), rarity (enum), hp (0..100, default 10), code (pattern): items_schema.tres in code.
 func _item_schema() -> DataTableSchema:
-	var schema := DataTableSchema.create_from_dictionary({ "id": TYPE_INT, "name": TYPE_STRING, "rarity": TYPE_STRING, "hp": TYPE_INT, "code": TYPE_STRING })
+	var schema := DataTableSchema.create_from_data({ "id": TYPE_INT, "name": TYPE_STRING, "rarity": TYPE_STRING, "hp": TYPE_INT, "code": TYPE_STRING })
 	for field: DataTableColumn in schema.columns:
 		field.required = field.name == &"id"
 	schema.get_column("id").unique = true
@@ -242,7 +242,7 @@ func _test_options() -> void:
 	var records := []
 	for i in 1500:
 		records.append({ "id": "x" })
-	var ids := DataTableSchema.create_from_dictionary({ "id": TYPE_INT })
+	var ids := DataTableSchema.create_from_data({ "id": TYPE_INT })
 	expect_equal(ids.validate(records).get_issue_count(), 1000, "the default max_issues is 1000")
 	options.max_issues = -1
 	expect_equal(ids.validate(records, options).get_issue_count(), 1500, "max_issues = -1 keeps all issues")
@@ -251,9 +251,9 @@ func _test_options() -> void:
 func _test_json() -> void:
 	var text: String = FileAccess.get_file_as_string(RES + "items.json")
 	var data: Array = JSON.parse_string(text)
-	var schema := DataTableSchema.create_from_dictionary({ "id": TYPE_INT, "name": TYPE_STRING, "stats": { "atk": TYPE_INT }, "tags": [TYPE_STRING], "drops": [{ "item": TYPE_STRING, "count": TYPE_INT }] })
-	expect_equal(schema.columns.size(), 5, "create_from_dictionary() makes five fields")
-	expect(schema.get_column("id").required, "create_from_dictionary() fields are required")
+	var schema := DataTableSchema.create_from_data({ "id": TYPE_INT, "name": TYPE_STRING, "stats": { "atk": TYPE_INT }, "tags": [TYPE_STRING], "drops": [{ "item": TYPE_STRING, "count": TYPE_INT }] })
+	expect_equal(schema.columns.size(), 5, "create_from_data() makes five fields")
+	expect(schema.get_column("id").required, "create_from_data() fields are required")
 	expect_equal(schema.get_column("stats").type, TYPE_DICTIONARY, "a Dictionary value is a nested schema")
 	expect_equal(schema.get_column("tags").element_type, TYPE_STRING, "an Array of a type is a list")
 	expect(schema.get_column("drops").element_schema != null, "an Array of a Dictionary is a list of records")
@@ -276,7 +276,7 @@ func _test_ini() -> void:
 	var section := DataTableColumn.new()
 	section.name = &"section"
 	section.type = TYPE_DICTIONARY
-	section.schema = DataTableSchema.create_from_dictionary({ "hp": TYPE_INT, "name": TYPE_STRING })
+	section.schema = DataTableSchema.create_from_data({ "hp": TYPE_INT, "name": TYPE_STRING })
 	var schema := DataTableSchema.new()
 	schema.extra_columns = DataTableSchema.EXTRA_COLUMN_POLICY_MATCH_TEMPLATE
 	schema.extra_column_template = section
@@ -300,7 +300,7 @@ func _test_ini() -> void:
 func _test_xml() -> void:
 	var xml := XML.new()
 	xml.parse("<items><item id=\"1\"><name>Sword</name></item><item id=\"x\"/></items>")
-	var item := DataTableSchema.create_from_dictionary({ "id": TYPE_INT })
+	var item := DataTableSchema.create_from_data({ "id": TYPE_INT })
 	var item_name := DataTableColumn.new()
 	item_name.name = &"name"
 	item.add_column(item_name)
@@ -318,7 +318,7 @@ func _test_xml() -> void:
 
 func _test_nested_and_yaml() -> void:
 	var shape := { "name": TYPE_STRING, "pos": { "x": TYPE_INT }, "tags": [TYPE_STRING] }
-	var schema := DataTableSchema.create_from_dictionary(shape)
+	var schema := DataTableSchema.create_from_data(shape)
 	expect_equal(schema.get_column("pos").schema.get_column("x").type, TYPE_INT, "a nested field type")
 	expect(schema.validate({ "name": "a", "pos": { "x": 1 }, "tags": ["t"] }).is_valid(), "a valid nested Dictionary")
 	var bad := schema.validate({ "name": "a", "pos": { "x": "no" }, "tags": ["t", 2] })
@@ -327,7 +327,7 @@ func _test_nested_and_yaml() -> void:
 	schema.remove_column(0)
 	expect_equal(schema.find_column("name"), -1, "remove_column()")
 
-	var full := DataTableSchema.create_from_dictionary(shape)
+	var full := DataTableSchema.create_from_data(shape)
 	var yaml := YAML.new()
 	yaml.parse("name: Hero\npos:\n  x: 1\ntags:\n  - a\n  - b\n")
 	expect(yaml.validate(full).is_valid(), "a valid YAML document")
