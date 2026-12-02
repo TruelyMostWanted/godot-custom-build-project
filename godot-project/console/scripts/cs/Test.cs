@@ -112,6 +112,16 @@ public partial class Test : FeatureTest
         var join = Callable.From((string a, string b) => a + b);
         ExpectEqual(ConsoleServer.AddCommand("join", join), Error.Ok, "add_command with a lambda");
         ExpectEqual((string)ConsoleServer.Execute("join 1 2").Value, "12", "lambda tokens are Strings");
+        // A Callable.From delegate reports no parameter types: typed parameters come from the parameters override.
+        var add = Callable.From((int a, int b) => a + b);
+        var addParameters = new Godot.Collections.Array
+        {
+            new Godot.Collections.Dictionary { { "name", "a" }, { "type", (int)Variant.Type.Int } },
+            new Godot.Collections.Dictionary { { "name", "b" }, { "type", (int)Variant.Type.Int } },
+        };
+        ExpectEqual(ConsoleServer.AddCommand("add", add, "Add", 0, addParameters), Error.Ok, "add_command with a typed delegate and parameters");
+        ExpectEqual((int)ConsoleServer.Execute("add 2 3").Value, 5, "a typed delegate gets ints through parameters");
+        ConsoleServer.RemoveCommand("add");
         ConsoleServer.RemoveCommand("move");
         ConsoleServer.RemoveCommand("join");
     }
