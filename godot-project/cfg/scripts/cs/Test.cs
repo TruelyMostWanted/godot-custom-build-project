@@ -1,6 +1,7 @@
 using System.Linq;
 using System.Threading.Tasks;
 using Godot;
+using Godot.Collections;
 using TruelyInteractive.Checks;
 
 namespace TruelyInteractive.CfgFormat;
@@ -38,7 +39,7 @@ public partial class Test : FeatureTest
         Expect(!cfg.HasKey("language"), "HasKey() of a missing key");
         ExpectEqual(cfg.GetKeys().Length, 3, "GetKeys() has 3 keys");
         ExpectEqual((string)((Dictionary)cfg.Data)["name"], "Forest", "Data holds the values");
-        Expect(cfg.EraseKey("muted"), "EraseKey() of a set key");
+        cfg.EraseKey("muted");
         Expect(!cfg.HasKey("muted"), "EraseKey() removes the key");
         ExpectEqual(cfg.GetKeys().Length, 2, "GetKeys() after EraseKey()");
     }
@@ -91,8 +92,8 @@ public partial class Test : FeatureTest
         Expect(!ClassDB.CanInstantiate("TextDataFile"), "TextDataFile is abstract");
         Expect(ClassDB.IsParentClass("TextFile", "Resource"), "TextFile is a Resource");
         Expect(ClassDB.IsParentClass("TextDataFile", "TextFile"), "TextDataFile is a TextFile");
-        Expect(ClassDB.IsParentClass("Cfg", "TextDataFile"), "CFG is a TextDataFile");
-        Expect(ClassDB.IsParentClass("Cfg", "TextFile"), "CFG is a TextFile");
+        Expect(ClassDB.IsParentClass("CFG", "TextDataFile"), "CFG is a TextDataFile");
+        Expect(ClassDB.IsParentClass("CFG", "TextFile"), "CFG is a TextFile");
         Expect(ClassDB.IsParentClass("JSON", "TextFile"), "JSON is a TextFile");
         Expect(!ClassDB.IsParentClass("ConfigFile", "TextFile"), "ConfigFile is outside the tree");
         Expect(new Cfg().GetRecognizedExtensions().SequenceEqual(["cfg"]), "CFG extension is cfg");

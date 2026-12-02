@@ -24,7 +24,7 @@ func _ready() -> void:
 	ResourceSaver.save(sword, "user://sword.ini")
 	var loaded := load("user://sword.ini") as Item
 	var text := INI.serialize(sword)
-	var copy := INI.deserialize(text) as Item
+	var copy := INI.deserialize(text, &"Item") as Item
 	print(loaded.name, " ", copy.name)
 	print(text)
 	get_tree().quit()

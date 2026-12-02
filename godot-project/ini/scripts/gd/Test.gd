@@ -45,7 +45,7 @@ func _test_data_file() -> void:
 	expect_equal(settings.get_value("audio", "missing", 7), 7, "get_value() returns the default of a missing key")
 	var extensions: PackedStringArray = ResourceLoader.get_recognized_extensions_for_type("INI")
 	expect(extensions.has("ini"), "INI loads .ini files")
-	expect(extensions.has("cfg"), "INI also loads .cfg files (#392)")
+	expect(not extensions.has("cfg"), "INI does not load .cfg files, CFG owns them")
 
 
 func _test_parse() -> void:
@@ -165,8 +165,10 @@ func _test_value_styles() -> void:
 
 func _test_serialize() -> void:
 	var sword := _make_sword()
-	var text: String = INI.serialize(sword)
-	expect_equal(text, ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_INI), "serialize() is ResourceTextSerializer.serialize(FORMAT_INI)")
+	var meta := SerializerOptions.new()
+	meta.include_metadata = true
+	var text: String = INI.serialize(sword, meta)
+	expect_equal(text, ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_INI, meta), "serialize() is ResourceTextSerializer.serialize(FORMAT_INI)")
 	expect(text.begins_with("[root]\n$type=\"Item\"\n$format_version=1\n"), "serialize(): section [root] and $type first")
 	var copy := INI.deserialize(text) as Item
 	expect_equal(copy.code, "007", "deserialize() restores the resource")
@@ -186,7 +188,7 @@ func _test_serialize() -> void:
 	expect(plain_text.contains("\nname=Sword\n"), "Plain style: name=Sword")
 	expect(plain_text.contains("\noffset=0.5, -2.0\n"), "Plain style: offset=0.5, -2.0")
 	expect(plain_text.contains("\ncode=\"007\"\n"), "Plain style keeps a string that looks like a number quoted")
-	var from_plain := INI.deserialize(plain_text, &"", null, plain_ini) as Item
+	var from_plain := INI.deserialize(plain_text, &"Item", null, plain_ini) as Item
 	expect_equal(from_plain.code, "007", "deserialize() of the Plain style")
 
 

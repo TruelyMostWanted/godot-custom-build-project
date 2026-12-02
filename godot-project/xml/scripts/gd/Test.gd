@@ -169,14 +169,15 @@ func _test_serialize() -> void:
 	options = SerializerOptions.new()
 	options.include_metadata = false
 	var bare: String = XML.serialize(sword, options, bare_xml_format)
-	expect(bare.begins_with("<resource format_version=\"1\">"), "no declaration and no type")
+	expect(bare.begins_with("<resource>"), "no declaration, no type and no format_version")
 	var hinted := XML.deserialize(bare, &"Item") as Item
 	expect_equal(hinted.code, "007", "deserialize() with a type hint")
 
 	var path := ROOT + "sword.xml"
 	expect_equal(ResourceSaver.save(sword, path), OK, "ResourceSaver.save() to .xml")
-	var loaded := ResourceLoader.load(path, "Item", ResourceLoader.CACHE_MODE_IGNORE) as Item
-	expect_equal(loaded.code, "007", "an .xml without a marker loads with the type hint")
+	expect_equal(ResourceLoader.get_resource_type(path), "Resource", "get_resource_type() reads the type (native base of Item)")
+	var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as Item
+	expect_equal(loaded.code, "007", "an .xml with a type loads as its class")
 
 
 func _test_writer() -> void:

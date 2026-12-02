@@ -167,7 +167,7 @@ public partial class Test : FeatureTest
             string path = Root + "inventory." + extension;
             ResourceTextSerializer.Format format = ResourceTextSerializer.GetFormatFromExtension(extension);
             ExpectEqual(ResourceSaver.Save(inventory, path), Error.Ok, $".{extension}: ResourceSaver.Save()");
-            string text = ResourceTextSerializer.Serialize(inventory, format);
+            string text = ResourceTextSerializer.Serialize(inventory, format, MetaOptions());
             ExpectEqual(FileAccess.GetFileAsString(path), text, $".{extension}: the file text is Serialize()");
             Resource loaded = ResourceLoader.Load(path, "Inventory", ResourceLoader.CacheMode.Ignore);
             ExpectInventory(loaded, "." + extension);

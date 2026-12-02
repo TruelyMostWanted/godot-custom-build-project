@@ -120,7 +120,7 @@ func _test_files() -> void:
 		var path := ROOT + "inventory." + extension
 		var format: int = ResourceTextSerializer.get_format_from_extension(extension)
 		expect_equal(ResourceSaver.save(inventory, path), OK, ".%s: ResourceSaver.save()" % extension)
-		var text: String = ResourceTextSerializer.serialize(inventory, format)
+		var text: String = ResourceTextSerializer.serialize(inventory, format, _with_metadata())
 		expect_equal(FileAccess.get_file_as_string(path), text, ".%s: the file text is serialize()" % extension)
 		var loaded: Resource = ResourceLoader.load(path, "Inventory", ResourceLoader.CACHE_MODE_IGNORE)
 		_expect_inventory(loaded, "." + extension)

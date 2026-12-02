@@ -62,7 +62,7 @@ public partial class Test : FeatureTest
         ExpectEqual((int)settings.GetValue("audio", "missing", 7), 7, "GetValue() returns the default of a missing key");
         string[] extensions = ResourceLoader.GetRecognizedExtensionsForType("INI");
         Expect(extensions.Contains("ini"), "Ini loads .ini files");
-        Expect(extensions.Contains("cfg"), "Ini also loads .cfg files (#392)");
+        Expect(!extensions.Contains("cfg"), "Ini does not load .cfg files, CFG owns them");
     }
 
     private void TestParse()
@@ -194,8 +194,8 @@ public partial class Test : FeatureTest
     private void TestSerialize()
     {
         Resource sword = MakeSword();
-        string text = Ini.Serialize(sword);
-        ExpectEqual(text, ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Ini), "Serialize() is ResourceTextSerializer.Serialize(Ini)");
+        string text = Ini.Serialize(sword, new SerializerOptions { IncludeMetadata = true });
+        ExpectEqual(text, ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Ini, new SerializerOptions { IncludeMetadata = true }), "Serialize() is ResourceTextSerializer.Serialize(Ini)");
         Expect(text.StartsWith("[root]\n$type=\"Item\"\n$format_version=1\n"), "Serialize(): section [root] and $type first");
         Resource copy = Ini.Deserialize(text);
         ExpectEqual((string)copy.Get("code"), "007", "Deserialize() restores the resource");
@@ -215,7 +215,7 @@ public partial class Test : FeatureTest
         Expect(plainText.Contains("\nname=Sword\n"), "Plain style: name=Sword");
         Expect(plainText.Contains("\noffset=0.5, -2.0\n"), "Plain style: offset=0.5, -2.0");
         Expect(plainText.Contains("\ncode=\"007\"\n"), "Plain style keeps a string that looks like a number quoted");
-        Resource fromPlain = Ini.Deserialize(plainText, "", null, plainIni);
+        Resource fromPlain = Ini.Deserialize(plainText, "Item", null, plainIni);
         ExpectEqual((string)fromPlain.Get("code"), "007", "Deserialize() of the Plain style");
     }
 

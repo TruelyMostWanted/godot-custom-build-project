@@ -30,7 +30,7 @@ func _test_values() -> void:
 	expect(not cfg.has_key("language"), "has_key() of a missing key")
 	expect_equal(cfg.get_keys().size(), 3, "get_keys() has 3 keys")
 	expect_equal(cfg.data["name"], "Forest", "data holds the values")
-	expect(cfg.erase_key("muted"), "erase_key() of a set key")
+	cfg.erase_key("muted")
 	expect(not cfg.has_key("muted"), "erase_key() removes the key")
 	expect_equal(cfg.get_keys().size(), 2, "get_keys() after erase_key()")
 

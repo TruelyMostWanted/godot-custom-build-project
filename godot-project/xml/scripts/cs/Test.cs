@@ -188,14 +188,15 @@ public partial class Test : FeatureTest
         var bareXmlFormat = new Xml { Declaration = false };
         options = new SerializerOptions { IncludeMetadata = false };
         string bare = Xml.Serialize(sword, options, bareXmlFormat);
-        Expect(bare.StartsWith("<resource format_version=\"1\">"), "no declaration and no type");
+        Expect(bare.StartsWith("<resource>"), "no declaration, no type and no format_version");
         Resource hinted = Xml.Deserialize(bare, "Item");
         ExpectEqual((string)hinted.Get("code"), "007", "Deserialize() with a type hint");
 
         string path = Root + "sword.xml";
         ExpectEqual(ResourceSaver.Save(sword, path), Error.Ok, "ResourceSaver.Save() to .xml");
-        Resource loaded = ResourceLoader.Load(path, "Item", ResourceLoader.CacheMode.Ignore);
-        ExpectEqual((string)loaded.Get("code"), "007", "an .xml without a marker loads with the type hint");
+        ExpectEqual(ResourceLoader.GetResourceType(path), "Resource", "GetResourceType() reads the type (native base of Item)");
+        Resource loaded = ResourceLoader.Load(path, "", ResourceLoader.CacheMode.Ignore);
+        ExpectEqual((string)loaded.Get("code"), "007", "an .xml with a type loads as its class");
     }
 
     private void TestWriter()

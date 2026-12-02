@@ -29,7 +29,7 @@ func _ready() -> void:
 	print("Loaded: ", loaded.name)
 
 	var text := ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_YAML)
-	var copy := ResourceTextSerializer.deserialize(text, ResourceTextSerializer.FORMAT_YAML) as Item
+	var copy := ResourceTextSerializer.deserialize(text, ResourceTextSerializer.FORMAT_YAML, &"Item") as Item
 	print("Copy: ", copy.name)
 
 	var path := "user://sword.yml"
