@@ -1,5 +1,5 @@
 extends FeatureTest
-## Full API test of the command server (Command, Commands, CommandServer, CommandResult). Same tests as scripts/cs/Test.cs.
+## Full API test of the command server (Command, Commands, CommandServer, CommandResult, CheatCode, CheatStep). Same tests as scripts/cs/Test.cs.
 ## Prints no expected ERROR or WARNING: duplicate names and short value collisions are covered by the unit tests.
 
 const RECORD: StringName = &"commands_test/record"
@@ -28,6 +28,7 @@ func _run_tests() -> void:
 	_test_measure()
 	_test_command_line()
 	_test_command_console()
+	_test_cheat_codes()
 	_teardown()
 
 
@@ -350,3 +351,209 @@ func _test_command_console() -> void:
 	expect(console.touch_open_enabled, "touch_open_enabled default")
 	expect(console.submit("/item add torch 2").ok, "submit() runs a command line")
 	console.free()
+
+
+var _matched: Array = []
+
+
+func _on_cheat_code_matched(code: CheatCode, result: CommandResult) -> void:
+	_matched.append([code.name, result.error])
+
+
+func _key_event(keycode: Key, pressed: bool, ctrl: bool) -> InputEventKey:
+	var event: InputEventKey = InputEventKey.new()
+	event.keycode = keycode
+	event.pressed = pressed
+	event.ctrl_pressed = ctrl
+	return event
+
+
+# Synthetic input: a new event per call, delivered to the window right away.
+func _send(event: InputEvent) -> void:
+	Input.parse_input_event(event)
+	Input.flush_buffered_events()
+
+
+func _type(text: String, ctrl: bool = false) -> void:
+	for character: String in text:
+		var keycode: Key = OS.find_keycode_from_string(character)
+		_send(_key_event(keycode, true, ctrl))
+		_send(_key_event(keycode, false, ctrl))
+
+
+func _cheat_code(code_name: String, command_line: String) -> CheatCode:
+	var code: CheatCode = CheatCode.new()
+	code.name = code_name
+	code.fill_keys_from_name()
+	code.command_line = command_line
+	return code
+
+
+func _key_step(keycode: Key) -> CheatStep:
+	var step: CheatStep = CheatStep.new()
+	var key: InputEventKey = InputEventKey.new()
+	key.keycode = keycode
+	step.key = key
+	return step
+
+
+func _test_cheat_codes() -> void:
+	get_viewport().gui_release_focus()
+	CommandServer.cheat_code_matched.connect(_on_cheat_code_matched)
+
+	var defaults: CheatCode = CheatCode.new()
+	expect_equal(defaults.step_time, 1.0, "step_time defaults to 1 s")
+	expect(not defaults.once, "once defaults to false")
+	expect(defaults.hold == null, "hold defaults to null")
+	expect_equal(defaults.steps.size(), 0, "steps default to empty")
+	defaults.name = "Ab1"
+	defaults.fill_keys_from_name()
+	expect_equal(defaults.steps.size(), 3, "fill_keys_from_name makes one step per character")
+	expect_equal(defaults.steps[0].key.keycode, KEY_A, "a lowercase letter becomes its key")
+	expect_equal(defaults.steps[2].key.keycode, KEY_1, "a digit becomes its key")
+	expect(defaults.steps[0].matches(_key_event(KEY_A, true, false)), "CheatStep.matches compares the key")
+	expect(not defaults.steps[0].matches(_key_event(KEY_A, true, true)), "CheatStep.matches compares the modifiers")
+
+	# The guide example: hold Ctrl and type the name; the API command runs even while CHEAT is off.
+	var triblade: CheatCode = _cheat_code("TRIBLADE", "/cheats enable")
+	triblade.hold = _key_step(KEY_CTRL)
+	CommandServer.add_cheat_code(triblade)
+	expect(CommandServer.get_cheat_codes().has(triblade), "get_cheat_codes lists an added code")
+	_calls.clear()
+	_type("TRIBLADE")
+	expect_equal(_matched.size(), 0, "without the hold key nothing matches")
+	_send(_key_event(KEY_CTRL, true, true))
+	_type("TRIBLADE", true)
+	_send(_key_event(KEY_CTRL, false, false))
+	expect_equal(_matched, [["TRIBLADE", OK]], "holding Ctrl and typing the name matches")
+	expect_equal(_calls.size(), 1, "the command line ran once")
+	_matched.clear()
+	_send(_key_event(KEY_CTRL, true, true))
+	_type("TRI", true)
+	_send(_key_event(KEY_CTRL, false, false))
+	_send(_key_event(KEY_CTRL, true, true))
+	_type("BLADE", true)
+	_send(_key_event(KEY_CTRL, false, false))
+	expect_equal(_matched.size(), 0, "releasing the hold key starts over")
+	CommandServer.remove_cheat_code(triblade)
+	expect(not CommandServer.get_cheat_codes().has(triblade), "remove_cheat_code removes it")
+
+	# Kinds: a CHEAT command line needs its bit.
+	var god: CheatCode = _cheat_code("IDDQD", "/god")
+	CommandServer.add_cheat_code(god)
+	_type("IDDQD")
+	expect_equal(_matched, [["IDDQD", ERR_UNAUTHORIZED]], "a CHEAT command is refused while CHEAT is off")
+	CommandServer.enabled_kinds = CommandServer.enabled_kinds | Command.KIND_CHEAT
+	_matched.clear()
+	_type("IDDQD")
+	expect_equal(_matched, [["IDDQD", OK]], "a CHEAT command runs with its bit")
+	_matched.clear()
+	_type("IDXDQD")
+	expect_equal(_matched.size(), 0, "a wrong key starts over")
+	_type("IIDDQD")
+	expect_equal(_matched.size(), 1, "a wrong key that is the first step starts again")
+	_matched.clear()
+
+	# step_time: a longer pause starts over.
+	god.step_time = 0.05
+	_type("IDD")
+	# Real time: the game clock of a headless run is not the wall clock the matcher uses.
+	OS.delay_msec(120)
+	_type("QD")
+	expect_equal(_matched.size(), 0, "a pause longer than step_time starts over")
+	_matched.clear()
+	god.step_time = 1.0
+
+	# Focus: a focused LineEdit keeps its keys.
+	var field: LineEdit = LineEdit.new()
+	add_child(field)
+	field.grab_focus()
+	_type("IDDQD")
+	expect_equal(_matched.size(), 0, "a focused LineEdit skips cheat codes")
+	field.release_focus()
+	_type("IDDQD")
+	expect_equal(_matched.size(), 1, "without focus the code matches again")
+	field.free()
+	_matched.clear()
+
+	# An open console skips cheat codes too.
+	var console: CommandConsole = CommandConsole.new()
+	add_child(console)
+	console.open()
+	get_viewport().gui_release_focus()
+	_type("IDDQD")
+	expect_equal(_matched.size(), 0, "an open CommandConsole skips cheat codes")
+	console.free()
+	CommandServer.remove_cheat_code(god)
+
+	# once, and the kinds of one step as alternatives.
+	var pad: CheatCode = CheatCode.new()
+	pad.name = "pad"
+	pad.once = true
+	pad.command_line = "/reload"
+	var up: CheatStep = _key_step(KEY_UP)
+	var pad_up: InputEventJoypadButton = InputEventJoypadButton.new()
+	pad_up.button_index = JOY_BUTTON_DPAD_UP
+	up.joypad_button = pad_up
+	var fire: CheatStep = CheatStep.new()
+	var click: InputEventMouseButton = InputEventMouseButton.new()
+	click.button_index = MOUSE_BUTTON_LEFT
+	fire.mouse_button = click
+	pad.steps = [up, up, fire]
+	CommandServer.add_cheat_code(pad)
+	_send(_key_event(KEY_UP, true, false))
+	_send(_key_event(KEY_UP, false, false))
+	var button: InputEventJoypadButton = InputEventJoypadButton.new()
+	button.button_index = JOY_BUTTON_DPAD_UP
+	button.pressed = true
+	_send(button)
+	_send(_mouse_press())
+	expect_equal(_matched, [["pad", OK]], "keyboard, gamepad and mouse mix in one run")
+	_send(_key_event(KEY_UP, true, false))
+	_send(_key_event(KEY_UP, true, false))
+	_send(_mouse_press())
+	expect_equal(_matched.size(), 1, "a once code matches only once")
+	CommandServer.remove_cheat_code(pad)
+	_matched.clear()
+
+	_measure_cheat_input()
+	CommandServer.cheat_code_matched.disconnect(_on_cheat_code_matched)
+	CommandServer.enabled_kinds = Command.KIND_CHAT | Command.KIND_GAMEPLAY | Command.KIND_DEBUG
+
+
+func _mouse_press() -> InputEventMouseButton:
+	var mouse: InputEventMouseButton = InputEventMouseButton.new()
+	mouse.button_index = MOUSE_BUTTON_LEFT
+	mouse.pressed = true
+	return mouse
+
+
+# The cost of the matcher: the same events with 0 and 50 codes, the difference is the cheat code part.
+func _measure_cheat_input() -> void:
+	var codes: Array[CheatCode] = []
+	var unused_us: Array[float] = []
+	var advancing_us: Array[float] = []
+	for count: int in [0, 50]:
+		for i: int in count:
+			var code: CheatCode = _cheat_code("ABCD", "")
+			code.name = "bench%d" % i
+			codes.append(code)
+			CommandServer.add_cheat_code(code)
+		unused_us.append(_time_key(KEY_F12))
+		advancing_us.append(_time_key(KEY_A))
+	for code: CheatCode in codes:
+		CommandServer.remove_cheat_code(code)
+	print("cheat input, event no code uses: 0 codes ", snappedf(unused_us[0], 0.01), " us, 50 codes ", snappedf(unused_us[1], 0.01), " us (expected < +0.1 us)")
+	print("cheat input, event that advances 50 codes: ", snappedf(advancing_us[1], 0.01), " us, without codes ", snappedf(advancing_us[0], 0.01), " us (expected < +1 us)")
+	expect(unused_us[1] - unused_us[0] < 1.0, "an unused event costs less than 1 us more with 50 codes")
+
+
+func _time_key(keycode: Key) -> float:
+	var events: Array[InputEventKey] = []
+	for i: int in BENCH_COUNT:
+		events.append(_key_event(keycode, true, false))
+	var start: int = Time.get_ticks_usec()
+	for event: InputEventKey in events:
+		Input.parse_input_event(event)
+		Input.flush_buffered_events()
+	return float(Time.get_ticks_usec() - start) / BENCH_COUNT

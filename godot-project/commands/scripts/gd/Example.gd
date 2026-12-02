@@ -45,6 +45,33 @@ func _ready() -> void:
 	console.open()
 	console.submit("/help item")
 	print("console open: ", console.is_open())
+	console.close()
+
+	var cheats_enable: Command = Command.new()
+	cheats_enable.domain = "cheats"
+	cheats_enable.subcommand = "enable"
+	cheats_enable.kind = Command.KIND_API
+	cheats_enable.call_name = &"commands_example/cheats_enable"
+	var cheat_commands: Commands = Commands.new()
+	cheat_commands.entries = [cheats_enable]
+	CallableServer.register_callable(&"commands_example/cheats_enable", enable_cheats)
+	CommandServer.add_commands(cheat_commands)
+
+	var code: CheatCode = CheatCode.new()
+	code.name = "TRIBLADE2002"
+	code.fill_keys_from_name()
+	var hold: CheatStep = CheatStep.new()
+	var ctrl: InputEventKey = InputEventKey.new()
+	ctrl.keycode = KEY_CTRL
+	hold.key = ctrl
+	code.hold = hold
+	code.command_line = "/cheats enable"
+	CommandServer.cheat_code_matched.connect(_on_cheat_code_matched)
+	CommandServer.add_cheat_code(code)
+	type_while_holding_ctrl(code.name)
+	print("cheats enabled: ", CommandServer.enabled_kinds & Command.KIND_CHEAT != 0)
+	CommandServer.remove_cheat_code(code)
+	CommandServer.remove_commands(cheat_commands)
 
 	CommandServer.remove_commands(commands)
 	TextInsertionServer.unregister_provider(&"self")
@@ -70,3 +97,33 @@ func add_item(args: Dictionary) -> String:
 
 func set_slot(args: Dictionary) -> String:
 	return "slot %d: %d x %s of inventory %d" % [args.Slot, args.ItemAmount, args.ItemName, args.TargetInventory]
+
+
+func enable_cheats(_args: Dictionary) -> String:
+	CommandServer.enabled_kinds = CommandServer.enabled_kinds | Command.KIND_CHEAT
+	return "cheats enabled"
+
+
+func _on_cheat_code_matched(code: CheatCode, result: CommandResult) -> void:
+	print("cheat code ", code.name, ": ", result.value)
+
+
+# Plays the player: hold Ctrl and type the text, one new event per press.
+func type_while_holding_ctrl(text: String) -> void:
+	get_viewport().gui_release_focus()
+	Input.parse_input_event(_key(KEY_CTRL, true))
+	for character: String in text:
+		Input.parse_input_event(_key(OS.find_keycode_from_string(character), true))
+		Input.flush_buffered_events()
+		Input.parse_input_event(_key(OS.find_keycode_from_string(character), false))
+		Input.flush_buffered_events()
+	Input.parse_input_event(_key(KEY_CTRL, false))
+	Input.flush_buffered_events()
+
+
+func _key(keycode: Key, pressed: bool) -> InputEventKey:
+	var event: InputEventKey = InputEventKey.new()
+	event.keycode = keycode
+	event.pressed = pressed
+	event.ctrl_pressed = pressed or keycode != KEY_CTRL
+	return event

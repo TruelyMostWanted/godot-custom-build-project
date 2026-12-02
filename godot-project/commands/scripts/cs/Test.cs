@@ -7,7 +7,7 @@ using TruelyInteractive.Checks;
 namespace TruelyInteractive.CommandsGuide;
 
 /// <summary>
-/// Full API test of the command server (Command, Commands, CommandServer, CommandResult). Same tests as scripts/gd/Test.gd.
+/// Full API test of the command server (Command, Commands, CommandServer, CommandResult, CheatCode, CheatStep). Same tests as scripts/gd/Test.gd.
 /// Prints no expected ERROR or WARNING: duplicate names and short value collisions are covered by the unit tests.
 /// </summary>
 public partial class Test : FeatureTest
@@ -39,6 +39,7 @@ public partial class Test : FeatureTest
         TestMeasure();
         TestCommandLine();
         TestCommandConsole();
+        TestCheatCodes();
         Teardown();
         return Task.CompletedTask;
     }
@@ -399,5 +400,233 @@ public partial class Test : FeatureTest
         Expect(console.TouchOpenEnabled, "TouchOpenEnabled default");
         Expect(console.Submit("/item add torch 2").Ok, "Submit() runs a command line");
         console.Free();
+    }
+
+    private readonly List<(string Name, Error Error)> _matched = new();
+
+    private void OnCheatCodeMatched(CheatCode code, CommandResult result)
+    {
+        _matched.Add((code.Name, result.Error));
+    }
+
+    private static InputEventKey KeyEvent(Key keycode, bool pressed, bool ctrl)
+    {
+        var inputEvent = new InputEventKey();
+        inputEvent.Keycode = keycode;
+        inputEvent.Pressed = pressed;
+        inputEvent.CtrlPressed = ctrl;
+        return inputEvent;
+    }
+
+    // Synthetic input: a new event per call, delivered to the window right away.
+    private static void Send(InputEvent inputEvent)
+    {
+        Input.ParseInputEvent(inputEvent);
+        Input.FlushBufferedEvents();
+    }
+
+    private static void TypeText(string text, bool ctrl = false)
+    {
+        foreach (char character in text)
+        {
+            Key keycode = OS.FindKeycodeFromString(character.ToString());
+            Send(KeyEvent(keycode, true, ctrl));
+            Send(KeyEvent(keycode, false, ctrl));
+        }
+    }
+
+    private static CheatCode MakeCheatCode(string codeName, string commandLine)
+    {
+        var code = new CheatCode();
+        code.Name = codeName;
+        code.FillKeysFromName();
+        code.CommandLine = commandLine;
+        return code;
+    }
+
+    private static CheatStep KeyStep(Key keycode)
+    {
+        var step = new CheatStep();
+        var key = new InputEventKey();
+        key.Keycode = keycode;
+        step.Key = key;
+        return step;
+    }
+
+    private static InputEventMouseButton MousePress()
+    {
+        var mouse = new InputEventMouseButton();
+        mouse.ButtonIndex = MouseButton.Left;
+        mouse.Pressed = true;
+        return mouse;
+    }
+
+    private void TestCheatCodes()
+    {
+        GetViewport().GuiReleaseFocus();
+        CommandServer.CheatCodeMatched += OnCheatCodeMatched;
+
+        var defaults = new CheatCode();
+        ExpectEqual(defaults.StepTime, 1.0, "StepTime defaults to 1 s");
+        Expect(!defaults.Once, "Once defaults to false");
+        Expect(defaults.Hold == null, "Hold defaults to null");
+        ExpectEqual(defaults.Steps.Count, 0, "Steps default to empty");
+        defaults.Name = "Ab1";
+        defaults.FillKeysFromName();
+        ExpectEqual(defaults.Steps.Count, 3, "FillKeysFromName makes one step per character");
+        ExpectEqual(defaults.Steps[0].Key.Keycode, Key.A, "a lowercase letter becomes its key");
+        ExpectEqual(defaults.Steps[2].Key.Keycode, Key.Key1, "a digit becomes its key");
+        Expect(defaults.Steps[0].Matches(KeyEvent(Key.A, true, false)), "CheatStep.Matches compares the key");
+        Expect(!defaults.Steps[0].Matches(KeyEvent(Key.A, true, true)), "CheatStep.Matches compares the modifiers");
+
+        // The guide example: hold Ctrl and type the name; the API command runs even while Cheat is off.
+        CheatCode triblade = MakeCheatCode("TRIBLADE", "/cheats enable");
+        triblade.Hold = KeyStep(Key.Ctrl);
+        CommandServer.AddCheatCode(triblade);
+        Expect(CommandServer.GetCheatCodes().Contains(triblade), "GetCheatCodes lists an added code");
+        _calls.Clear();
+        TypeText("TRIBLADE");
+        ExpectEqual(_matched.Count, 0, "without the hold key nothing matches");
+        Send(KeyEvent(Key.Ctrl, true, true));
+        TypeText("TRIBLADE", true);
+        Send(KeyEvent(Key.Ctrl, false, false));
+        ExpectEqual(_matched.Count, 1, "holding Ctrl and typing the name matches");
+        ExpectEqual(_matched.Count > 0 ? _matched[0] : default, ("TRIBLADE", Error.Ok), "the signal reports the code and the result");
+        ExpectEqual(_calls.Count, 1, "the command line ran once");
+        _matched.Clear();
+        Send(KeyEvent(Key.Ctrl, true, true));
+        TypeText("TRI", true);
+        Send(KeyEvent(Key.Ctrl, false, false));
+        Send(KeyEvent(Key.Ctrl, true, true));
+        TypeText("BLADE", true);
+        Send(KeyEvent(Key.Ctrl, false, false));
+        ExpectEqual(_matched.Count, 0, "releasing the hold key starts over");
+        CommandServer.RemoveCheatCode(triblade);
+        Expect(!CommandServer.GetCheatCodes().Contains(triblade), "RemoveCheatCode removes it");
+
+        // Kinds: a Cheat command line needs its bit.
+        CheatCode god = MakeCheatCode("IDDQD", "/god");
+        CommandServer.AddCheatCode(god);
+        TypeText("IDDQD");
+        ExpectEqual(_matched.Count > 0 ? _matched[0] : default, ("IDDQD", Error.Unauthorized), "a Cheat command is refused while Cheat is off");
+        CommandServer.EnabledKinds |= Command.CommandKind.Cheat;
+        _matched.Clear();
+        TypeText("IDDQD");
+        ExpectEqual(_matched.Count > 0 ? _matched[0] : default, ("IDDQD", Error.Ok), "a Cheat command runs with its bit");
+        _matched.Clear();
+        TypeText("IDXDQD");
+        ExpectEqual(_matched.Count, 0, "a wrong key starts over");
+        TypeText("IIDDQD");
+        ExpectEqual(_matched.Count, 1, "a wrong key that is the first step starts again");
+        _matched.Clear();
+
+        // StepTime: a longer pause starts over.
+        god.StepTime = 0.05;
+        TypeText("IDD");
+        // Real time: the game clock of a headless run is not the wall clock the matcher uses.
+        OS.DelayMsec(120);
+        TypeText("QD");
+        ExpectEqual(_matched.Count, 0, "a pause longer than StepTime starts over");
+        _matched.Clear();
+        god.StepTime = 1.0;
+
+        // Focus: a focused LineEdit keeps its keys.
+        var field = new LineEdit();
+        AddChild(field);
+        field.GrabFocus();
+        TypeText("IDDQD");
+        ExpectEqual(_matched.Count, 0, "a focused LineEdit skips cheat codes");
+        field.ReleaseFocus();
+        TypeText("IDDQD");
+        ExpectEqual(_matched.Count, 1, "without focus the code matches again");
+        field.Free();
+        _matched.Clear();
+
+        // An open console skips cheat codes too.
+        var console = new CommandConsole();
+        AddChild(console);
+        console.Open();
+        GetViewport().GuiReleaseFocus();
+        TypeText("IDDQD");
+        ExpectEqual(_matched.Count, 0, "an open CommandConsole skips cheat codes");
+        console.Free();
+        CommandServer.RemoveCheatCode(god);
+
+        // Once, and the kinds of one step as alternatives.
+        var pad = new CheatCode();
+        pad.Name = "pad";
+        pad.Once = true;
+        pad.CommandLine = "/reload";
+        CheatStep up = KeyStep(Key.Up);
+        var padUp = new InputEventJoypadButton();
+        padUp.ButtonIndex = JoyButton.DpadUp;
+        up.JoypadButton = padUp;
+        var fire = new CheatStep();
+        var click = new InputEventMouseButton();
+        click.ButtonIndex = MouseButton.Left;
+        fire.MouseButton = click;
+        pad.Steps = new Array<CheatStep> { up, up, fire };
+        CommandServer.AddCheatCode(pad);
+        Send(KeyEvent(Key.Up, true, false));
+        Send(KeyEvent(Key.Up, false, false));
+        var button = new InputEventJoypadButton();
+        button.ButtonIndex = JoyButton.DpadUp;
+        button.Pressed = true;
+        Send(button);
+        Send(MousePress());
+        ExpectEqual(_matched.Count > 0 ? _matched[0] : default, ("pad", Error.Ok), "keyboard, gamepad and mouse mix in one run");
+        Send(KeyEvent(Key.Up, true, false));
+        Send(KeyEvent(Key.Up, true, false));
+        Send(MousePress());
+        ExpectEqual(_matched.Count, 1, "a once code matches only once");
+        CommandServer.RemoveCheatCode(pad);
+        _matched.Clear();
+
+        MeasureCheatInput();
+        CommandServer.CheatCodeMatched -= OnCheatCodeMatched;
+        CommandServer.EnabledKinds = (Command.CommandKind)DefaultKinds;
+    }
+
+    // The cost of the matcher: the same events with 0 and 50 codes, the difference is the cheat code part.
+    private void MeasureCheatInput()
+    {
+        var codes = new List<CheatCode>();
+        var unusedUs = new List<double>();
+        var advancingUs = new List<double>();
+        foreach (int count in new[] { 0, 50 })
+        {
+            for (int i = 0; i < count; i++)
+            {
+                CheatCode code = MakeCheatCode("ABCD", "");
+                code.Name = $"bench{i}";
+                codes.Add(code);
+                CommandServer.AddCheatCode(code);
+            }
+            unusedUs.Add(TimeKey(Key.F12));
+            advancingUs.Add(TimeKey(Key.A));
+        }
+        foreach (CheatCode code in codes)
+        {
+            CommandServer.RemoveCheatCode(code);
+        }
+        GD.Print($"cheat input, event no code uses: 0 codes {unusedUs[0]:F2} us, 50 codes {unusedUs[1]:F2} us (expected < +0.1 us)");
+        GD.Print($"cheat input, event that advances 50 codes: {advancingUs[1]:F2} us, without codes {advancingUs[0]:F2} us (expected < +1 us)");
+        Expect(unusedUs[1] - unusedUs[0] < 1.0, "an unused event costs less than 1 us more with 50 codes");
+    }
+
+    private static double TimeKey(Key keycode)
+    {
+        var events = new List<InputEventKey>();
+        for (int i = 0; i < BenchCount; i++)
+        {
+            events.Add(KeyEvent(keycode, true, false));
+        }
+        ulong start = Time.GetTicksUsec();
+        foreach (InputEventKey inputEvent in events)
+        {
+            Input.ParseInputEvent(inputEvent);
+            Input.FlushBufferedEvents();
+        }
+        return (double)(Time.GetTicksUsec() - start) / BenchCount;
     }
 }

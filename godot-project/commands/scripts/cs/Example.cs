@@ -50,6 +50,34 @@ public partial class Example : Node
         console.Open();
         console.Submit("/help item");
         GD.Print("console open: ", console.IsOpen());
+        console.Close();
+
+        var cheatsEnable = new Command();
+        cheatsEnable.Domain = "cheats";
+        cheatsEnable.Subcommand = "enable";
+        cheatsEnable.Kind = Command.CommandKind.Api;
+        cheatsEnable.CallName = "commands_example/cheats_enable";
+        var cheatCommands = new Commands();
+        cheatCommands.Entries = new Godot.Collections.Array<Command> { cheatsEnable };
+        CallableServer.RegisterCallable("commands_example/cheats_enable", new Callable(this, MethodName.EnableCheats));
+        CommandServer.AddCommands(cheatCommands);
+
+        var code = new CheatCode();
+        code.Name = "TRIBLADE2002";
+        code.FillKeysFromName();
+        var hold = new CheatStep();
+        var ctrl = new InputEventKey();
+        ctrl.Keycode = Key.Ctrl;
+        hold.Key = ctrl;
+        code.Hold = hold;
+        code.CommandLine = "/cheats enable";
+        CommandServer.CheatCodeMatched += OnCheatCodeMatched;
+        CommandServer.AddCheatCode(code);
+        TypeWhileHoldingCtrl(code.Name);
+        GD.Print("cheats enabled: ", (CommandServer.EnabledKinds & Command.CommandKind.Cheat) != 0);
+        CommandServer.CheatCodeMatched -= OnCheatCodeMatched;
+        CommandServer.RemoveCheatCode(code);
+        CommandServer.RemoveCommands(cheatCommands);
 
         CommandServer.RemoveCommands(commands);
         TextInsertionServer.UnregisterProvider("self");
@@ -80,5 +108,41 @@ public partial class Example : Node
     private string SetSlot(Godot.Collections.Dictionary args)
     {
         return $"slot {(int)args["Slot"]}: {(int)args["ItemAmount"]} x {(string)args["ItemName"]} of inventory {(int)args["TargetInventory"]}";
+    }
+
+    private string EnableCheats(Godot.Collections.Dictionary args)
+    {
+        CommandServer.EnabledKinds |= Command.CommandKind.Cheat;
+        return "cheats enabled";
+    }
+
+    private void OnCheatCodeMatched(CheatCode code, CommandResult result)
+    {
+        GD.Print("cheat code ", code.Name, ": ", result.Value);
+    }
+
+    // Plays the player: hold Ctrl and type the text, one new event per press.
+    private void TypeWhileHoldingCtrl(string text)
+    {
+        GetViewport().GuiReleaseFocus();
+        Input.ParseInputEvent(KeyEvent(Key.Ctrl, true));
+        foreach (char character in text)
+        {
+            Input.ParseInputEvent(KeyEvent(OS.FindKeycodeFromString(character.ToString()), true));
+            Input.FlushBufferedEvents();
+            Input.ParseInputEvent(KeyEvent(OS.FindKeycodeFromString(character.ToString()), false));
+            Input.FlushBufferedEvents();
+        }
+        Input.ParseInputEvent(KeyEvent(Key.Ctrl, false));
+        Input.FlushBufferedEvents();
+    }
+
+    private static InputEventKey KeyEvent(Key keycode, bool pressed)
+    {
+        var inputEvent = new InputEventKey();
+        inputEvent.Keycode = keycode;
+        inputEvent.Pressed = pressed;
+        inputEvent.CtrlPressed = pressed || keycode != Key.Ctrl;
+        return inputEvent;
     }
 }
