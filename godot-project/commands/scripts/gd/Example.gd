@@ -31,6 +31,21 @@ func _ready() -> void:
 	print("completion of '/item ': ", CommandServer.complete("/item "))
 	print("help:\n", CommandServer.run("/help item").value)
 
+	var line: CommandLine = CommandLine.new()
+	line.executed.connect(func(command_result: CommandResult) -> void: print("line ran: ", command_result.value))
+	line.text_submitted_plain.connect(func(text: String) -> void: print("chat: ", text))
+	add_child(line)
+	line.submit("/item add torch 20 {self}")
+	line.submit("hello everyone")
+
+	var console: CommandConsole = CommandConsole.new()
+	console.open_action = &"ui_text_completion_query"
+	console.touch_open_enabled = true
+	add_child(console)
+	console.open()
+	console.submit("/help item")
+	print("console open: ", console.is_open())
+
 	CommandServer.remove_commands(commands)
 	TextInsertionServer.unregister_provider(&"self")
 	CallableServer.unregister_all(self)

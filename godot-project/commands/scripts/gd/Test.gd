@@ -26,6 +26,8 @@ func _run_tests() -> void:
 	_test_output_added()
 	_test_index_follows_changes()
 	_test_measure()
+	_test_command_line()
+	_test_command_console()
 	_teardown()
 
 
@@ -271,3 +273,80 @@ func _test_measure() -> void:
 	print("run /item add torch 20 {self}: expected < 20 us, measured ", snappedf(run_us, 0.01), " us")
 	expect(run_us < 20.0, "run() below 20 us")
 	CommandServer.output_added.connect(_on_output_added)
+
+
+var _plain: Array[String] = []
+var _executed: Array[CommandResult] = []
+
+
+func _press(line: Control, keycode: Key) -> void:
+	var event: InputEventKey = InputEventKey.new()
+	event.keycode = keycode
+	event.pressed = true
+	line.grab_focus()
+	get_viewport().push_input(event)
+
+
+func _test_command_line() -> void:
+	var line: CommandLine = CommandLine.new()
+	add_child(line)
+	line.executed.connect(func(result: CommandResult) -> void: _executed.append(result))
+	line.text_submitted_plain.connect(func(text: String) -> void: _plain.append(text))
+	expect_equal(line.command_prefix, "/", "command_prefix defaults to /")
+
+	line.submit("/item add torch 2")
+	expect_equal(_executed.size(), 1, "a prefixed line runs and emits executed")
+	expect(_executed[0].ok, "the result is ok")
+	line.submit("hello there")
+	expect_equal(_executed.size(), 1, "a chat line does not run")
+	expect_equal(_plain, ["hello there"] as Array[String], "a chat line emits text_submitted_plain")
+	expect(line.submit("") == null, "an empty line does nothing")
+	expect_equal(line.text, "", "submit clears the field")
+
+	CommandServer.clear_history()
+	line.submit("/reload")
+	line.submit("/item sword")
+	line.text = "draft"
+	_press(line, KEY_UP)
+	expect_equal(line.text, "/item sword", "Up shows the newest history line")
+	_press(line, KEY_UP)
+	expect_equal(line.text, "/reload", "Up again shows the older line")
+	_press(line, KEY_DOWN)
+	_press(line, KEY_DOWN)
+	expect_equal(line.text, "draft", "Down past the newest line restores the draft")
+
+	line.text = "/it"
+	_press(line, KEY_TAB)
+	expect_equal(line.text, "/item ", "Tab completes a domain")
+	line.text = "/emote L"
+	_press(line, KEY_TAB)
+	expect_equal(line.text, "/emote Laugh ", "Tab completes an enum value")
+	line.text = "/item add torch 2 {se"
+	_press(line, KEY_TAB)
+	expect_equal(line.text, "/item add torch 2 {self} ", "Tab completes a placeholder")
+	line.text = "hello it"
+	_press(line, KEY_TAB)
+	expect_equal(line.text, "hello it", "Tab leaves chat text alone")
+
+	line.command_prefix = "!"
+	line.submit("!reload")
+	expect_equal(_executed.size(), 4, "a custom prefix runs commands")
+	line.free()
+	_plain.clear()
+	_executed.clear()
+
+
+func _test_command_console() -> void:
+	var console: CommandConsole = CommandConsole.new()
+	console.size = Vector2(400, 300)
+	add_child(console)
+	expect(not console.is_open(), "a console starts closed")
+	console.open()
+	expect(console.is_open(), "open() opens it")
+	expect(console.visible, "an open console is visible")
+	console.toggle()
+	expect(not console.is_open(), "toggle() closes it")
+	expect_equal(console.max_lines, 500, "max_lines default")
+	expect(console.touch_open_enabled, "touch_open_enabled default")
+	expect(console.submit("/item add torch 2").ok, "submit() runs a command line")
+	console.free()

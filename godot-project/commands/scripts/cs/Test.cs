@@ -37,6 +37,8 @@ public partial class Test : FeatureTest
         TestOutputAdded();
         TestIndexFollowsChanges();
         TestMeasure();
+        TestCommandLine();
+        TestCommandConsole();
         Teardown();
         return Task.CompletedTask;
     }
@@ -320,5 +322,82 @@ public partial class Test : FeatureTest
         GD.Print($"run /item add torch 20 {{self}}: expected < 20 us, measured {runUs:0.00} us");
         Expect(runUs < 20.0, "Run() below 20 us");
         CommandServer.OutputAdded += OnOutputAdded;
+    }
+
+    private readonly List<string> _plain = new();
+    private readonly List<CommandResult> _executed = new();
+
+    private void Press(Control line, Key keycode)
+    {
+        var inputEvent = new InputEventKey { Keycode = keycode, Pressed = true };
+        line.GrabFocus();
+        GetViewport().PushInput(inputEvent);
+    }
+
+    private void TestCommandLine()
+    {
+        var line = new CommandLine();
+        AddChild(line);
+        line.Executed += result => _executed.Add(result);
+        line.TextSubmittedPlain += text => _plain.Add(text);
+        ExpectEqual(line.CommandPrefix, "/", "CommandPrefix defaults to /");
+
+        line.Submit("/item add torch 2");
+        ExpectEqual(_executed.Count, 1, "a prefixed line runs and emits Executed");
+        Expect(_executed[0].Ok, "the result is ok");
+        line.Submit("hello there");
+        ExpectEqual(_executed.Count, 1, "a chat line does not run");
+        ExpectEqual(_plain.Count, 1, "a chat line emits TextSubmittedPlain");
+        ExpectEqual(_plain[0], "hello there", "the chat text is passed");
+        Expect(line.Submit("") == null, "an empty line does nothing");
+        ExpectEqual(line.Text, "", "Submit clears the field");
+
+        CommandServer.ClearHistory();
+        line.Submit("/reload");
+        line.Submit("/item sword");
+        line.Text = "draft";
+        Press(line, Key.Up);
+        ExpectEqual(line.Text, "/item sword", "Up shows the newest history line");
+        Press(line, Key.Up);
+        ExpectEqual(line.Text, "/reload", "Up again shows the older line");
+        Press(line, Key.Down);
+        Press(line, Key.Down);
+        ExpectEqual(line.Text, "draft", "Down past the newest line restores the draft");
+
+        line.Text = "/it";
+        Press(line, Key.Tab);
+        ExpectEqual(line.Text, "/item ", "Tab completes a domain");
+        line.Text = "/emote L";
+        Press(line, Key.Tab);
+        ExpectEqual(line.Text, "/emote Laugh ", "Tab completes an enum value");
+        line.Text = "/item add torch 2 {se";
+        Press(line, Key.Tab);
+        ExpectEqual(line.Text, "/item add torch 2 {self} ", "Tab completes a placeholder");
+        line.Text = "hello it";
+        Press(line, Key.Tab);
+        ExpectEqual(line.Text, "hello it", "Tab leaves chat text alone");
+
+        line.CommandPrefix = "!";
+        line.Submit("!reload");
+        ExpectEqual(_executed.Count, 4, "a custom prefix runs commands");
+        line.Free();
+        _plain.Clear();
+        _executed.Clear();
+    }
+
+    private void TestCommandConsole()
+    {
+        var console = new CommandConsole { Size = new Vector2(400, 300) };
+        AddChild(console);
+        Expect(!console.IsOpen(), "a console starts closed");
+        console.Open();
+        Expect(console.IsOpen(), "Open() opens it");
+        Expect(console.Visible, "an open console is visible");
+        console.Toggle();
+        Expect(!console.IsOpen(), "Toggle() closes it");
+        ExpectEqual(console.MaxLines, 500, "MaxLines default");
+        Expect(console.TouchOpenEnabled, "TouchOpenEnabled default");
+        Expect(console.Submit("/item add torch 2").Ok, "Submit() runs a command line");
+        console.Free();
     }
 }
