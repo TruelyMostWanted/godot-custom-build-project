@@ -150,8 +150,8 @@ public partial class Test : FeatureTest
         var edit = MakeEdit();
         edit.Format = DataTable.Format.Csv;
         var hp = new DataTableColumn();
-        hp.ColumnName = "hp";
-        hp.ValueType = Variant.Type.Int;
+        hp.Name = "hp";
+        hp.Type = Variant.Type.Int;
         var schema = new DataTableSchema();
         schema.AddColumn(hp);
         edit.Schema = schema;

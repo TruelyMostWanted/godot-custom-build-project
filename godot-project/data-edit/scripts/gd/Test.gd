@@ -134,8 +134,8 @@ func _test_schema() -> void:
 	var edit := _make_edit()
 	edit.format = DataTable.FORMAT_CSV
 	var hp := DataTableColumn.new()
-	hp.column_name = &"hp"
-	hp.value_type = TYPE_INT
+	hp.name = &"hp"
+	hp.type = TYPE_INT
 	var schema := DataTableSchema.new()
 	schema.add_column(hp)
 	edit.schema = schema

@@ -32,8 +32,8 @@ public partial class Example : Node
 
         // A schema marks the lines of its issues.
         var hp = new DataTableColumn();
-        hp.ColumnName = "hp";
-        hp.ValueType = Variant.Type.Int;
+        hp.Name = "hp";
+        hp.Type = Variant.Type.Int;
         var schema = new DataTableSchema();
         schema.AddColumn(hp);
         var csvEdit = new DataEditControl();
