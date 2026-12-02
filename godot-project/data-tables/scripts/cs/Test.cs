@@ -33,6 +33,7 @@ public partial class Test : FeatureTest
         TestCreateFromClass();
         TestArrays();
         TestFilterAndNested();
+        TestNestedDeep();
         TestPlainClasses();
         TestPlainClassEdgeCases();
         TestTableGrid();
@@ -170,6 +171,24 @@ public partial class Test : FeatureTest
         ExpectEqual(loaded[1].Data.Currency, "silver", "every dotted column is read back");
         ExpectEqual(loaded[0].Name, "Sword", "the plain columns are read back");
         DirAccess.RemoveAbsolute(csvPath);
+    }
+
+    private void TestNestedDeep()
+    {
+        var slots = new Array<ItemSlot>();
+        foreach (ItemEntry entry in (Godot.Collections.Array)MakeEntries())
+        {
+            slots.Add(new ItemSlot { Slot = "S" + entry.Name, Item = entry });
+        }
+        var options = new SerializerOptions { PropertyFilter = ["Slot", "Item.Name", "Item.Data.Price"] };
+        const string path = "user://data_tables_slot_deep_cs.csv";
+        ExpectEqual(DataTable.SaveArray((Godot.Collections.Array)slots, path, options), Error.Ok, "SaveArray writes two nested levels");
+        var loaded = new Array<ItemSlot>();
+        ExpectEqual(DataTable.LoadArray(path, (Godot.Collections.Array)loaded, options), Error.Ok, "LoadArray reads two nested levels");
+        ExpectEqual(loaded.Count, 2, "one slot per row");
+        ExpectEqual(loaded[1].Item.Name, "Shield", "level one is created from the declared class");
+        ExpectEqual(loaded[1].Item.Data.Price, 30L, "level two is created from the declared class of level one");
+        DirAccess.RemoveAbsolute(path);
     }
 
     private void TestPlainClasses()

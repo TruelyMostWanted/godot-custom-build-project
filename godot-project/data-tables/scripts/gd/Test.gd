@@ -25,6 +25,7 @@ func _run_tests() -> void:
 	_test_arrays()
 	_test_property_filter()
 	_test_nested_mode()
+	_test_nested_deep()
 	_test_table_grid()
 	_test_table_container()
 	_test_operations()
@@ -514,10 +515,22 @@ func _test_nested_mode() -> void:
 	options.nested_mode = SerializerOptions.NESTED_DEFAULT
 	var default_table := DataTable.create_from_array(gear, null, options)
 	expect(default_table.find_column(&"data") != -1, "NESTED_DEFAULT: the nested resource stays one column")
+	expect_equal(default_table.get_cell(0, default_table.find_column(&"data")), null, "NESTED_DEFAULT: a nested resource without a path has no cell")
 	options.nested_mode = SerializerOptions.NESTED_OBJECT
-	expect(DataTable.create_from_array(gear, null, options).find_column(&"data") != -1, "NESTED_OBJECT: one column with the object")
+	var object_table := DataTable.create_from_array(gear, null, options)
+	expect(object_table.find_column(&"data") != -1, "NESTED_OBJECT: one column with the object")
+	var object_cell: Dictionary = object_table.get_cell(1, object_table.find_column(&"data"))
+	expect_equal(object_cell.get("price"), 20, "NESTED_OBJECT: the object holds the price")
+	expect_equal(object_cell.get("label"), "L2", "NESTED_OBJECT: the object holds the label")
+	expect(not object_cell.has("$type"), "NESTED_OBJECT: no $type when the class is the declared one")
 	options.nested_mode = SerializerOptions.NESTED_PATH
-	expect(DataTable.create_from_array(gear, null, options).find_column(&"data") != -1, "NESTED_PATH: one column with the resource path")
+	var data_path := "user://data_tables_gear_data.tres"
+	expect_equal(ResourceSaver.save(gear[1].data, data_path), OK, "a nested resource saves as a file")
+	gear[1].data.take_over_path(data_path)
+	var path_table := DataTable.create_from_array(gear, null, options)
+	expect(path_table.find_column(&"data") != -1, "NESTED_PATH: one column with the resource path")
+	expect_equal(path_table.get_cell(1, path_table.find_column(&"data")), data_path, "NESTED_PATH: the cell is the resource path")
+	DirAccess.remove_absolute(data_path)
 	options.nested_mode = SerializerOptions.NESTED_FLATTEN
 	var flat := DataTable.create_from_array(gear, null, options)
 	expect(flat.find_column(&"data.price") != -1, "NESTED_FLATTEN: the column data.price")
@@ -535,6 +548,26 @@ func _test_nested_mode() -> void:
 	expect_equal(loaded.size(), 2, "all rows of the flattened file")
 	expect_equal(loaded[1].data.price, 20, "load_array sets the nested property from data.price")
 	expect_equal(loaded[0].data.label, "L1", "load_array sets the nested label from data.label")
+
+
+func _test_nested_deep() -> void:
+	var slots: Array[DataTableGearSlot] = []
+	for index in 2:
+		var slot := DataTableGearSlot.new()
+		slot.slot = "S%d" % index
+		slot.gear = _make_gear()[index]
+		slots.append(slot)
+	var options := SerializerOptions.new()
+	options.property_filter = PackedStringArray(["slot", "gear.name", "gear.data.price"])
+	var path := "user://data_tables_slot_deep.csv"
+	expect_equal(DataTable.save_array(slots, path, options), OK, "save_array writes two nested levels")
+	var loaded: Array[DataTableGearSlot] = []
+	expect_equal(DataTable.load_array(path, loaded, options), OK, "load_array reads two nested levels")
+	expect_equal(loaded.size(), 2, "one slot per row")
+	expect_equal(loaded[1].slot, "S1", "the plain column is read back")
+	expect_equal(loaded[1].gear.name, "Gear 2", "level one is created from the declared class")
+	expect_equal(loaded[1].gear.data.price, 20, "level two is created from the declared class of level one")
+	DirAccess.remove_absolute(path)
 
 
 func _test_table_grid() -> void:
