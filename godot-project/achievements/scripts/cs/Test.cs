@@ -7,44 +7,48 @@ using TruelyInteractive.Checks;
 namespace TruelyInteractive.Achievements;
 
 /// <summary>
-/// Full API test of Achievements (AchievementCondition, Achievement, AchievementCatalog, AchievementState,
+/// Full API test of Achievements (AchievementCondition, Achievement, Achievements, Statistics, AchievementState,
 /// AchievementsServer, AchievementItem, AchievementProgressBar, AchievementView, AchievementPopup).
-/// Same tests as scripts/gd/Test.gd. Engine errors printed on purpose, once each: unknown achievement, duplicate catalog id.
+/// Same tests as scripts/gd/Test.gd. Engine errors printed on purpose, once each: unknown achievement, duplicate achievements id.
 /// </summary>
 public partial class Test : FeatureTest
 {
+    private const string StatisticsSavePath = "user://achievements_test_statistics_cs.cfg";
     private const string SavePath = "user://achievements_test_cs.cfg";
+    private const string JsonAchievementsPath = "user://achievements_test_roundtrip_cs.json";
     private const string TresPath = "user://achievements_test_cs.tres";
     private const string JsonPath = "user://achievements_test_cs.json";
 
     private readonly List<string> _unlocks = new();
     private readonly List<string> _resetIds = new();
-    private readonly List<string> _loadedCatalogs = new();
-    private readonly List<string> _unloadedCatalogs = new();
+    private readonly List<string> _loadedIds = new();
+    private readonly List<string> _unloadedIds = new();
     private int _progressCount;
     private int _savedCount;
     private int _loadedCount;
 
     protected override async Task RunTests()
     {
-        StatisticsServer.SavePath = SavePath;
+        StatisticsServer.SavePath = StatisticsSavePath;
+        AchievementsServer.SavePath = SavePath;
         ConnectSignals();
         TestCondition();
         TestAchievementProperties();
-        TestCatalog();
+        TestAchievementsResource();
         TestAddAndQueries();
         TestUnlockAndProgress();
         TestSyncAndReset();
         TestState();
         TestErrors();
         TestSaveLoad();
-        TestLoadCatalogFiles();
+        TestLoadFiles();
         TestProgressBar();
         TestItem();
         TestView();
         TestPopup();
         await TestPopupFit();
         TestProjectSettings();
+        TestSavePathsAndSignals();
         Cleanup();
     }
 
@@ -53,8 +57,8 @@ public partial class Test : FeatureTest
         AchievementsServer.AchievementUnlocked += OnAchievementUnlocked;
         AchievementsServer.AchievementProgressChanged += OnProgressChanged;
         AchievementsServer.AchievementReset += OnReset;
-        AchievementsServer.CatalogLoaded += OnCatalogLoaded;
-        AchievementsServer.CatalogUnloaded += OnCatalogUnloaded;
+        AchievementsServer.AchievementsLoaded += OnAchievementsLoaded;
+        AchievementsServer.AchievementsUnloaded += OnAchievementsUnloaded;
         AchievementsServer.Saved += OnSaved;
         AchievementsServer.Loaded += OnLoaded;
     }
@@ -74,14 +78,14 @@ public partial class Test : FeatureTest
         _resetIds.Add(id);
     }
 
-    private void OnCatalogLoaded(StringName id)
+    private void OnAchievementsLoaded(StringName id)
     {
-        _loadedCatalogs.Add(id);
+        _loadedIds.Add(id);
     }
 
-    private void OnCatalogUnloaded(StringName id)
+    private void OnAchievementsUnloaded(StringName id)
     {
-        _unloadedCatalogs.Add(id);
+        _unloadedIds.Add(id);
     }
 
     private void OnSaved()
@@ -103,26 +107,36 @@ public partial class Test : FeatureTest
         return condition;
     }
 
-    /// <summary>Statistic "kills", achievements "first" (kills >= 1) and "hundred" (kills >= 100, hidden, category Combat).</summary>
-    private static AchievementCatalog MakeCatalog(string id)
+    /// <summary>Statistics "&lt;id&gt;": statistic "kills" (full id "&lt;id&gt;/kills").</summary>
+    private static Statistics MakeStatistics(string id)
     {
         var kills = new Statistic();
         kills.Id = "kills";
+        var statistics = new Statistics();
+        statistics.Id = id;
+        statistics.Entries = new Array<Statistic> { kills };
+        return statistics;
+    }
+
+    /// <summary>Achievements "&lt;id&gt;": "first" (kills >= 1) and "hundred" (kills >= 100, hidden, category Combat), both on "&lt;id&gt;/kills".</summary>
+    private static Godot.Achievements MakeAchievements(string id)
+    {
         var first = new Achievement();
         first.Id = "first";
         first.DisplayName = "First";
-        first.Conditions = new Array<AchievementCondition> { MakeCondition("kills", AchievementCondition.Comparison.GreaterEqual, 1) };
+        first.Conditions = new Array<AchievementCondition> { MakeCondition(id + "/kills", AchievementCondition.Comparison.GreaterEqual, 1) };
         var hundred = new Achievement();
         hundred.Id = "hundred";
         hundred.DisplayName = "Hundred";
         hundred.Hidden = true;
         hundred.Category = "Combat";
-        hundred.Conditions = new Array<AchievementCondition> { MakeCondition("kills", AchievementCondition.Comparison.GreaterEqual, 100) };
-        var catalog = new AchievementCatalog();
-        catalog.Id = id;
-        catalog.Statistics = new Array<Statistic> { kills };
-        catalog.Achievements = new Array<Achievement> { first, hundred };
-        return catalog;
+        hundred.Order = 7;
+        hundred.MatchMode = Achievement.Match.Any;
+        hundred.Conditions = new Array<AchievementCondition> { MakeCondition(id + "/kills", AchievementCondition.Comparison.GreaterEqual, 100) };
+        var achievements = new Godot.Achievements();
+        achievements.Id = id;
+        achievements.Entries = new Array<Achievement> { first, hundred };
+        return achievements;
     }
 
     private void TestCondition()
@@ -172,36 +186,41 @@ public partial class Test : FeatureTest
         Expect(achievement.IconLocked == icon, "icon_locked round trip");
     }
 
-    private void TestCatalog()
+    private void TestAchievementsResource()
     {
-        AchievementCatalog catalog = MakeCatalog("cs");
-        ExpectEqual(catalog.Priority, 0, "priority defaults to 0");
-        catalog.Priority = 2;
-        ExpectEqual((string)catalog.GetPrefixedId("first"), "cs/first", "get_prefixed_id adds the catalog id");
-        var copy = new AchievementCatalog();
-        ExpectEqual(copy.ParseJson(catalog.ToJson()), Error.Ok, "parse_json reads to_json");
+        Godot.Achievements achievements = MakeAchievements("cs");
+        ExpectEqual(achievements.Priority, 0, "priority defaults to 0");
+        achievements.Priority = 2;
+        ExpectEqual((string)achievements.GetPrefixedId("first"), "cs/first", "get_prefixed_id adds the resource id");
+        var copy = new Godot.Achievements();
+        ExpectEqual(copy.ParseJson(achievements.ToJson()), Error.Ok, "parse_json reads to_json");
         ExpectEqual((string)copy.Id, "cs", "json keeps the id");
         ExpectEqual(copy.Priority, 2, "json keeps the priority");
-        ExpectEqual(copy.Statistics.Count, 1, "json keeps the statistics");
-        ExpectEqual(copy.Achievements.Count, 2, "json keeps the achievements");
-        Achievement hundred = copy.Achievements[1];
+        ExpectEqual(copy.Entries.Count, 2, "json keeps the entries");
+        Achievement hundred = copy.Entries[1];
+        ExpectEqual((string)hundred.Id, "hundred", "json keeps the entry id");
         Expect(hundred.Hidden, "json keeps hidden");
         ExpectEqual(hundred.Category, "Combat", "json keeps category");
+        ExpectEqual(hundred.Order, 7, "json keeps order");
+        ExpectEqual((int)hundred.MatchMode, (int)Achievement.Match.Any, "json keeps match_mode");
+        ExpectEqual(hundred.Conditions.Count, 1, "json keeps the conditions");
         AchievementCondition condition = hundred.Conditions[0];
+        ExpectEqual((string)condition.Statistic, "cs/kills", "json keeps the condition statistic");
         ExpectEqual(condition.Value, 100.0, "json keeps the condition value");
     }
 
     private void TestAddAndQueries()
     {
-        ExpectEqual(AchievementsServer.AddCatalog(MakeCatalog("cs")), Error.Ok, "add_catalog returns OK");
-        Expect(_loadedCatalogs.Contains("cs"), "catalog_loaded is emitted");
-        Expect(AchievementsServer.HasCatalog("cs"), "has_catalog is true");
-        Expect(AchievementsServer.GetCatalog("cs") != null, "get_catalog returns the catalog");
-        Expect(AchievementsServer.GetCatalogIds().Contains(new StringName("cs")), "get_catalog_ids lists it");
-        Expect(AchievementsServer.HasAchievement("cs/first"), "achievement ids get the catalog prefix");
+        ExpectEqual(StatisticsServer.AddStatistics(MakeStatistics("cs")), Error.Ok, "add_statistics returns OK");
+        Expect(StatisticsServer.HasStatistic("cs/kills"), "the statistic is registered with the prefix");
+        ExpectEqual(AchievementsServer.AddAchievements(MakeAchievements("cs")), Error.Ok, "add_achievements returns OK");
+        Expect(_loadedIds.Contains("cs"), "achievements_loaded is emitted");
+        Expect(AchievementsServer.HasAchievements("cs"), "has_achievements is true");
+        Expect(AchievementsServer.GetAchievements("cs") != null, "get_achievements returns the resource");
+        Expect(AchievementsServer.GetLoadedIds().Contains(new StringName("cs")), "get_loaded_ids lists it");
+        Expect(AchievementsServer.HasAchievement("cs/first"), "achievement ids get the resource prefix");
         ExpectEqual(AchievementsServer.GetAchievement("cs/first").DisplayName, "First", "get_achievement returns the definition");
         Expect(AchievementsServer.GetAchievementIds().Contains(new StringName("cs/hundred")), "get_achievement_ids lists it");
-        Expect(StatisticsServer.HasStatistic("cs/kills"), "the catalog statistic is registered with the prefix");
     }
 
     private void TestUnlockAndProgress()
@@ -250,7 +269,7 @@ public partial class Test : FeatureTest
     private void TestErrors()
     {
         ExpectEqual(AchievementsServer.Unlock("cs/missing"), Error.DoesNotExist, "unlock of an unknown id fails");
-        ExpectEqual(AchievementsServer.AddCatalog(MakeCatalog("cs")), Error.AlreadyExists, "a second catalog with the same id fails");
+        ExpectEqual(AchievementsServer.AddAchievements(MakeAchievements("cs")), Error.AlreadyExists, "a second achievements resource with the same id fails");
         Expect(!AchievementsServer.IsUnlocked("cs/missing"), "is_unlocked of an unknown id is false");
     }
 
@@ -262,29 +281,32 @@ public partial class Test : FeatureTest
         ExpectEqual(_savedCount, savedBefore + 1, "saved is emitted");
         Expect(!AchievementsServer.IsDirty(), "not dirty after save");
         var file = new ConfigFile();
-        ExpectEqual(file.Load(SavePath), Error.Ok, "the save file exists");
+        ExpectEqual(file.Load(SavePath), Error.Ok, "the achievements file exists");
         Expect(file.HasSectionKey("achievements", "cs/first"), "the unlock is saved");
+        Expect(!file.HasSection("statistics"), "the achievements file has no statistics section");
+        ExpectEqual(StatisticsServer.Save(), Error.Ok, "the statistics save returns OK");
+        Expect(FileAccess.FileExists(StatisticsSavePath), "the statistics go to their own file");
         AchievementsServer.Reset("cs/first");
         ExpectEqual(AchievementsServer.Load(), Error.Ok, "load returns OK");
         ExpectEqual(_loadedCount, loadedBefore + 1, "loaded is emitted");
         Expect(AchievementsServer.IsUnlocked("cs/first"), "load restores the unlock");
     }
 
-    private void TestLoadCatalogFiles()
+    private void TestLoadFiles()
     {
-        ExpectEqual(ResourceSaver.Save(MakeCatalog("cs_tres"), TresPath), Error.Ok, "the catalog saves as .tres");
-        ExpectEqual(AchievementsServer.LoadCatalog(TresPath), Error.Ok, "load_catalog reads a .tres");
+        ExpectEqual(ResourceSaver.Save(MakeAchievements("cs_tres"), TresPath), Error.Ok, "the resource saves as .tres");
+        ExpectEqual(AchievementsServer.LoadAchievements(TresPath), Error.Ok, "load_achievements reads a .tres");
         Expect(AchievementsServer.HasAchievement("cs_tres/first"), "the .tres achievements are loaded");
         using (var file = FileAccess.Open(JsonPath, FileAccess.ModeFlags.Write))
         {
-            file.StoreString(MakeCatalog("cs_json").ToJson());
+            file.StoreString(MakeAchievements("cs_json").ToJson());
         }
-        ExpectEqual(AchievementsServer.LoadCatalog(JsonPath), Error.Ok, "load_catalog reads achievements.json");
+        ExpectEqual(AchievementsServer.LoadAchievements(JsonPath), Error.Ok, "load_achievements reads achievements.json");
         Expect(AchievementsServer.HasAchievement("cs_json/hundred"), "the JSON achievements are loaded");
-        ExpectEqual(AchievementsServer.UnloadCatalog("cs_json"), Error.Ok, "unload_catalog returns OK");
-        Expect(_unloadedCatalogs.Contains("cs_json"), "catalog_unloaded is emitted");
-        Expect(!StatisticsServer.HasStatistic("cs_json/kills"), "unload unregisters the catalog statistics");
-        AchievementsServer.UnloadCatalog("cs_tres");
+        ExpectEqual(AchievementsServer.UnloadAchievements("cs_json"), Error.Ok, "unload_achievements returns OK");
+        Expect(_unloadedIds.Contains("cs_json"), "achievements_unloaded is emitted");
+        Expect(!AchievementsServer.HasAchievements("cs_json"), "has_achievements is false after unload");
+        AchievementsServer.UnloadAchievements("cs_tres");
     }
 
     private void TestProgressBar()
@@ -365,8 +387,33 @@ public partial class Test : FeatureTest
 
     private void TestProjectSettings()
     {
-        ExpectEqual((string)ProjectSettings.GetSetting("application/achievements/catalog"), "", "catalog defaults to empty");
-        Expect(!(bool)ProjectSettings.GetSetting("application/achievements/auto_load_packs"), "auto_load_packs defaults to false");
+        Expect(!(bool)ProjectSettings.GetSetting("achievements/enabled"), "enabled defaults to false");
+        ExpectEqual((string)ProjectSettings.GetSetting("achievements/definitions"), "", "definitions defaults to empty");
+        ExpectEqual((string)ProjectSettings.GetSetting("achievements/states"), "user://achievements.cfg", "states defaults to user://achievements.cfg");
+        ExpectEqual((int)ProjectSettings.GetSetting("achievements/auto_save"), (int)AchievementsServer.AutoSave.OnUnlock, "auto_save defaults to On Unlock");
+        ExpectEqual((double)ProjectSettings.GetSetting("achievements/auto_save_interval"), 60.0, "auto_save_interval defaults to 60");
+        Expect(!(bool)ProjectSettings.GetSetting("achievements/auto_load_packs"), "auto_load_packs defaults to false");
+    }
+
+    private void TestSavePathsAndSignals()
+    {
+        ExpectEqual(AchievementsServer.SavePath, SavePath, "save_path round trip");
+        AchievementsServer.SavePath = "";
+        ExpectEqual(AchievementsServer.SavePath, "", "an empty save_path means the setting");
+        AchievementsServer.SavePath = SavePath;
+        ExpectEqual((int)AchievementsServer.AutoSave.Interval, 1, "AutoSave INTERVAL is 1");
+        ExpectEqual((int)AchievementsServer.AutoSave.Never, 2, "AutoSave NEVER is 2");
+        int before = _loadedIds.Count;
+        using (var file = FileAccess.Open(JsonAchievementsPath, FileAccess.ModeFlags.Write))
+        {
+            file.StoreString(MakeAchievements("cs_file").ToJson());
+        }
+        ExpectEqual(AchievementsServer.LoadAchievements(JsonAchievementsPath), Error.Ok, "load_achievements reads a temp achievements.json");
+        ExpectEqual(_loadedIds.Count, before + 1, "achievements_loaded is emitted once");
+        ExpectEqual(_loadedIds[_loadedIds.Count - 1], "cs_file", "achievements_loaded carries the id");
+        Expect(AchievementsServer.GetLoadedIds().Contains(new StringName("cs_file")), "get_loaded_ids lists the loaded file");
+        AchievementsServer.UnloadAchievements("cs_file");
+        ExpectEqual(_unloadedIds[_unloadedIds.Count - 1], "cs_file", "achievements_unloaded carries the id");
     }
 
     private void Cleanup()
@@ -374,17 +421,27 @@ public partial class Test : FeatureTest
         AchievementsServer.AchievementUnlocked -= OnAchievementUnlocked;
         AchievementsServer.AchievementProgressChanged -= OnProgressChanged;
         AchievementsServer.AchievementReset -= OnReset;
-        AchievementsServer.CatalogLoaded -= OnCatalogLoaded;
-        AchievementsServer.CatalogUnloaded -= OnCatalogUnloaded;
+        AchievementsServer.AchievementsLoaded -= OnAchievementsLoaded;
+        AchievementsServer.AchievementsUnloaded -= OnAchievementsUnloaded;
         AchievementsServer.Saved -= OnSaved;
         AchievementsServer.Loaded -= OnLoaded;
-        AchievementsServer.UnloadCatalog("cs");
+        foreach (StringName id in AchievementsServer.GetLoadedIds())
+        {
+            AchievementsServer.UnloadAchievements(id);
+        }
+        foreach (StringName id in StatisticsServer.GetLoadedIds())
+        {
+            StatisticsServer.UnloadStatistics(id);
+        }
         StatisticsServer.SavePath = "";
-        // Loads the player file again, so quitting saves nothing of the test.
+        AchievementsServer.SavePath = "";
+        // Loads the player files again, so quitting saves nothing of the test.
         StatisticsServer.Load();
         AchievementsServer.Load();
+        DirAccess.RemoveAbsolute(StatisticsSavePath);
         DirAccess.RemoveAbsolute(SavePath);
         DirAccess.RemoveAbsolute(TresPath);
         DirAccess.RemoveAbsolute(JsonPath);
+        DirAccess.RemoveAbsolute(JsonAchievementsPath);
     }
 }
