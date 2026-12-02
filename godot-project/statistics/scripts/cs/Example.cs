@@ -18,6 +18,12 @@ public partial class Example : Node
         StatisticsServer.AddValue("cs_example_kills", 2);
         Variant value = StatisticsServer.GetValue("cs_example_kills");
         GD.Print("kills: ", value);
+        StatisticsServer.SubtractValue("cs_example_kills");
+        StatisticsServer.RaiseValue("cs_example_kills", 10);
+        StatisticsServer.LowerValue("cs_example_kills", 5);
+        StatisticState state = StatisticsServer.GetState("cs_example_kills");
+        GD.Print("state: ", state.Value, " changed at ", state.ChangedTime);
+        StatisticsServer.SetValue("cs_example_kills", 3);
         StatisticsServer.SavePath = SavePath;
         Error error = StatisticsServer.Save();
         GD.Print("save: ", error);

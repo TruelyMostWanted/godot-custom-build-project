@@ -15,6 +15,12 @@ func _ready() -> void:
 	StatisticsServer.add_value(&"gd_example_kills", 2)
 	var value: Variant = StatisticsServer.get_value(&"gd_example_kills")
 	print("kills: ", value)
+	StatisticsServer.subtract_value(&"gd_example_kills")
+	StatisticsServer.raise_value(&"gd_example_kills", 10)
+	StatisticsServer.lower_value(&"gd_example_kills", 5)
+	var state: StatisticState = StatisticsServer.get_state(&"gd_example_kills")
+	print("state: ", state.value, " changed at ", state.changed_time)
+	StatisticsServer.set_value(&"gd_example_kills", 3)
 	StatisticsServer.save_path = SAVE_PATH
 	var error: Error = StatisticsServer.save()
 	print("save: ", error_string(error))

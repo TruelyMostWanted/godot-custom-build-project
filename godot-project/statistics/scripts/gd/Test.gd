@@ -19,6 +19,7 @@ func _run_tests() -> void:
 	_test_set_add_reset_sync()
 	_test_clamp_and_truncation()
 	_test_increment_only()
+	_test_step_and_state()
 	_test_signals()
 	_test_unregister_keeps_value()
 	_test_save_load()
@@ -51,6 +52,7 @@ func _test_properties() -> void:
 	expect_equal(stat.max_value, INF, "max_value defaults to INF")
 	expect_equal(stat.min_value, -INF, "min_value defaults to -INF")
 	expect(not stat.increment_only, "increment_only defaults to false")
+	expect_equal(stat.step, 0.0, "step defaults to 0")
 	stat.id = &"gd_props"
 	expect_equal(stat.id, &"gd_props", "id round trip")
 	stat.display_name = "Props"
@@ -154,6 +156,34 @@ func _test_increment_only() -> void:
 	expect_equal(StatisticsServer.get_value(&"gd_xp"), 1, "sync_value sets a lower value")
 	expect_equal(StatisticsServer.reset_value(&"gd_xp"), OK, "reset_value ignores increment_only")
 	expect_equal(StatisticsServer.get_value(&"gd_xp"), 0, "reset_value sets the default")
+
+
+func _test_step_and_state() -> void:
+	var stack: Statistic = Statistic.new()
+	stack.id = &"gd_stack"
+	stack.step = 5.0
+	StatisticsServer.register_statistic(stack)
+	StatisticsServer.set_value(&"gd_stack", 12)
+	expect_equal(StatisticsServer.get_value(&"gd_stack"), 10, "step rounds down to a multiple")
+	StatisticsServer.set_value(&"gd_stack", 13)
+	expect_equal(StatisticsServer.get_value(&"gd_stack"), 15, "step rounds up to a multiple")
+	var price: Statistic = Statistic.new()
+	price.id = &"gd_price"
+	price.value_type = Statistic.TYPE_FLOAT
+	price.step = 0.25
+	StatisticsServer.register_statistic(price)
+	StatisticsServer.set_value(&"gd_price", 1.1)
+	expect_equal(StatisticsServer.get_value(&"gd_price"), 1.0, "a FLOAT step rounds the value")
+	var state: StatisticState = StatisticsServer.get_state(&"gd_stack")
+	expect_equal(state.id, &"gd_stack", "state id")
+	expect_equal(state.value, 15, "state value")
+	expect(state.changed_time > 0, "state changed_time is set after a change")
+	expect(not state.from_sync, "state from_sync is false after set_value")
+	StatisticsServer.sync_value(&"gd_stack", 20)
+	expect_equal(state.value, 15, "a state is a copy")
+	expect(StatisticsServer.get_state(&"gd_stack").from_sync, "state from_sync is true after sync_value")
+	var states: Array[StatisticState] = StatisticsServer.get_states()
+	expect(states.size() >= 2, "get_states lists the registered statistics")
 
 
 func _test_signals() -> void:

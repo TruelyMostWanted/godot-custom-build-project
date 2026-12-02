@@ -29,6 +29,7 @@ public partial class Test : FeatureTest
         TestSetAddResetSync();
         TestClampAndTruncation();
         TestIncrementOnly();
+        TestStepAndState();
         TestSignals();
         TestUnregisterKeepsValue();
         TestSaveLoad();
@@ -175,6 +176,34 @@ public partial class Test : FeatureTest
         ExpectEqual((long)StatisticsServer.GetValue("cs_xp"), 1L, "sync_value sets a lower value");
         ExpectEqual(StatisticsServer.ResetValue("cs_xp"), Error.Ok, "reset_value ignores increment_only");
         ExpectEqual((long)StatisticsServer.GetValue("cs_xp"), 0L, "reset_value sets the default");
+    }
+
+    private void TestStepAndState()
+    {
+        var stack = new Statistic();
+        stack.Id = "cs_stack";
+        stack.Step = 5.0;
+        StatisticsServer.RegisterStatistic(stack);
+        StatisticsServer.SetValue("cs_stack", 12);
+        ExpectEqual((long)StatisticsServer.GetValue("cs_stack"), 10L, "step rounds down to a multiple");
+        StatisticsServer.SetValue("cs_stack", 13);
+        ExpectEqual((long)StatisticsServer.GetValue("cs_stack"), 15L, "step rounds up to a multiple");
+        var price = new Statistic();
+        price.Id = "cs_price";
+        price.ValueType = Statistic.Type.Float;
+        price.Step = 0.25;
+        StatisticsServer.RegisterStatistic(price);
+        StatisticsServer.SetValue("cs_price", 1.1);
+        ExpectEqual((double)StatisticsServer.GetValue("cs_price"), 1.0, "a FLOAT step rounds the value");
+        StatisticState state = StatisticsServer.GetState("cs_stack");
+        ExpectEqual((string)state.Id, "cs_stack", "state id");
+        ExpectEqual((long)state.Value, 15L, "state value");
+        Expect(state.ChangedTime > 0, "state changed_time is set after a change");
+        Expect(!state.FromSync, "state from_sync is false after set_value");
+        StatisticsServer.SyncValue("cs_stack", 20);
+        ExpectEqual((long)state.Value, 15L, "a state is a copy");
+        Expect(StatisticsServer.GetState("cs_stack").FromSync, "state from_sync is true after sync_value");
+        Expect(StatisticsServer.GetStates().Count >= 2, "get_states lists the registered statistics");
     }
 
     private void TestSignals()
