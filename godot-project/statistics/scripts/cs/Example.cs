@@ -12,7 +12,9 @@ public partial class Example : Node
         var kills = new Statistic();
         kills.Id = "cs_example_kills";
         kills.DisplayName = "Enemies killed";
-        StatisticsServer.RegisterStatistic(kills);
+        var statistics = new Godot.Statistics();
+        statistics.Entries.Add(kills);
+        StatisticsServer.AddStatistics(statistics);
         StatisticsServer.StatisticChanged += OnStatisticChanged;
         StatisticsServer.AddValue("cs_example_kills");
         StatisticsServer.AddValue("cs_example_kills", 2);
@@ -32,10 +34,10 @@ public partial class Example : Node
         GD.Print("load: ", error);
         value = StatisticsServer.GetValue("cs_example_kills");
         GD.Print("kills after load: ", value);
-        StatisticsServer.UnregisterStatistic("cs_example_kills");
+        StatisticsServer.UnloadStatistics("");
         StatisticsServer.StatisticChanged -= OnStatisticChanged;
         StatisticsServer.SavePath = "";
-        // Loads the player file again: the kept values of the unregistered ids are dropped, so quitting saves nothing of the test.
+        // Loads the player file again: the kept values of the unloaded ids are dropped, so quitting saves nothing of the test.
         StatisticsServer.Load();
         DirAccess.RemoveAbsolute(SavePath);
         GetTree().Quit();

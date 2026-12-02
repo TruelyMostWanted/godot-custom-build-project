@@ -1,40 +1,44 @@
 extends FeatureTest
-## Full API test of Achievements (AchievementCondition, Achievement, AchievementCatalog, AchievementState,
+## Full API test of Achievements (AchievementCondition, Achievement, Achievements, Statistics, AchievementState,
 ## AchievementsServer, AchievementItem, AchievementProgressBar, AchievementView, AchievementPopup).
-## Same tests as scripts/cs/Test.cs. Engine errors printed on purpose, once each: unknown achievement, duplicate catalog id.
+## Same tests as scripts/cs/Test.cs. Engine errors printed on purpose, once each: unknown achievement, duplicate achievements id.
 
+const STATISTICS_SAVE_PATH: String = "user://achievements_test_statistics.cfg"
 const SAVE_PATH: String = "user://achievements_test.cfg"
+const JSON_ACHIEVEMENTS_PATH: String = "user://achievements_test_roundtrip.json"
 const TRES_PATH: String = "user://achievements_test.tres"
 const JSON_PATH: String = "user://achievements_test.json"
 
 var _unlocks: Array = []
 var _progress_count: int = 0
 var _reset_ids: Array = []
-var _loaded_catalogs: Array = []
-var _unloaded_catalogs: Array = []
+var _loaded_ids: Array = []
+var _unloaded_ids: Array = []
 var _saved_count: int = 0
 var _loaded_count: int = 0
 
 
 func _run_tests() -> void:
-	StatisticsServer.save_path = SAVE_PATH
+	StatisticsServer.save_path = STATISTICS_SAVE_PATH
+	AchievementsServer.save_path = SAVE_PATH
 	_connect_signals()
 	_test_condition()
 	_test_achievement_properties()
-	_test_catalog()
+	_test_achievements_resource()
 	_test_add_and_queries()
 	_test_unlock_and_progress()
 	_test_sync_and_reset()
 	_test_state()
 	_test_errors()
 	_test_save_load()
-	_test_load_catalog_files()
+	_test_load_files()
 	_test_progress_bar()
 	_test_item()
 	_test_view()
 	_test_popup()
 	await _test_popup_fit()
 	_test_project_settings()
+	_test_save_paths_and_signals()
 	_cleanup()
 
 
@@ -42,8 +46,8 @@ func _connect_signals() -> void:
 	AchievementsServer.achievement_unlocked.connect(_on_achievement_unlocked)
 	AchievementsServer.achievement_progress_changed.connect(_on_progress_changed)
 	AchievementsServer.achievement_reset.connect(_on_reset)
-	AchievementsServer.catalog_loaded.connect(_on_catalog_loaded)
-	AchievementsServer.catalog_unloaded.connect(_on_catalog_unloaded)
+	AchievementsServer.achievements_loaded.connect(_on_achievements_loaded)
+	AchievementsServer.achievements_unloaded.connect(_on_achievements_unloaded)
 	AchievementsServer.saved.connect(_on_saved)
 	AchievementsServer.loaded.connect(_on_loaded)
 
@@ -60,12 +64,12 @@ func _on_reset(id: StringName) -> void:
 	_reset_ids.append(id)
 
 
-func _on_catalog_loaded(id: StringName) -> void:
-	_loaded_catalogs.append(id)
+func _on_achievements_loaded(id: StringName) -> void:
+	_loaded_ids.append(id)
 
 
-func _on_catalog_unloaded(id: StringName) -> void:
-	_unloaded_catalogs.append(id)
+func _on_achievements_unloaded(id: StringName) -> void:
+	_unloaded_ids.append(id)
 
 
 func _on_saved() -> void:
@@ -84,25 +88,34 @@ func _make_condition(statistic: StringName, compare: AchievementCondition.Compar
 	return condition
 
 
-## Catalog "gd": statistic "kills", achievements "first" (kills >= 1) and "hundred" (kills >= 100, hidden, category Combat).
-func _make_catalog(id: StringName) -> AchievementCatalog:
+## Statistics "<id>": statistic "kills" (full id "<id>/kills").
+func _make_statistics(id: StringName) -> Statistics:
 	var kills: Statistic = Statistic.new()
 	kills.id = &"kills"
+	var statistics: Statistics = Statistics.new()
+	statistics.id = id
+	statistics.entries = [kills]
+	return statistics
+
+
+## Achievements "<id>": "first" (kills >= 1) and "hundred" (kills >= 100, hidden, category Combat), both on "<id>/kills".
+func _make_achievements(id: StringName) -> Achievements:
 	var first: Achievement = Achievement.new()
 	first.id = &"first"
 	first.display_name = "First"
-	first.conditions = [_make_condition(&"kills", AchievementCondition.GREATER_EQUAL, 1)]
+	first.conditions = [_make_condition(StringName(str(id) + "/kills"), AchievementCondition.GREATER_EQUAL, 1)]
 	var hundred: Achievement = Achievement.new()
 	hundred.id = &"hundred"
 	hundred.display_name = "Hundred"
 	hundred.hidden = true
 	hundred.category = "Combat"
-	hundred.conditions = [_make_condition(&"kills", AchievementCondition.GREATER_EQUAL, 100)]
-	var catalog: AchievementCatalog = AchievementCatalog.new()
-	catalog.id = id
-	catalog.statistics = [kills]
-	catalog.achievements = [first, hundred]
-	return catalog
+	hundred.order = 7
+	hundred.match_mode = Achievement.MATCH_ANY
+	hundred.conditions = [_make_condition(StringName(str(id) + "/kills"), AchievementCondition.GREATER_EQUAL, 100)]
+	var achievements: Achievements = Achievements.new()
+	achievements.id = id
+	achievements.entries = [first, hundred]
+	return achievements
 
 
 func _test_condition() -> void:
@@ -150,34 +163,39 @@ func _test_achievement_properties() -> void:
 	expect_equal(achievement.icon_locked, icon, "icon_locked round trip")
 
 
-func _test_catalog() -> void:
-	var catalog: AchievementCatalog = _make_catalog(&"gd")
-	expect_equal(catalog.priority, 0, "priority defaults to 0")
-	catalog.priority = 2
-	expect_equal(catalog.get_prefixed_id(&"first"), &"gd/first", "get_prefixed_id adds the catalog id")
-	var copy: AchievementCatalog = AchievementCatalog.new()
-	expect_equal(copy.parse_json(catalog.to_json()), OK, "parse_json reads to_json")
+func _test_achievements_resource() -> void:
+	var achievements: Achievements = _make_achievements(&"gd")
+	expect_equal(achievements.priority, 0, "priority defaults to 0")
+	achievements.priority = 2
+	expect_equal(achievements.get_prefixed_id(&"first"), &"gd/first", "get_prefixed_id adds the resource id")
+	var copy: Achievements = Achievements.new()
+	expect_equal(copy.parse_json(achievements.to_json()), OK, "parse_json reads to_json")
 	expect_equal(copy.id, &"gd", "json keeps the id")
 	expect_equal(copy.priority, 2, "json keeps the priority")
-	expect_equal(copy.statistics.size(), 1, "json keeps the statistics")
-	expect_equal(copy.achievements.size(), 2, "json keeps the achievements")
-	var hundred: Achievement = copy.achievements[1]
+	expect_equal(copy.entries.size(), 2, "json keeps the entries")
+	var hundred: Achievement = copy.entries[1]
+	expect_equal(hundred.id, &"hundred", "json keeps the entry id")
 	expect(hundred.hidden, "json keeps hidden")
 	expect_equal(hundred.category, "Combat", "json keeps category")
+	expect_equal(hundred.order, 7, "json keeps order")
+	expect_equal(hundred.match_mode, Achievement.MATCH_ANY, "json keeps match_mode")
+	expect_equal(hundred.conditions.size(), 1, "json keeps the conditions")
 	var condition: AchievementCondition = hundred.conditions[0]
+	expect_equal(condition.statistic, &"gd/kills", "json keeps the condition statistic")
 	expect_equal(condition.value, 100.0, "json keeps the condition value")
 
 
 func _test_add_and_queries() -> void:
-	expect_equal(AchievementsServer.add_catalog(_make_catalog(&"gd")), OK, "add_catalog returns OK")
-	expect(_loaded_catalogs.has(&"gd"), "catalog_loaded is emitted")
-	expect(AchievementsServer.has_catalog(&"gd"), "has_catalog is true")
-	expect(AchievementsServer.get_catalog(&"gd") != null, "get_catalog returns the catalog")
-	expect(AchievementsServer.get_catalog_ids().has(&"gd"), "get_catalog_ids lists it")
-	expect(AchievementsServer.has_achievement(&"gd/first"), "achievement ids get the catalog prefix")
+	expect_equal(StatisticsServer.add_statistics(_make_statistics(&"gd")), OK, "add_statistics returns OK")
+	expect(StatisticsServer.has_statistic(&"gd/kills"), "the statistic is registered with the prefix")
+	expect_equal(AchievementsServer.add_achievements(_make_achievements(&"gd")), OK, "add_achievements returns OK")
+	expect(_loaded_ids.has(&"gd"), "achievements_loaded is emitted")
+	expect(AchievementsServer.has_achievements(&"gd"), "has_achievements is true")
+	expect(AchievementsServer.get_achievements(&"gd") != null, "get_achievements returns the resource")
+	expect(AchievementsServer.get_loaded_ids().has(&"gd"), "get_loaded_ids lists it")
+	expect(AchievementsServer.has_achievement(&"gd/first"), "achievement ids get the resource prefix")
 	expect_equal(AchievementsServer.get_achievement(&"gd/first").display_name, "First", "get_achievement returns the definition")
 	expect(AchievementsServer.get_achievement_ids().has(&"gd/hundred"), "get_achievement_ids lists it")
-	expect(StatisticsServer.has_statistic(&"gd/kills"), "the catalog statistic is registered with the prefix")
 
 
 func _test_unlock_and_progress() -> void:
@@ -222,7 +240,7 @@ func _test_state() -> void:
 
 func _test_errors() -> void:
 	expect_equal(AchievementsServer.unlock(&"gd/missing"), ERR_DOES_NOT_EXIST, "unlock of an unknown id fails")
-	expect_equal(AchievementsServer.add_catalog(_make_catalog(&"gd")), ERR_ALREADY_EXISTS, "a second catalog with the same id fails")
+	expect_equal(AchievementsServer.add_achievements(_make_achievements(&"gd")), ERR_ALREADY_EXISTS, "a second achievements resource with the same id fails")
 	expect(not AchievementsServer.is_unlocked(&"gd/missing"), "is_unlocked of an unknown id is false")
 
 
@@ -233,27 +251,30 @@ func _test_save_load() -> void:
 	expect_equal(_saved_count, saved_before + 1, "saved is emitted")
 	expect(not AchievementsServer.is_dirty(), "not dirty after save")
 	var file: ConfigFile = ConfigFile.new()
-	expect_equal(file.load(SAVE_PATH), OK, "the save file exists")
+	expect_equal(file.load(SAVE_PATH), OK, "the achievements file exists")
 	expect(file.has_section_key("achievements", "gd/first"), "the unlock is saved")
+	expect(not file.has_section("statistics"), "the achievements file has no statistics section")
+	expect_equal(StatisticsServer.save(), OK, "the statistics save returns OK")
+	expect(FileAccess.file_exists(STATISTICS_SAVE_PATH), "the statistics go to their own file")
 	AchievementsServer.reset(&"gd/first")
 	expect_equal(AchievementsServer.load(), OK, "load returns OK")
 	expect_equal(_loaded_count, loaded_before + 1, "loaded is emitted")
 	expect(AchievementsServer.is_unlocked(&"gd/first"), "load restores the unlock")
 
 
-func _test_load_catalog_files() -> void:
-	expect_equal(ResourceSaver.save(_make_catalog(&"gd_tres"), TRES_PATH), OK, "the catalog saves as .tres")
-	expect_equal(AchievementsServer.load_catalog(TRES_PATH), OK, "load_catalog reads a .tres")
+func _test_load_files() -> void:
+	expect_equal(ResourceSaver.save(_make_achievements(&"gd_tres"), TRES_PATH), OK, "the resource saves as .tres")
+	expect_equal(AchievementsServer.load_achievements(TRES_PATH), OK, "load_achievements reads a .tres")
 	expect(AchievementsServer.has_achievement(&"gd_tres/first"), "the .tres achievements are loaded")
 	var file: FileAccess = FileAccess.open(JSON_PATH, FileAccess.WRITE)
-	file.store_string(_make_catalog(&"gd_json").to_json())
+	file.store_string(_make_achievements(&"gd_json").to_json())
 	file.close()
-	expect_equal(AchievementsServer.load_catalog(JSON_PATH), OK, "load_catalog reads achievements.json")
+	expect_equal(AchievementsServer.load_achievements(JSON_PATH), OK, "load_achievements reads achievements.json")
 	expect(AchievementsServer.has_achievement(&"gd_json/hundred"), "the JSON achievements are loaded")
-	expect_equal(AchievementsServer.unload_catalog(&"gd_json"), OK, "unload_catalog returns OK")
-	expect(_unloaded_catalogs.has(&"gd_json"), "catalog_unloaded is emitted")
-	expect(not StatisticsServer.has_statistic(&"gd_json/kills"), "unload unregisters the catalog statistics")
-	AchievementsServer.unload_catalog(&"gd_tres")
+	expect_equal(AchievementsServer.unload_achievements(&"gd_json"), OK, "unload_achievements returns OK")
+	expect(_unloaded_ids.has(&"gd_json"), "achievements_unloaded is emitted")
+	expect(not AchievementsServer.has_achievements(&"gd_json"), "has_achievements is false after unload")
+	AchievementsServer.unload_achievements(&"gd_tres")
 
 
 func _test_progress_bar() -> void:
@@ -328,23 +349,52 @@ func _test_popup_fit() -> void:
 
 
 func _test_project_settings() -> void:
-	expect_equal(ProjectSettings.get_setting("application/achievements/catalog"), "", "catalog defaults to empty")
-	expect_equal(ProjectSettings.get_setting("application/achievements/auto_load_packs"), false, "auto_load_packs defaults to false")
+	expect_equal(ProjectSettings.get_setting("achievements/enabled"), false, "enabled defaults to false")
+	expect_equal(ProjectSettings.get_setting("achievements/definitions"), "", "definitions defaults to empty")
+	expect_equal(ProjectSettings.get_setting("achievements/states"), "user://achievements.cfg", "states defaults to user://achievements.cfg")
+	expect_equal(ProjectSettings.get_setting("achievements/auto_save"), AchievementsServer.AUTO_SAVE_ON_UNLOCK, "auto_save defaults to On Unlock")
+	expect_equal(ProjectSettings.get_setting("achievements/auto_save_interval"), 60.0, "auto_save_interval defaults to 60")
+	expect_equal(ProjectSettings.get_setting("achievements/auto_load_packs"), false, "auto_load_packs defaults to false")
+
+
+func _test_save_paths_and_signals() -> void:
+	expect_equal(AchievementsServer.save_path, SAVE_PATH, "save_path round trip")
+	AchievementsServer.save_path = ""
+	expect_equal(AchievementsServer.save_path, "user://achievements.cfg", "an empty save_path means the setting")
+	AchievementsServer.save_path = SAVE_PATH
+	expect_equal(AchievementsServer.AUTO_SAVE_INTERVAL, 1, "AutoSave INTERVAL is 1")
+	expect_equal(AchievementsServer.AUTO_SAVE_NEVER, 2, "AutoSave NEVER is 2")
+	var before: int = _loaded_ids.size()
+	var file: FileAccess = FileAccess.open(JSON_ACHIEVEMENTS_PATH, FileAccess.WRITE)
+	file.store_string(_make_achievements(&"gd_file").to_json())
+	file.close()
+	expect_equal(AchievementsServer.load_achievements(JSON_ACHIEVEMENTS_PATH), OK, "load_achievements reads a temp achievements.json")
+	expect_equal(_loaded_ids.size(), before + 1, "achievements_loaded is emitted once")
+	expect_equal(_loaded_ids.back(), &"gd_file", "achievements_loaded carries the id")
+	expect(AchievementsServer.get_loaded_ids().has(&"gd_file"), "get_loaded_ids lists the loaded file")
+	AchievementsServer.unload_achievements(&"gd_file")
+	expect_equal(_unloaded_ids.back(), &"gd_file", "achievements_unloaded carries the id")
 
 
 func _cleanup() -> void:
 	AchievementsServer.achievement_unlocked.disconnect(_on_achievement_unlocked)
 	AchievementsServer.achievement_progress_changed.disconnect(_on_progress_changed)
 	AchievementsServer.achievement_reset.disconnect(_on_reset)
-	AchievementsServer.catalog_loaded.disconnect(_on_catalog_loaded)
-	AchievementsServer.catalog_unloaded.disconnect(_on_catalog_unloaded)
+	AchievementsServer.achievements_loaded.disconnect(_on_achievements_loaded)
+	AchievementsServer.achievements_unloaded.disconnect(_on_achievements_unloaded)
 	AchievementsServer.saved.disconnect(_on_saved)
 	AchievementsServer.loaded.disconnect(_on_loaded)
-	AchievementsServer.unload_catalog(&"gd")
+	for id: StringName in AchievementsServer.get_loaded_ids():
+		AchievementsServer.unload_achievements(id)
+	for id: StringName in StatisticsServer.get_loaded_ids():
+		StatisticsServer.unload_statistics(id)
 	StatisticsServer.save_path = ""
-	# Loads the player file again, so quitting saves nothing of the test.
+	AchievementsServer.save_path = ""
+	# Loads the player files again, so quitting saves nothing of the test.
 	StatisticsServer.load()
 	AchievementsServer.load()
+	DirAccess.remove_absolute(STATISTICS_SAVE_PATH)
 	DirAccess.remove_absolute(SAVE_PATH)
 	DirAccess.remove_absolute(TRES_PATH)
 	DirAccess.remove_absolute(JSON_PATH)
+	DirAccess.remove_absolute(JSON_ACHIEVEMENTS_PATH)

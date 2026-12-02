@@ -9,7 +9,9 @@ func _ready() -> void:
 	var kills: Statistic = Statistic.new()
 	kills.id = &"gd_example_kills"
 	kills.display_name = "Enemies killed"
-	StatisticsServer.register_statistic(kills)
+	var statistics: Statistics = Statistics.new()
+	statistics.entries.append(kills)
+	StatisticsServer.add_statistics(statistics)
 	StatisticsServer.statistic_changed.connect(_on_statistic_changed)
 	StatisticsServer.add_value(&"gd_example_kills")
 	StatisticsServer.add_value(&"gd_example_kills", 2)
@@ -29,10 +31,10 @@ func _ready() -> void:
 	print("load: ", error_string(error))
 	value = StatisticsServer.get_value(&"gd_example_kills")
 	print("kills after load: ", value)
-	StatisticsServer.unregister_statistic(&"gd_example_kills")
+	StatisticsServer.unload_statistics(&"")
 	StatisticsServer.statistic_changed.disconnect(_on_statistic_changed)
 	StatisticsServer.save_path = ""
-	# Loads the player file again: the kept values of the unregistered ids are dropped, so quitting saves nothing of the test.
+	# Loads the player file again: the kept values of the unloaded ids are dropped, so quitting saves nothing of the test.
 	StatisticsServer.load()
 	DirAccess.remove_absolute(SAVE_PATH)
 	get_tree().quit()

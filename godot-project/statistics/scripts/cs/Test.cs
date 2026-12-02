@@ -8,30 +8,36 @@ namespace TruelyInteractive.StatisticsGuide;
 
 /// <summary>
 /// Full API test of Statistics (Statistic, StatisticsServer, StatisticLabel, StatisticsView). Same tests as scripts/gd/Test.gd.
-/// Engine errors printed on purpose, once each: unknown id, duplicate id, increment_only.
+/// Engine errors printed on purpose, once each: unknown id, duplicate Statistics id, null Statistics, unknown unload, increment_only.
 /// </summary>
 public partial class Test : FeatureTest
 {
     private const string SavePathTest = "user://statistics_test.cfg";
     private const string MissingPath = "user://statistics_missing.cfg";
-    private const string AutoSaveSetting = "application/achievements/auto_save";
+    private const string JsonPath = "user://statistics_test.json";
+    private const string AutoSaveSetting = "statistics/auto_save";
 
     private readonly List<string> _changes = new();
-    private int _statisticsChangedCount;
+    private readonly List<string> _loadedIds = new();
+    private readonly List<string> _unloadedIds = new();
+    private readonly Godot.Statistics _game = new();
     private int _savedCount;
     private int _loadedCount;
 
     protected override Task RunTests()
     {
         TestProperties();
-        TestRegister();
+        TestAddStatistics();
         TestQueries();
         TestSetAddResetSync();
         TestClampAndTruncation();
         TestIncrementOnly();
         TestStepAndState();
         TestSignals();
-        TestUnregisterKeepsValue();
+        TestUnloadKeepsValue();
+        TestPrefix();
+        TestPriority();
+        TestJson();
         TestSaveLoad();
         TestLoadMissing();
         TestLabel();
@@ -47,9 +53,25 @@ public partial class Test : FeatureTest
         _changes.Add($"{id} {oldValue} {newValue} {mode}");
     }
 
-    private void OnStatisticsChanged()
+    private void OnStatisticsLoaded(StringName id)
     {
-        _statisticsChangedCount++;
+        _loadedIds.Add(id);
+    }
+
+    private void OnStatisticsUnloaded(StringName id)
+    {
+        _unloadedIds.Add(id);
+    }
+
+    // Adds a statistic to the shared game Statistics (empty id) and loads it again.
+    private Error Register(Statistic stat)
+    {
+        _game.Entries.Add(stat);
+        if (StatisticsServer.HasStatistics(""))
+        {
+            StatisticsServer.UnloadStatistics("");
+        }
+        return StatisticsServer.AddStatistics(_game);
     }
 
     private void OnSaved()
@@ -90,15 +112,29 @@ public partial class Test : FeatureTest
         ExpectEqual((long)stat.GetTypedDefault(), 2L, "get_typed_default truncates to INT");
     }
 
-    private void TestRegister()
+    private void TestAddStatistics()
     {
+        var entry = new Statistic();
+        entry.Id = "kills";
+        var pack = new Godot.Statistics();
+        pack.Id = "cs_pack";
+        pack.Entries.Add(entry);
+        ExpectEqual(StatisticsServer.AddStatistics(pack), Error.Ok, "add_statistics returns OK");
+        ExpectEqual(StatisticsServer.AddStatistics(pack), Error.AlreadyExists, "the same Statistics id again fails");
+        var twin = new Godot.Statistics();
+        twin.Id = "cs_pack";
+        ExpectEqual(StatisticsServer.AddStatistics(twin), Error.AlreadyExists, "another Statistics with the same id fails");
+        ExpectEqual(StatisticsServer.AddStatistics(null), Error.InvalidParameter, "null is an invalid parameter");
+        Expect(StatisticsServer.HasStatistics("cs_pack"), "has_statistics is true");
+        Expect(!StatisticsServer.HasStatistics("cs_nothing"), "has_statistics is false for an unknown id");
+        Expect(StatisticsServer.GetStatistics("cs_pack") == pack, "get_statistics returns the added resource");
+        Expect(StatisticsServer.GetLoadedIds().Contains(new StringName("cs_pack")), "get_loaded_ids lists the id");
+        ExpectEqual(StatisticsServer.UnloadStatistics("cs_pack"), Error.Ok, "unload_statistics returns OK");
+        Expect(!StatisticsServer.HasStatistics("cs_pack"), "the Statistics id is gone after unload");
+        ExpectEqual(StatisticsServer.UnloadStatistics("cs_pack"), Error.DoesNotExist, "unload of an unknown id fails");
         var stat = new Statistic();
         stat.Id = "cs_register";
-        ExpectEqual(StatisticsServer.RegisterStatistic(stat), Error.Ok, "register returns OK");
-        ExpectEqual(StatisticsServer.RegisterStatistic(stat), Error.Ok, "the same object again is OK");
-        var other = new Statistic();
-        other.Id = "cs_register";
-        ExpectEqual(StatisticsServer.RegisterStatistic(other), Error.AlreadyExists, "another object with the same id fails");
+        ExpectEqual(Register(stat), Error.Ok, "add_statistics of the shared game Statistics returns OK");
     }
 
     private void TestQueries()
@@ -144,20 +180,20 @@ public partial class Test : FeatureTest
         clamped.Id = "cs_clamped";
         clamped.MinValue = 0.0f;
         clamped.MaxValue = 10.0f;
-        StatisticsServer.RegisterStatistic(clamped);
+        Register(clamped);
         StatisticsServer.SetValue("cs_clamped", 50);
         ExpectEqual((long)StatisticsServer.GetValue("cs_clamped"), 10L, "set_value clamps to max_value");
         StatisticsServer.SetValue("cs_clamped", -5);
         ExpectEqual((long)StatisticsServer.GetValue("cs_clamped"), 0L, "set_value clamps to min_value");
         var counter = new Statistic();
         counter.Id = "cs_truncated";
-        StatisticsServer.RegisterStatistic(counter);
+        Register(counter);
         StatisticsServer.AddValue("cs_truncated", 2.7);
         ExpectEqual((long)StatisticsServer.GetValue("cs_truncated"), 2L, "a FLOAT amount truncates on an INT statistic");
         var floatStat = new Statistic();
         floatStat.Id = "cs_float";
         floatStat.ValueType = Statistic.Type.Float;
-        StatisticsServer.RegisterStatistic(floatStat);
+        Register(floatStat);
         StatisticsServer.SetValue("cs_float", 2.5);
         ExpectEqual((double)StatisticsServer.GetValue("cs_float"), 2.5, "a FLOAT statistic keeps the fraction");
     }
@@ -167,7 +203,7 @@ public partial class Test : FeatureTest
         var xp = new Statistic();
         xp.Id = "cs_xp";
         xp.IncrementOnly = true;
-        StatisticsServer.RegisterStatistic(xp);
+        Register(xp);
         StatisticsServer.SetValue("cs_xp", 5);
         ExpectEqual(StatisticsServer.SetValue("cs_xp", 3), Error.InvalidParameter, "increment_only refuses a lower value");
         ExpectEqual((long)StatisticsServer.GetValue("cs_xp"), 5L, "the value stays after a refused value");
@@ -183,7 +219,7 @@ public partial class Test : FeatureTest
         var stack = new Statistic();
         stack.Id = "cs_stack";
         stack.Step = 5.0;
-        StatisticsServer.RegisterStatistic(stack);
+        Register(stack);
         StatisticsServer.SetValue("cs_stack", 12);
         ExpectEqual((long)StatisticsServer.GetValue("cs_stack"), 10L, "step rounds down to a multiple");
         StatisticsServer.SetValue("cs_stack", 13);
@@ -192,7 +228,7 @@ public partial class Test : FeatureTest
         price.Id = "cs_price";
         price.ValueType = Statistic.Type.Float;
         price.Step = 0.25;
-        StatisticsServer.RegisterStatistic(price);
+        Register(price);
         StatisticsServer.SetValue("cs_price", 1.1);
         ExpectEqual((double)StatisticsServer.GetValue("cs_price"), 1.0, "a FLOAT step rounds the value");
         StatisticState state = StatisticsServer.GetState("cs_stack");
@@ -218,28 +254,104 @@ public partial class Test : FeatureTest
         ExpectEqual(_changes[0], "cs_register 0 4 set", "statistic_changed of set_value");
         ExpectEqual(_changes[1], "cs_register 4 9 sync", "statistic_changed of sync_value has from_sync true");
         StatisticsServer.StatisticChanged -= OnStatisticChanged;
-        StatisticsServer.StatisticsChanged += OnStatisticsChanged;
-        _statisticsChangedCount = 0;
+        StatisticsServer.StatisticsLoaded += OnStatisticsLoaded;
+        StatisticsServer.StatisticsUnloaded += OnStatisticsUnloaded;
+        _loadedIds.Clear();
+        _unloadedIds.Clear();
         var temp = new Statistic();
         temp.Id = "cs_temp";
-        StatisticsServer.RegisterStatistic(temp);
-        ExpectEqual(_statisticsChangedCount, 1, "statistics_changed on register");
-        StatisticsServer.UnregisterStatistic("cs_temp");
-        ExpectEqual(_statisticsChangedCount, 2, "statistics_changed on unregister");
+        var tempSet = new Godot.Statistics();
+        tempSet.Id = "cs_temp_set";
+        tempSet.Entries.Add(temp);
+        StatisticsServer.AddStatistics(tempSet);
+        ExpectEqual(string.Join(",", _loadedIds), "cs_temp_set", "statistics_loaded on add_statistics");
+        StatisticsServer.UnloadStatistics("cs_temp_set");
+        ExpectEqual(string.Join(",", _unloadedIds), "cs_temp_set", "statistics_unloaded on unload_statistics");
+        StatisticsServer.StatisticsLoaded -= OnStatisticsLoaded;
+        StatisticsServer.StatisticsUnloaded -= OnStatisticsUnloaded;
     }
 
-    private void TestUnregisterKeepsValue()
+    private void TestUnloadKeepsValue()
     {
         var keep = new Statistic();
-        keep.Id = "cs_keep";
-        StatisticsServer.RegisterStatistic(keep);
-        StatisticsServer.SetValue("cs_keep", 42);
-        ExpectEqual(StatisticsServer.UnregisterStatistic("cs_keep"), Error.Ok, "unregister_statistic returns OK");
-        Expect(!StatisticsServer.HasStatistic("cs_keep"), "the id is gone after unregister");
-        var again = new Statistic();
-        again.Id = "cs_keep";
-        StatisticsServer.RegisterStatistic(again);
-        ExpectEqual((long)StatisticsServer.GetValue("cs_keep"), 42L, "the value is applied again on registration");
+        keep.Id = "keep";
+        var keepSet = new Godot.Statistics();
+        keepSet.Id = "cs_keep";
+        keepSet.Entries.Add(keep);
+        StatisticsServer.AddStatistics(keepSet);
+        StatisticsServer.SetValue("cs_keep/keep", 42);
+        ExpectEqual(StatisticsServer.UnloadStatistics("cs_keep"), Error.Ok, "unload_statistics returns OK");
+        Expect(!StatisticsServer.HasStatistic("cs_keep/keep"), "the statistic id is gone after unload");
+        StatisticsServer.AddStatistics(keepSet);
+        ExpectEqual((long)StatisticsServer.GetValue("cs_keep/keep"), 42L, "the value is applied again on add_statistics");
+    }
+
+    private void TestPrefix()
+    {
+        var kills = new Statistic();
+        kills.Id = "kills";
+        var pack = new Godot.Statistics();
+        pack.Id = "cs_prefix";
+        pack.Entries.Add(kills);
+        ExpectEqual((string)pack.GetPrefixedId("kills"), "cs_prefix/kills", "get_prefixed_id adds the Statistics id");
+        StatisticsServer.AddStatistics(pack);
+        Expect(StatisticsServer.HasStatistic("cs_prefix/kills"), "the entry id is prefixed with the Statistics id");
+        Expect(!StatisticsServer.HasStatistic("kills"), "the unprefixed id is not registered");
+        ExpectEqual(StatisticsServer.AddValue("cs_prefix/kills"), Error.Ok, "a prefixed statistic can be changed");
+        var plain = new Godot.Statistics();
+        ExpectEqual((string)plain.GetPrefixedId("kills"), "kills", "an empty Statistics id adds no prefix");
+    }
+
+    private void TestPriority()
+    {
+        var low = new Statistic();
+        low.Id = "x";
+        low.DisplayName = "low";
+        var lowSet = new Godot.Statistics();
+        lowSet.Id = "cs_a";
+        lowSet.Entries.Add(low);
+        StatisticsServer.AddStatistics(lowSet);
+        // The shared game Statistics owns the empty id: swap it for the high priority one.
+        StatisticsServer.UnloadStatistics("");
+        var high = new Statistic();
+        high.Id = "cs_a/x";
+        high.DisplayName = "high";
+        var highSet = new Godot.Statistics();
+        highSet.Priority = 3;
+        highSet.Entries.Add(high);
+        StatisticsServer.AddStatistics(highSet);
+        ExpectEqual(StatisticsServer.GetStatistic("cs_a/x").DisplayName, "high", "the higher priority wins on equal ids");
+        StatisticsServer.UnloadStatistics("");
+        ExpectEqual(StatisticsServer.GetStatistic("cs_a/x").DisplayName, "low", "the lower priority is back after unloading the higher");
+        StatisticsServer.AddStatistics(_game);
+    }
+
+    private void TestJson()
+    {
+        var level = new Statistic();
+        level.Id = "level";
+        level.MaxValue = 9.0f;
+        level.IncrementOnly = true;
+        var source = new Godot.Statistics();
+        source.Id = "cs_json";
+        source.Priority = 2;
+        source.Entries.Add(level);
+        string text = source.ToJson();
+        var copy = new Godot.Statistics();
+        ExpectEqual(copy.ParseJson(text), Error.Ok, "parse_json returns OK");
+        ExpectEqual((string)copy.Id, "cs_json", "json round trip keeps the id");
+        ExpectEqual(copy.Priority, 2, "json round trip keeps the priority");
+        ExpectEqual(copy.Entries.Count, 1, "json round trip keeps the entries");
+        ExpectEqual((string)copy.Entries[0].Id, "level", "json round trip keeps the entry id");
+        ExpectEqual(copy.Entries[0].MaxValue, 9.0f, "json round trip keeps max_value");
+        Expect(copy.Entries[0].IncrementOnly, "json round trip keeps increment_only");
+        var file = FileAccess.Open(JsonPath, FileAccess.ModeFlags.Write);
+        file.StoreString(text);
+        file.Close();
+        ExpectEqual(StatisticsServer.LoadStatistics(JsonPath), Error.Ok, "load_statistics loads a .json file");
+        Expect(StatisticsServer.HasStatistic("cs_json/level"), "the json entry is registered with the prefix");
+        ExpectEqual(StatisticsServer.LoadStatistics(JsonPath), Error.AlreadyExists, "the same Statistics id cannot be loaded twice");
+        DirAccess.RemoveAbsolute(JsonPath);
     }
 
     private void TestSaveLoad()
@@ -261,7 +373,7 @@ public partial class Test : FeatureTest
         Expect(check.HasSectionKey("statistics", "cs_register"), "cs_register is a key of section statistics");
         ExpectEqual((long)check.GetValue("statistics", "cs_register"), 12L, "saved int value");
         ExpectEqual((double)check.GetValue("statistics", "cs_float"), 3.25, "saved float value");
-        ExpectEqual((string)check.GetValue("other", "kept"), "yes", "the other section is kept");
+        Expect(!check.HasSection("other"), "the file is written whole: no other section");
         StatisticsServer.SetValue("cs_register", 0);
         ExpectEqual(StatisticsServer.Load(), Error.Ok, "load returns OK");
         ExpectEqual(_loadedCount, 1, "loaded is emitted");
@@ -284,7 +396,7 @@ public partial class Test : FeatureTest
         var stat = new Statistic();
         stat.Id = "cs_label";
         stat.DisplayName = "Name";
-        StatisticsServer.RegisterStatistic(stat);
+        Register(stat);
         StatisticsServer.SetValue("cs_label", 3);
         var label = new StatisticLabel();
         AddChild(label);
@@ -313,9 +425,12 @@ public partial class Test : FeatureTest
 
     private void TestProjectSettings()
     {
-        ExpectEqual((string)ProjectSettings.GetSetting("application/achievements/save_path"), "user://achievements.cfg", "save_path defaults to user://achievements.cfg");
+        ExpectEqual((bool)ProjectSettings.GetSetting("statistics/enabled"), false, "enabled defaults to false");
+        ExpectEqual((string)ProjectSettings.GetSetting("statistics/definitions"), "", "definitions defaults to empty");
+        ExpectEqual((string)ProjectSettings.GetSetting("statistics/values"), "user://statistics.cfg", "values defaults to user://statistics.cfg");
         ExpectEqual((long)ProjectSettings.GetSetting(AutoSaveSetting), 0L, "auto_save defaults to On Unlock");
-        ExpectEqual((double)ProjectSettings.GetSetting("application/achievements/auto_save_interval"), 60.0, "auto_save_interval defaults to 60");
+        ExpectEqual((double)ProjectSettings.GetSetting("statistics/auto_save_interval"), 60.0, "auto_save_interval defaults to 60");
+        ExpectEqual((bool)ProjectSettings.GetSetting("statistics/auto_load_packs"), false, "auto_load_packs defaults to false");
         ProjectSettings.SetSetting(AutoSaveSetting, (int)StatisticsServer.AutoSave.Interval);
         ExpectEqual((long)ProjectSettings.GetSetting(AutoSaveSetting), 1L, "auto_save can be set to Interval");
         ProjectSettings.SetSetting(AutoSaveSetting, (int)StatisticsServer.AutoSave.OnUnlock);
@@ -325,17 +440,12 @@ public partial class Test : FeatureTest
     {
         StatisticsServer.Saved -= OnSaved;
         StatisticsServer.Loaded -= OnLoaded;
-        StatisticsServer.StatisticsChanged -= OnStatisticsChanged;
-        var ids = StatisticsServer.GetStatisticIds();
-        foreach (StringName id in ids.ToList())
+        foreach (StringName id in StatisticsServer.GetLoadedIds().ToList())
         {
-            if (((string)id).StartsWith("cs_"))
-            {
-                StatisticsServer.UnregisterStatistic(id);
-            }
+            StatisticsServer.UnloadStatistics(id);
         }
         StatisticsServer.SavePath = "";
-        // Loads the player file again: the kept values of the unregistered ids are dropped, so quitting saves nothing of the test.
+        // Loads the player file again: the kept values of the unloaded ids are dropped, so quitting saves nothing of the test.
         StatisticsServer.Load();
         if (FileAccess.FileExists(SavePathTest))
         {
