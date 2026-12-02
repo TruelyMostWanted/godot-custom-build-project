@@ -36,6 +36,21 @@ public partial class Example : Node
         GD.Print("completion of '/item ': ", string.Join(", ", CommandServer.Complete("/item ")));
         GD.Print("help:\n", CommandServer.Run("/help item").Value);
 
+        var line = new CommandLine();
+        line.Executed += commandResult => GD.Print("line ran: ", commandResult.Value);
+        line.TextSubmittedPlain += text => GD.Print("chat: ", text);
+        AddChild(line);
+        line.Submit("/item add torch 20 {self}");
+        line.Submit("hello everyone");
+
+        var console = new CommandConsole();
+        console.OpenAction = "ui_text_completion_query";
+        console.TouchOpenEnabled = true;
+        AddChild(console);
+        console.Open();
+        console.Submit("/help item");
+        GD.Print("console open: ", console.IsOpen());
+
         CommandServer.RemoveCommands(commands);
         TextInsertionServer.UnregisterProvider("self");
         CallableServer.UnregisterAll(this);
