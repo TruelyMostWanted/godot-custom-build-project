@@ -21,7 +21,7 @@ public partial class Example : Node
 
         // Turn a block of quadrants off at once.
         ground.SetRenderingQuadrantsEnabled(new Rect2I(0, 0, 4, 4), false);
-        GD.Print(ground.DisabledRenderingQuadrants.Length);
+        GD.Print(ground.DisabledRenderingQuadrants.Count);
 
         GetTree().Quit();
     }

@@ -80,12 +80,12 @@ func _test_rect() -> void:
 
 func _test_properties() -> void:
 	var layer := TileMapLayer.new()
-	layer.disabled_rendering_quadrants = PackedVector2Array([Vector2(2, 1), Vector2(-1, 5)])
+	layer.disabled_rendering_quadrants = [Vector2i(2, 1), Vector2i(-1, 5)] as Array[Vector2i]
 	expect(not layer.is_rendering_quadrant_enabled(Vector2i(-1, 5)), "property turns the quadrant off")
-	expect_equal(layer.disabled_rendering_quadrants, PackedVector2Array([Vector2(-1, 5), Vector2(2, 1)]), "property is sorted")
-	layer.disabled_physics_quadrants = PackedVector2Array([Vector2(7, 7)])
+	expect_equal(layer.disabled_rendering_quadrants, [Vector2i(-1, 5), Vector2i(2, 1)] as Array[Vector2i], "property is sorted")
+	layer.disabled_physics_quadrants = [Vector2i(7, 7)] as Array[Vector2i]
 	expect(not layer.is_physics_quadrant_enabled(Vector2i(7, 7)), "physics property turns the quadrant off")
-	layer.disabled_rendering_quadrants = PackedVector2Array()
+	layer.disabled_rendering_quadrants = [] as Array[Vector2i]
 	expect(layer.is_rendering_quadrant_enabled(Vector2i(-1, 5)), "empty property turns everything on")
 	layer.free()
 
@@ -138,6 +138,11 @@ func _test_y_sort() -> void:
 	var layer := _layer(_tile_set())
 	layer.y_sort_enabled = true
 	add_child(layer)
+	layer.set_rendering_quadrant_enabled(Vector2i(1, 1), false)
+	await get_tree().process_frame
+	layer.set_rendering_quadrant_enabled(Vector2i(1, 1), true)
+	await get_tree().process_frame
+	expect(layer.disabled_rendering_quadrants.is_empty(), "Y-sorted layer: last quadrant turned on again")
 	layer.set_rendering_quadrant_enabled(Vector2i(1, 1), false)
 	await get_tree().process_frame
 	layer.x_draw_order_reversed = true

@@ -76,22 +76,22 @@ public partial class Test : FeatureTest
     {
         var layer = new TileMapLayer();
         layer.SetRenderingQuadrantsEnabled(new Rect2I(0, 0, 4, 4), false);
-        ExpectEqual(layer.DisabledRenderingQuadrants.Length, 16, "4x4 quadrants turned off");
+        ExpectEqual(layer.DisabledRenderingQuadrants.Count, 16, "4x4 quadrants turned off");
         layer.SetRenderingQuadrantsEnabled(new Rect2I(1, 1, 2, 2), true);
-        ExpectEqual(layer.DisabledRenderingQuadrants.Length, 12, "2x2 quadrants turned on again");
+        ExpectEqual(layer.DisabledRenderingQuadrants.Count, 12, "2x2 quadrants turned on again");
         layer.SetPhysicsQuadrantsEnabled(new Rect2I(0, 0, 3, 1), false);
-        ExpectEqual(layer.DisabledPhysicsQuadrants.Length, 3, "3 physics quadrants turned off");
+        ExpectEqual(layer.DisabledPhysicsQuadrants.Count, 3, "3 physics quadrants turned off");
         layer.Free();
     }
 
     private void TestProperties()
     {
-        var layer = new TileMapLayer { DisabledRenderingQuadrants = new[] { new Vector2(2, 1), new Vector2(-1, 5) } };
+        var layer = new TileMapLayer { DisabledRenderingQuadrants = new Godot.Collections.Array<Vector2I> { new Vector2I(2, 1), new Vector2I(-1, 5) } };
         Expect(!layer.IsRenderingQuadrantEnabled(new Vector2I(-1, 5)), "property turns the quadrant off");
-        ExpectEqual(layer.DisabledRenderingQuadrants[0], new Vector2(-1, 5), "property is sorted");
-        layer.DisabledPhysicsQuadrants = new[] { new Vector2(7, 7) };
+        ExpectEqual(layer.DisabledRenderingQuadrants[0], new Vector2I(-1, 5), "property is sorted");
+        layer.DisabledPhysicsQuadrants = new Godot.Collections.Array<Vector2I> { new Vector2I(7, 7) };
         Expect(!layer.IsPhysicsQuadrantEnabled(new Vector2I(7, 7)), "physics property turns the quadrant off");
-        layer.DisabledRenderingQuadrants = System.Array.Empty<Vector2>();
+        layer.DisabledRenderingQuadrants = new Godot.Collections.Array<Vector2I>();
         Expect(layer.IsRenderingQuadrantEnabled(new Vector2I(-1, 5)), "empty property turns everything on");
         layer.Free();
     }
@@ -102,10 +102,10 @@ public partial class Test : FeatureTest
         layer.SetRenderingQuadrantEnabled(new Vector2I(1, 1), false);
         layer.SetPhysicsQuadrantEnabled(new Vector2I(2, 2), false);
         layer.RenderingQuadrantSize = 32;
-        Expect(layer.DisabledRenderingQuadrants.Length == 0, "rendering size change clears the rendering list");
+        Expect(layer.DisabledRenderingQuadrants.Count == 0, "rendering size change clears the rendering list");
         Expect(!layer.IsPhysicsQuadrantEnabled(new Vector2I(2, 2)), "rendering size change keeps the physics list");
         layer.PhysicsQuadrantSize = 32;
-        Expect(layer.DisabledPhysicsQuadrants.Length == 0, "physics size change clears the physics list");
+        Expect(layer.DisabledPhysicsQuadrants.Count == 0, "physics size change clears the physics list");
         layer.Free();
     }
 
@@ -149,10 +149,15 @@ public partial class Test : FeatureTest
         AddChild(layer);
         layer.SetRenderingQuadrantEnabled(new Vector2I(1, 1), false);
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        layer.SetRenderingQuadrantEnabled(new Vector2I(1, 1), true);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Expect(layer.DisabledRenderingQuadrants.Count == 0, "Y-sorted layer: last quadrant turned on again");
+        layer.SetRenderingQuadrantEnabled(new Vector2I(1, 1), false);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
         layer.XDrawOrderReversed = true;
         layer.RenderingQuadrantSize = 6;
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Expect(layer.DisabledRenderingQuadrants.Length == 0, "Y-sorted layer: size change clears the list");
+        Expect(layer.DisabledRenderingQuadrants.Count == 0, "Y-sorted layer: size change clears the list");
         ExpectEqual(layer.GetRenderingQuadrantRect(new Vector2I(1, 0)), new Rect2I(6, 0, 6, 6), "Y-sorted layer: quadrants are squares");
         layer.QueueFree();
     }
