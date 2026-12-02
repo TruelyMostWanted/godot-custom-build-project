@@ -21,6 +21,13 @@ public partial class Example : Node
         GD.Print("completion of 'g': ", string.Join(",", ConsoleServer.Complete("g")));
         GD.Print("usage: ", ConsoleServer.GetCommandInfo("give")["usage"]);
         GD.Print("history: ", string.Join(" | ", ConsoleServer.History));
+        var console = new Console { Size = new Vector2(480, 240) };
+        AddChild(console);
+        console.Opened += () => GD.Print("console opened");
+        console.Open();
+        console.Submit("give potion 7");
+        console.Close();
+        console.QueueFree();
         ConsoleServer.CheatsEnabled = false;
         ConsoleServer.RemoveCommand("give");
         ConsoleServer.RemoveCommand("god");

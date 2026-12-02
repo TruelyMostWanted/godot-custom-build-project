@@ -17,7 +17,7 @@ public partial class Test : FeatureTest
 
     private readonly List<(string Text, ConsoleServer.OutputLevel Level)> _outputs = new();
 
-    protected override Task RunTests()
+    protected override async Task RunTests()
     {
         TestDefaults();
         TestMethodInfo();
@@ -27,9 +27,10 @@ public partial class Test : FeatureTest
         TestFreedObject();
         TestHistory();
         TestOutputAdded();
+        await TestConsoleControl();
+        TestConsoleUnavailable();
         TestAvailability();
         TestMeasure();
-        return Task.CompletedTask;
     }
 
     private string GiveItem(string item, int count)
@@ -190,6 +191,58 @@ public partial class Test : FeatureTest
         ExpectEqual(_outputs.Count - lineIndex, 2, "line and error come last");
         ExpectEqual(_outputs.LastOrDefault().Level, ConsoleServer.OutputLevel.Error, "the error has OUTPUT_ERROR");
         ConsoleServer.OutputAdded -= Record;
+    }
+
+    private async Task TestConsoleControl()
+    {
+        var console = new Console { Size = new Vector2(400, 300) };
+        AddChild(console);
+        ExpectEqual(console.MaxLines, 500, "max_lines defaults to 500");
+        Expect(console.TouchOpenEnabled, "touch_open_enabled defaults to true");
+        ExpectEqual(console.OpenAction.ToString(), "", "open_action defaults to empty");
+        Expect(!console.Visible && !console.IsOpen(), "a console starts closed");
+        var events = new List<string>();
+        console.Opened += () => events.Add("opened");
+        console.Closed += () => events.Add("closed");
+        console.Open();
+        Expect(console.IsOpen() && console.Visible, "open() shows the console");
+        console.Submit("give potion 3");
+        ExpectEqual(ConsoleServer.History.LastOrDefault(), "give potion 3", "submit runs the line through ConsoleServer");
+        console.Toggle();
+        Expect(!console.IsOpen(), "toggle() closes an open console");
+        console.Toggle();
+        Expect(console.IsOpen(), "toggle() opens a closed console");
+        console.Close();
+        ExpectEqual(string.Join(",", events), "opened,closed,opened,closed", "opened and closed are emitted once per change");
+        console.MaxLines = 0;
+        ExpectEqual(console.MaxLines, 1, "max_lines is at least 1");
+        console.Clear();
+        InputMap.AddAction("check_console_toggle");
+        console.OpenAction = "check_console_toggle";
+        var press = new InputEventAction { Action = "check_console_toggle", Pressed = true };
+        Input.ParseInputEvent(press);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Expect(console.IsOpen(), "the open action opens the console");
+        var pressAgain = new InputEventAction { Action = "check_console_toggle", Pressed = true };
+        Input.ParseInputEvent(pressAgain);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Expect(!console.IsOpen(), "the open action closes the console");
+        InputMap.EraseAction("check_console_toggle");
+        console.Free();
+        ConsoleServer.ClearHistory();
+    }
+
+    private void TestConsoleUnavailable()
+    {
+        ProjectSettings.SetSetting(Setting, (int)ConsoleServer.Availability.Never);
+        var console = new Console();
+        AddChild(console);
+        console.Open();
+        Expect(!console.IsOpen() && !console.Visible, "a console stays hidden while the server is unavailable");
+        console.Show();
+        Expect(!console.Visible, "showing it by hand is undone");
+        console.Free();
+        ProjectSettings.SetSetting(Setting, (int)ConsoleServer.Availability.DebugOnly);
     }
 
     private void TestAvailability()

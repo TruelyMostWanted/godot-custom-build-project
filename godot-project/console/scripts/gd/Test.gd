@@ -6,6 +6,7 @@ const SETTING: String = "application/console/availability"
 const BENCH_COUNT: int = 2000
 
 var _outputs: Array = []
+var _console_events: Array = []
 
 
 func _run_tests() -> void:
@@ -17,6 +18,8 @@ func _run_tests() -> void:
 	_test_freed_object()
 	_test_history()
 	_test_output_added()
+	await _test_console_control()
+	_test_console_unavailable()
 	_test_availability()
 	_test_measure()
 
@@ -143,6 +146,69 @@ func _test_output_added() -> void:
 	expect_equal(_outputs.size() - line_index, 2, "line and error come last")
 	expect_equal(_outputs[-1][1], ConsoleServer.OUTPUT_ERROR, "the error has OUTPUT_ERROR")
 	ConsoleServer.output_added.disconnect(_record)
+
+
+func _on_console_opened() -> void:
+	_console_events.append("opened")
+
+
+func _on_console_closed() -> void:
+	_console_events.append("closed")
+
+
+func _test_console_control() -> void:  # Async: input events are delivered with the next frame.
+	var console: Console = Console.new()
+	console.size = Vector2(400, 300)
+	add_child(console)
+	expect_equal(console.max_lines, 500, "max_lines defaults to 500")
+	expect(console.touch_open_enabled, "touch_open_enabled defaults to true")
+	expect_equal(console.open_action, &"", "open_action defaults to empty")
+	expect(not console.visible and not console.is_open(), "a console starts closed")
+	_console_events.clear()
+	console.opened.connect(_on_console_opened)
+	console.closed.connect(_on_console_closed)
+	console.open()
+	expect(console.is_open() and console.visible, "open() shows the console")
+	console.submit("give potion 3")
+	expect_equal(ConsoleServer.history[-1], "give potion 3", "submit runs the line through ConsoleServer")
+	console.toggle()
+	expect(not console.is_open(), "toggle() closes an open console")
+	console.toggle()
+	expect(console.is_open(), "toggle() opens a closed console")
+	console.close()
+	expect_equal(_console_events, ["opened", "closed", "opened", "closed"], "opened and closed are emitted once per change")
+	console.max_lines = 0
+	expect_equal(console.max_lines, 1, "max_lines is at least 1")
+	console.clear()
+	InputMap.add_action("check_console_toggle")
+	console.open_action = &"check_console_toggle"
+	var press: InputEventAction = InputEventAction.new()
+	press.action = "check_console_toggle"
+	press.pressed = true
+	Input.parse_input_event(press)
+	await get_tree().process_frame
+	expect(console.is_open(), "the open action opens the console")
+	var press_again: InputEventAction = InputEventAction.new()
+	press_again.action = "check_console_toggle"
+	press_again.pressed = true
+	Input.parse_input_event(press_again)
+	await get_tree().process_frame
+	expect(not console.is_open(), "the open action closes the console")
+	InputMap.erase_action("check_console_toggle")
+	console.free()
+	ConsoleServer.clear_history()
+
+
+func _test_console_unavailable() -> void:
+	ProjectSettings.set_setting(SETTING, ConsoleServer.AVAILABILITY_NEVER)
+	var console: Console = Console.new()
+	add_child(console)
+	console.open()
+	expect(not console.is_open() and not console.visible, "a console stays hidden while the server is unavailable")
+	console.show()
+	expect(not console.visible, "showing it by hand is undone")
+	console.free()
+	ProjectSettings.set_setting(SETTING, ConsoleServer.AVAILABILITY_DEBUG_ONLY)
 
 
 func _test_availability() -> void:
