@@ -64,7 +64,7 @@ public partial class Test : FeatureTest
     {
         var json = new Json();
         ExpectEqual(json.Parse("{\"name\": "), Error.ParseError, "Parse() of broken text");
-        ExpectEqual(json.GetErrorLine(), 0, "GetErrorLine(): the text has one line, counted from 0");
+        ExpectEqual(json.GetErrorLine(), 1, "GetErrorLine(): the text has one line, counted from 1");
         ExpectEqual(json.GetErrorMessage(), "Expected value, got 'EOF'", "GetErrorMessage()");
         ExpectEqual(Json.ParseString("{\"name\": ").VariantType, Variant.Type.Nil, "ParseString() of broken text is null");
     }

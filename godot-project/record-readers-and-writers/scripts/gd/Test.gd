@@ -15,6 +15,7 @@ func _run_tests() -> void:
 	_test_csv_rules()
 	_test_csv_reader_rows()
 	_test_errors()
+	_test_parse_document()
 	_test_data_table_reader()
 	_test_load_without_schema()
 	_test_xml_elements()
@@ -299,6 +300,24 @@ func _test_errors() -> void:
 	var large := CSVReader.open_buffer("a\nthis record is much larger than sixteen bytes\n".to_utf8_buffer(), options)
 	large.read_record()
 	expect_equal(large.get_error(), ERR_OUT_OF_MEMORY, "errors: a record above max_record_size")
+
+
+func _test_parse_document() -> void:
+	var json := JSONReader.open_buffer("{\"a\": [1, 2]}".to_utf8_buffer())
+	var json_document: Dictionary = json.parse_document()
+	expect_equal(json_document["a"].size(), 2, "parse_document: json document")
+	expect_equal(json.get_error(), OK, "parse_document: json no error")
+	var ini := INIReader.open_buffer("[Items.0]\nId=1\n".to_utf8_buffer())
+	expect_equal(typeof(ini.parse_document()), TYPE_DICTIONARY, "parse_document: ini sections")
+	var toml := TOMLReader.open_buffer("[[Items]]\nId = 1\n".to_utf8_buffer())
+	expect_equal(toml.parse_document()["Items"].size(), 1, "parse_document: toml document")
+	var yaml := YAMLReader.open_buffer("- Id: 1\n".to_utf8_buffer())
+	expect_equal(yaml.parse_document().size(), 1, "parse_document: yaml document")
+	var broken := JSONReader.open_buffer("[{\"Id\": 1},\n{\"Id\": 2,]".to_utf8_buffer())
+	expect_equal(typeof(broken.parse_document()), TYPE_NIL, "parse_document: a broken document gives null")
+	expect(broken.get_error() != OK, "parse_document: error set")
+	expect(broken.get_error_message().begins_with("Line 2"), "parse_document: error line is 1-based")
+	expect_equal(broken.get_error_line(), 2, "parse_document: get_error_line is 1-based")
 
 
 func _test_data_table_reader() -> void:
