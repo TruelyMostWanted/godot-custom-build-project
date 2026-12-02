@@ -27,7 +27,7 @@ public partial class Test : FeatureTest
         var mask = new Mask2D();
         Expect(mask is CanvasGroup, "Mask2D is a CanvasGroup");
         Expect(mask.Mask == null, "mask is null by default");
-        ExpectEqual(mask.MaskMode, Mask2D.MaskModeEnum.Alpha, "MaskMode is alpha by default");
+        ExpectEqual(mask.Mode, Mask2D.MaskMode.Alpha, "Mode is alpha by default");
         ExpectEqual(mask.MaskTransform, Transform2D.Identity, "MaskTransform is the identity by default");
         ExpectEqual(mask.FitMargin, 10.0f, "FitMargin is inherited");
         mask.Free();
@@ -39,10 +39,10 @@ public partial class Test : FeatureTest
         var texture = MakeMaskTexture(false);
         mask.Mask = texture;
         Expect(mask.Mask == texture, "mask can be set");
-        foreach (var mode in new[] { Mask2D.MaskModeEnum.InvertedAlpha, Mask2D.MaskModeEnum.Luminance, Mask2D.MaskModeEnum.InvertedLuminance })
+        foreach (var mode in new[] { Mask2D.MaskMode.InvertedAlpha, Mask2D.MaskMode.Luminance, Mask2D.MaskMode.InvertedLuminance })
         {
-            mask.MaskMode = mode;
-            ExpectEqual(mask.MaskMode, mode, $"MaskMode {mode} can be set");
+            mask.Mode = mode;
+            ExpectEqual(mask.Mode, mode, $"Mode {mode} can be set");
         }
         var xform = new Transform2D(0.5f, new Vector2(8, 4));
         mask.MaskTransform = xform;
@@ -71,12 +71,12 @@ public partial class Test : FeatureTest
     {
         var mask = new Mask2D();
         mask.Name = "Mask";
-        mask.MaskMode = Mask2D.MaskModeEnum.Luminance;
+        mask.Mode = Mask2D.MaskMode.Luminance;
         mask.MaskTransform = new Transform2D(0.0f, new Vector2(3, 5));
         var packed = new PackedScene();
         packed.Pack(mask);
         var copy = packed.Instantiate<Mask2D>();
-        ExpectEqual(copy.MaskMode, Mask2D.MaskModeEnum.Luminance, "the scene keeps MaskMode");
+        ExpectEqual(copy.Mode, Mask2D.MaskMode.Luminance, "the scene keeps MaskMode");
         ExpectEqual(copy.MaskTransform.Origin, new Vector2(3, 5), "the scene keeps MaskTransform");
         copy.Free();
         mask.Free();
@@ -84,20 +84,20 @@ public partial class Test : FeatureTest
 
     private async Task TestRenderedModes()
     {
-        var (viewport, mask) = MakeViewport(Mask2D.MaskModeEnum.Alpha, false);
-        foreach (var (mode, left, right) in new[] { (Mask2D.MaskModeEnum.Alpha, 1.0f, 0.0f), (Mask2D.MaskModeEnum.InvertedAlpha, 0.0f, 1.0f) })
+        var (viewport, mask) = MakeViewport(Mask2D.MaskMode.Alpha, false);
+        foreach (var (mode, left, right) in new[] { (Mask2D.MaskMode.Alpha, 1.0f, 0.0f), (Mask2D.MaskMode.InvertedAlpha, 0.0f, 1.0f) })
         {
-            mask.MaskMode = mode;
+            mask.Mode = mode;
             var img = await Render(viewport);
             ExpectEqual(img.GetPixel(4, 8).A, left, $"alpha mode {mode}: left half");
             ExpectEqual(img.GetPixel(12, 8).A, right, $"alpha mode {mode}: right half");
         }
         viewport.QueueFree();
 
-        (viewport, mask) = MakeViewport(Mask2D.MaskModeEnum.Luminance, true);
-        foreach (var (mode, left, right) in new[] { (Mask2D.MaskModeEnum.Luminance, 1.0f, 0.0f), (Mask2D.MaskModeEnum.InvertedLuminance, 0.0f, 1.0f) })
+        (viewport, mask) = MakeViewport(Mask2D.MaskMode.Luminance, true);
+        foreach (var (mode, left, right) in new[] { (Mask2D.MaskMode.Luminance, 1.0f, 0.0f), (Mask2D.MaskMode.InvertedLuminance, 0.0f, 1.0f) })
         {
-            mask.MaskMode = mode;
+            mask.Mode = mode;
             var img = await Render(viewport);
             ExpectEqual(img.GetPixel(4, 8).A, left, $"luminance mode {mode}: white half");
             ExpectEqual(img.GetPixel(12, 8).A, right, $"luminance mode {mode}: black half");
@@ -107,7 +107,7 @@ public partial class Test : FeatureTest
 
     private async Task TestRenderedTransformAndNull()
     {
-        var (viewport, mask) = MakeViewport(Mask2D.MaskModeEnum.Alpha, false);
+        var (viewport, mask) = MakeViewport(Mask2D.MaskMode.Alpha, false);
         mask.MaskTransform = new Transform2D(0.0f, new Vector2(8, 0));
         var img = await Render(viewport);
         ExpectEqual(img.GetPixel(4, 8).A, 0.0f, "a moved mask hides the left half");
@@ -115,7 +115,7 @@ public partial class Test : FeatureTest
         mask.MaskTransform = new Transform2D(0.0f, new Vector2(100, 0));
         img = await Render(viewport);
         ExpectEqual(img.GetPixel(4, 8).A, 0.0f, "outside the texture hides (alpha)");
-        mask.MaskMode = Mask2D.MaskModeEnum.InvertedAlpha;
+        mask.Mode = Mask2D.MaskMode.InvertedAlpha;
         img = await Render(viewport);
         ExpectEqual(img.GetPixel(4, 8).A, 1.0f, "outside the texture shows (inverted alpha)");
         mask.Mask = null;
@@ -133,7 +133,7 @@ public partial class Test : FeatureTest
         return ImageTexture.CreateFromImage(image);
     }
 
-    private (SubViewport, Mask2D) MakeViewport(Mask2D.MaskModeEnum mode, bool luminance)
+    private (SubViewport, Mask2D) MakeViewport(Mask2D.MaskMode mode, bool luminance)
     {
         var viewport = new SubViewport();
         viewport.Size = new Vector2I(16, 16);
@@ -142,7 +142,7 @@ public partial class Test : FeatureTest
         AddChild(viewport);
         var mask = new Mask2D();
         mask.Mask = MakeMaskTexture(luminance);
-        mask.MaskMode = mode;
+        mask.Mode = mode;
         viewport.AddChild(mask);
         var content = new ColorRect();
         content.Size = new Vector2(16, 16);

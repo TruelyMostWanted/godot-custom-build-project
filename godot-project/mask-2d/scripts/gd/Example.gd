@@ -16,10 +16,10 @@ func _ready() -> void:
 	content.color = Color.ORANGE
 	mask.add_child(content)
 	mask.mask = mask_texture
-	print("Mask: ", mask.mask, ", mode: ", mask.mask_mode)
+	print("Mask: ", mask.mask, ", mode: ", mask.mode)
 
 	# Invert the mask.
-	mask.mask_mode = Mask2D.MASK_MODE_INVERTED_ALPHA
+	mask.mode = Mask2D.MASK_MODE_INVERTED_ALPHA
 
 	# Move the mask inside the node.
 	mask.mask_transform = Transform2D(0.0, Vector2(16, 0))

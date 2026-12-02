@@ -20,10 +20,10 @@ public partial class Example : Node
         content.Color = Colors.Orange;
         mask.AddChild(content);
         mask.Mask = maskTexture;
-        GD.Print("Mask: ", mask.Mask, ", mode: ", mask.MaskMode);
+        GD.Print("Mask: ", mask.Mask, ", mode: ", mask.Mode);
 
         // Invert the mask.
-        mask.MaskMode = Mask2D.MaskModeEnum.InvertedAlpha;
+        mask.Mode = Mask2D.MaskMode.InvertedAlpha;
 
         // Move the mask inside the node.
         mask.MaskTransform = new Transform2D(0.0f, new Vector2(16, 0));
