@@ -34,8 +34,7 @@ public partial class Test : FeatureTest
         ExpectEqual(csv.GetCell(1, 1), "80", "undo of Remove Column: InsertColumn() + SetCells()");
         Expect(csv.GetParsedText().Length == 0, "an API change drops the kept text (the dock reloads the text editor)");
         var tsvFormat = new Csv { Delimiter = "\t", Headers = false };
-        var options = new SerializerOptions { Format = tsvFormat };
-        string tsv = Csv.Stringify(new Array { new string[] { "a", "b" } }, options);
+        string tsv = Csv.Stringify(new Array { new string[] { "a", "b" } }, null, tsvFormat);
         ExpectEqual(tsv.StripEdges(), "a\tb", "copy as tab-separated text");
     }
 

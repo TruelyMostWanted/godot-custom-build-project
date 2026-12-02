@@ -66,10 +66,9 @@ func _test_serialize() -> void:
 	var compact_json := JSON.new()
 	compact_json.indent = ""
 	var options := SerializerOptions.new()
-	options.format = compact_json
 	options.sort_keys = true
-	var compact: String = JSON.serialize(sword, options)
-	expect_equal(compact, ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, options), "serialize() passes the options")
+	var compact: String = JSON.serialize(sword, options, compact_json)
+	expect_equal(compact, ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, options, compact_json), "serialize() passes the options")
 	expect(not compact.contains("\n"), "indent = \"\" writes one line")
 
 

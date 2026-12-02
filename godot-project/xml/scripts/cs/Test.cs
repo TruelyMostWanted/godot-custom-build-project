@@ -145,12 +145,10 @@ public partial class Test : FeatureTest
         Expect(written.StartsWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"), "Stringify() writes the declaration");
         ExpectEqual(Xml.Stringify(Xml.ParseString(written)), written, "Stringify() reads back");
         var compactXml = new Xml { Indent = "" };
-        var compact = new SerializerOptions { Format = compactXml };
-        string oneLine = Xml.Stringify(data, compact);
+        string oneLine = Xml.Stringify(data, null, compactXml);
         ExpectEqual(Xml.Stringify(Xml.ParseString(oneLine)), written, "Stringify() without indent reads back");
         var bareXml = new Xml { Declaration = false };
-        var bare = new SerializerOptions { Format = bareXml };
-        string without = Xml.Stringify(data, bare);
+        string without = Xml.Stringify(data, null, bareXml);
         Expect(without.StartsWith("<book"), "XML Declaration = false leaves out the first line");
         Expect(without.Contains("<p>Hello <b>big</b> world</p>"), "mixed content stays on one line");
     }
@@ -178,13 +176,13 @@ public partial class Test : FeatureTest
         Expect(nested.Contains("<items kind=\"array\">\n    <item>"), "an array is kind=\"array\" with one <item> per element");
 
         var oneLineXml = new Xml { Indent = "" };
-        var options = new SerializerOptions { Format = oneLineXml, EnumsAsNames = false };
-        string oneLine = Xml.Serialize(sword, options);
+        var options = new SerializerOptions { EnumsAsNames = false };
+        string oneLine = Xml.Serialize(sword, options, oneLineXml);
         Expect(!oneLine.Contains('\n'), "Indent = \"\" writes one line");
         Expect(oneLine.Contains("<rarity>0</rarity>"), "EnumsAsNames = false writes numbers");
         var bareXmlFormat = new Xml { Declaration = false };
-        options = new SerializerOptions { Format = bareXmlFormat, IncludeTypeMarker = false };
-        string bare = Xml.Serialize(sword, options);
+        options = new SerializerOptions { IncludeTypeMarker = false };
+        string bare = Xml.Serialize(sword, options, bareXmlFormat);
         Expect(bare.StartsWith("<resource format_version=\"1\">"), "no declaration and no type");
         Resource hinted = Xml.Deserialize(bare, "Item");
         ExpectEqual((string)hinted.Get("code"), "007", "Deserialize() with a type hint");

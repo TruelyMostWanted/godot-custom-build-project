@@ -89,9 +89,9 @@ public partial class Test : FeatureTest
         ExpectEqual(text, ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Json), "Serialize() is ResourceTextSerializer.Serialize(Json)");
         Expect(text.StartsWith("{\n  \"$type\": \"Item\",\n  \"$format_version\": 1,\n"), "Serialize() writes \"$type\" and \"$format_version\" first");
         var compactJson = new Json { Indent = "" };
-        var options = new SerializerOptions { Format = compactJson, SortKeys = true };
-        string compact = Json.Serialize(sword, options);
-        ExpectEqual(compact, ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Json, options), "Serialize() passes the options");
+        var options = new SerializerOptions { SortKeys = true };
+        string compact = Json.Serialize(sword, options, compactJson);
+        ExpectEqual(compact, ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Json, options, compactJson), "Serialize() passes the options");
         Expect(!compact.Contains('\n'), "Indent = \"\" writes one line");
     }
 

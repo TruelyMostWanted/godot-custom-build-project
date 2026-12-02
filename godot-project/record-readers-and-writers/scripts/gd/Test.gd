@@ -280,9 +280,7 @@ func _test_csv_reader_rows() -> void:
 	expect_equal(reader.read_row().size(), 0, "csv rows: an empty row at the end")
 	var semicolon_format := CSV.new()
 	semicolon_format.delimiter = ";"
-	var options := SerializerOptions.new()
-	options.format = semicolon_format
-	var semicolon := CSVReader.open_buffer("a;b\n1;2\n".to_utf8_buffer(), options)
+	var semicolon := CSVReader.open_buffer("a;b\n1;2\n".to_utf8_buffer(), null, semicolon_format)
 	expect_equal(semicolon.get_header(), PackedStringArray(["a", "b"]), "csv rows: delimiter option")
 
 

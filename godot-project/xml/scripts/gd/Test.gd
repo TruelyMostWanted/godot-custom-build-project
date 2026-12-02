@@ -124,14 +124,10 @@ func _test_stringify() -> void:
 	expect_equal(XML.parse_string(written), data, "stringify() reads back")
 	var compact_xml := XML.new()
 	compact_xml.indent = ""
-	var compact := SerializerOptions.new()
-	compact.format = compact_xml
-	expect_equal(XML.parse_string(XML.stringify(data, compact)), data, "stringify() without indent reads back")
+	expect_equal(XML.parse_string(XML.stringify(data, null, compact_xml)), data, "stringify() without indent reads back")
 	var bare_xml := XML.new()
 	bare_xml.declaration = false
-	var bare := SerializerOptions.new()
-	bare.format = bare_xml
-	var without: String = XML.stringify(data, bare)
+	var without: String = XML.stringify(data, null, bare_xml)
 	expect(without.begins_with("<book"), "XML declaration = false leaves out the first line")
 	expect(without.contains("<p>Hello <b>big</b> world</p>"), "mixed content stays on one line")
 
@@ -158,17 +154,15 @@ func _test_serialize() -> void:
 	var one_line_xml := XML.new()
 	one_line_xml.indent = ""
 	var options := SerializerOptions.new()
-	options.format = one_line_xml
 	options.enums_as_names = false
-	var one_line: String = XML.serialize(sword, options)
+	var one_line: String = XML.serialize(sword, options, one_line_xml)
 	expect(not one_line.contains("\n"), "indent = \"\" writes one line")
 	expect(one_line.contains("<rarity>0</rarity>"), "enums_as_names = false writes numbers")
 	var bare_xml_format := XML.new()
 	bare_xml_format.declaration = false
 	options = SerializerOptions.new()
-	options.format = bare_xml_format
 	options.include_type_marker = false
-	var bare: String = XML.serialize(sword, options)
+	var bare: String = XML.serialize(sword, options, bare_xml_format)
 	expect(bare.begins_with("<resource format_version=\"1\">"), "no declaration and no type")
 	var hinted := XML.deserialize(bare, &"Item") as Item
 	expect_equal(hinted.code, "007", "deserialize() with a type hint")

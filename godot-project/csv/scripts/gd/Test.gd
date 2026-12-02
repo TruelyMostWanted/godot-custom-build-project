@@ -31,13 +31,11 @@ func _run_tests() -> void:
 	_test_streaming()
 
 
-func _tab_options() -> SerializerOptions:
+func _tab_format() -> CSV:
 	var csv := CSV.new()
 	csv.delimiter = "\t"
 	csv.headers = false
-	var options := SerializerOptions.new()
-	options.format = csv
-	return options
+	return csv
 
 
 func _on_changed() -> void:
@@ -73,9 +71,7 @@ func _test_parse() -> void:
 	var semicolon_format := CSV.new()
 	semicolon_format.delimiter = ";"
 	semicolon_format.headers = false
-	var semicolons := SerializerOptions.new()
-	semicolons.format = semicolon_format
-	var rows: Array = CSV.parse_string("007;x\n1;2\n", semicolons)
+	var rows: Array = CSV.parse_string("007;x\n1;2\n", null, semicolon_format)
 	expect_equal(rows, [PackedStringArray(["007", "x"]), PackedStringArray(["1", "2"])], "parse_string() without headers: rows of Strings, 007 stays \"007\"")
 	var records: Array = CSV.parse_string("name,hp\nknight,100\n")
 	expect_equal(records, [{ "name": "knight", "hp": "100" }], "parse_string() with headers: Dictionaries keyed by column name")
@@ -174,13 +170,13 @@ func _test_blocks() -> void:
 func _test_clipboard() -> void:
 	# Spreadsheets copy tab-separated rows with CRLF and quote cells with line breaks.
 	var text := "Sword\t10\r\nBow\t\"long\nrange\"\r\n"
-	var rows: Array = CSV.parse_string(text, _tab_options())
+	var rows: Array = CSV.parse_string(text, null, _tab_format())
 	expect_equal(rows, [PackedStringArray(["Sword", "10"]), PackedStringArray(["Bow", "long\nrange"])], "tab-separated clipboard text")
 	var csv := CSV.new()
 	csv.parse("item,value\nAxe,1\n")
 	csv.set_cells(0, 0, rows)
-	var copied: String = CSV.stringify(csv.get_cells(0, 0, 2, 2), _tab_options())
-	var pasted: Array = CSV.parse_string(copied, _tab_options())
+	var copied: String = CSV.stringify(csv.get_cells(0, 0, 2, 2), null, _tab_format())
+	var pasted: Array = CSV.parse_string(copied, null, _tab_format())
 	expect_equal(pasted, rows, "copy out and paste back gives the same block")
 
 
@@ -212,7 +208,7 @@ func _test_stringify() -> void:
 	var back: Array = CSV.parse_string(written, headers)
 	expect_equal(back[1]["level"], "3", "stringify() reads back, cells are Strings")
 	var table := [PackedStringArray(["a", "b c", ""]), PackedStringArray(["1", "2", "3"])]
-	var tabbed: String = CSV.stringify(table, _tab_options())
+	var tabbed: String = CSV.stringify(table, null, _tab_format())
 	expect_equal(tabbed, "a\tb c\t\n1\t2\t3\n", "stringify() of rows with a tab delimiter")
 
 
@@ -270,10 +266,8 @@ func _test_serialize() -> void:
 	expect_equal(copy.entries[0].name, sword.name, "deserialize() with the type hint")
 	var semicolon_csv := CSV.new()
 	semicolon_csv.delimiter = ";"
-	var options := SerializerOptions.new()
-	options.format = semicolon_csv
-	var semicolons: String = CSV.serialize(table, options)
-	var from_semicolons := CSV.deserialize(semicolons, &"ItemTable", options) as ItemTable
+	var semicolons: String = CSV.serialize(table, null, semicolon_csv)
+	var from_semicolons := CSV.deserialize(semicolons, &"ItemTable", null, semicolon_csv) as ItemTable
 	expect_equal(from_semicolons.entries[0].code, "007", "serialize() and deserialize() with a delimiter option")
 
 

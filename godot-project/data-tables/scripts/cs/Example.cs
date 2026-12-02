@@ -214,6 +214,13 @@ public partial class Example : Node
         monsters.KeyColumn = "id";
         string orcName = monsters.GetValue(2, "name").AsString();
         GD.Print("Monster 2: ", orcName);
+
+        // Choose the columns of an array of resources and flatten nested resources (SerializerOptions).
+        var entries = new Array<ItemEntry> { new ItemEntry { Name = "Sword", Tint = Colors.Red, Data = new PriceData { Price = 15 } } };
+        var tableOptions = new SerializerOptions { PropertyFilter = ["p:Name", "t:Color", "p:Data.Price"], NestedMode = SerializerOptions.NestedModeEnum.Flatten };
+        DataTable itemTable = DataTable.CreateFromArray((Godot.Collections.Array)entries, null, tableOptions);
+        GD.Print("Item columns: ", itemTable.GetColumnCount());
+        DataTable.SaveArray((Godot.Collections.Array)entries, "user://items.csv", tableOptions);
         GetTree().Quit();
     }
 

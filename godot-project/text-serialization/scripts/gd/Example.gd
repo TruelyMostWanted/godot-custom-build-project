@@ -42,9 +42,8 @@ func _ready() -> void:
 	var compact_json := JSON.new()
 	compact_json.indent = ""
 	var options := SerializerOptions.new()
-	options.format = compact_json
 	options.sort_keys = true
-	print(ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, options))
+	print(ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, options, compact_json))
 
 	# Add a format in a C++ module: engine modules only, no script example.
 	get_tree().quit()

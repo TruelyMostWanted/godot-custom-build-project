@@ -41,9 +41,7 @@ func _using_the_api() -> void:
 
 	var semicolon_csv := CSV.new()
 	semicolon_csv.delimiter = ";"
-	var csv_options := SerializerOptions.new()
-	csv_options.format = semicolon_csv
-	print(catalog.to_text(ResourceTextSerializer.FORMAT_CSV, csv_options))
+	print(catalog.to_text(ResourceTextSerializer.FORMAT_CSV, semicolon_csv))
 	var pot_file: FileAccess = FileAccess.open("user://ui.pot", FileAccess.WRITE)
 	pot_file.store_string(catalog.to_po())
 	pot_file.close()

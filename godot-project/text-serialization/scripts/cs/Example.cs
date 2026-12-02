@@ -47,8 +47,8 @@ public partial class Example : Node
 
         // Options
         var compactJson = new Json { Indent = "" };
-        var options = new SerializerOptions { Format = compactJson, SortKeys = true };
-        GD.Print(ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Json, options));
+        var options = new SerializerOptions { SortKeys = true };
+        GD.Print(ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Json, options, compactJson));
 
         // Add a format in a C++ module: engine modules only, no script example.
         GetTree().Quit();

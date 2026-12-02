@@ -202,7 +202,6 @@ func _test_option_defaults() -> void:
 	expect(options.property_filter.is_empty(), "property_filter defaults to empty")
 	expect(options.filter_mode == SerializerOptions.FILTER_INCLUDE_ONLY, "filter_mode defaults to FILTER_INCLUDE_ONLY")
 	expect(options.nested_mode == SerializerOptions.NESTED_DEFAULT, "nested_mode defaults to NESTED_DEFAULT")
-	expect(options.format == null, "format defaults to null")
 	expect(options.enums_as_names, "enums_as_names defaults to true")
 	expect(not options.sort_keys, "sort_keys defaults to false")
 	expect(not options.full_precision_floats, "full_precision_floats defaults to false")
@@ -223,8 +222,7 @@ func _test_options() -> void:
 	var tab_json := JSON.new()
 	tab_json.indent = "\t"
 	var options := SerializerOptions.new()
-	options.format = tab_json
-	var tabs: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, options)
+	var tabs: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, options, tab_json)
 	expect(tabs.contains("\n\t\"name\""), "indent")
 
 	options = SerializerOptions.new()
@@ -238,8 +236,7 @@ func _test_options() -> void:
 	one_line_json.indent = ""
 	options = SerializerOptions.new()
 	options.sort_keys = true
-	options.format = one_line_json
-	var compact: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, options)
+	var compact: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, options, one_line_json)
 	expect_equal(compact, SWORD_JSON_COMPACT, "sort_keys and an empty indent write one sorted line")
 
 	options = SerializerOptions.new()
@@ -262,20 +259,18 @@ func _test_options() -> void:
 	var semicolon_csv := CSV.new()
 	semicolon_csv.delimiter = ";"
 	options = SerializerOptions.new()
-	options.format = semicolon_csv
-	var semicolons: String = ResourceTextSerializer.serialize(table, ResourceTextSerializer.FORMAT_CSV, options)
+	var semicolons: String = ResourceTextSerializer.serialize(table, ResourceTextSerializer.FORMAT_CSV, options, semicolon_csv)
 	expect(semicolons.contains("\nSword;1;"), "CSV delimiter")
 	semicolon_csv.headers = false
-	var rows: String = ResourceTextSerializer.serialize(table, ResourceTextSerializer.FORMAT_CSV, options)
+	var rows: String = ResourceTextSerializer.serialize(table, ResourceTextSerializer.FORMAT_CSV, options, semicolon_csv)
 	expect(rows.begins_with("Sword;"), "CSV headers = false writes no header")
-	var from_rows := ResourceTextSerializer.deserialize(rows, ResourceTextSerializer.FORMAT_CSV, &"ItemTable", options) as ItemTable
+	var from_rows := ResourceTextSerializer.deserialize(rows, ResourceTextSerializer.FORMAT_CSV, &"ItemTable", options, semicolon_csv) as ItemTable
 	expect_equal(from_rows.entries[0].code, "007", "CSV headers = false reads back with the same options")
 
 	var plain_ini := INI.new()
 	plain_ini.value_style = INI.VALUE_STYLE_PLAIN
 	options = SerializerOptions.new()
-	options.format = plain_ini
-	var plain: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_INI, options)
+	var plain: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_INI, options, plain_ini)
 	expect(plain.contains("name=Sword\n"), "INI value_style PLAIN writes strings without quotes")
 	expect(plain.contains("code=\"007\""), "INI value_style PLAIN quotes a string that looks like a number")
 	var from_plain := ResourceTextSerializer.deserialize(plain, ResourceTextSerializer.FORMAT_INI) as Item
@@ -284,14 +279,15 @@ func _test_options() -> void:
 	var bare_xml := XML.new()
 	bare_xml.declaration = false
 	options = SerializerOptions.new()
-	options.format = bare_xml
-	var bare: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_XML, options)
+	var bare: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_XML, options, bare_xml)
 	expect(bare.begins_with("<resource"), "XML declaration = false")
 
 
 func _test_preset() -> void:
 	var preset := load(COMPACT_OPTIONS) as SerializerOptions
-	var text: String = ResourceTextSerializer.serialize(_make_sword(), ResourceTextSerializer.FORMAT_JSON, preset)
+	var one_line := JSON.new()
+	one_line.indent = ""
+	var text: String = ResourceTextSerializer.serialize(_make_sword(), ResourceTextSerializer.FORMAT_JSON, preset, one_line)
 	expect_equal(text, SWORD_JSON_COMPACT, "a SerializerOptions .tres works as a preset")
 	var path := ROOT + "options.tres"
 	expect_equal(ResourceSaver.save(preset, path), OK, "save SerializerOptions as .tres")

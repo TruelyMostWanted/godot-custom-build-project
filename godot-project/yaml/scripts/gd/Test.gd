@@ -131,9 +131,7 @@ func _test_stringify() -> void:
 	expect_equal(YAML.parse_string(text), data, "stringify() reads back")
 	var yaml := YAML.new()
 	yaml.indent = ""
-	var options := SerializerOptions.new()
-	options.format = yaml
-	expect_equal(YAML.stringify(data["players"], options), "[{name: Ann, level: 3}]\n", "stringify() with an empty indent writes flow style")
+	expect_equal(YAML.stringify(data["players"], null, yaml), "[{name: Ann, level: 3}]\n", "stringify() with an empty indent writes flow style")
 
 
 func _test_serialize() -> void:
@@ -153,9 +151,7 @@ func _test_serialize() -> void:
 	expect(numbers.contains("quality: 2"), "enums_as_names = false writes numbers")
 	var wide_yaml := YAML.new()
 	wide_yaml.indent = "    "
-	options = SerializerOptions.new()
-	options.format = wide_yaml
-	var wide: String = YAML.serialize(_make_settings(), options)
+	var wide: String = YAML.serialize(_make_settings(), null, wide_yaml)
 	expect(wide.contains("\n    music_volume: 0.5\n"), "indent sets the spaces of a nesting level")
 
 

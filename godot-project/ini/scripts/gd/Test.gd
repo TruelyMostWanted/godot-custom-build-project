@@ -149,9 +149,7 @@ func _test_stringify() -> void:
 	expect_equal(INI.parse_string(typed), data, "Godot Variant style reads back")
 	var plain_ini := INI.new()
 	plain_ini.value_style = INI.VALUE_STYLE_PLAIN
-	var plain := SerializerOptions.new()
-	plain.format = plain_ini
-	var plain_text: String = INI.stringify(data, plain)
+	var plain_text: String = INI.stringify(data, null, plain_ini)
 	expect(plain_text.contains("device=Speakers (USB)"), "stringify() with the Plain style: no quotes")
 	expect(plain_text.contains("mute=false"), "stringify() with the Plain style: bool")
 	expect_equal(INI.parse_string(plain_text), data, "Plain style reads back")
@@ -184,13 +182,11 @@ func _test_serialize() -> void:
 
 	var plain_ini := INI.new()
 	plain_ini.value_style = INI.VALUE_STYLE_PLAIN
-	var plain := SerializerOptions.new()
-	plain.format = plain_ini
-	var plain_text: String = INI.serialize(sword, plain)
+	var plain_text: String = INI.serialize(sword, null, plain_ini)
 	expect(plain_text.contains("\nname=Sword\n"), "Plain style: name=Sword")
 	expect(plain_text.contains("\noffset=0.5, -2.0\n"), "Plain style: offset=0.5, -2.0")
 	expect(plain_text.contains("\ncode=\"007\"\n"), "Plain style keeps a string that looks like a number quoted")
-	var from_plain := INI.deserialize(plain_text, &"", plain) as Item
+	var from_plain := INI.deserialize(plain_text, &"", null, plain_ini) as Item
 	expect_equal(from_plain.code, "007", "deserialize() of the Plain style")
 
 
