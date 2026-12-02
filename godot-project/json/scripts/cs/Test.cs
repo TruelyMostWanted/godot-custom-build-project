@@ -64,7 +64,7 @@ public partial class Test : FeatureTest
     {
         var json = new Json();
         ExpectEqual(json.Parse("{\"name\": "), Error.ParseError, "Parse() of broken text");
-        ExpectEqual(json.GetErrorLine(), 0, "GetErrorLine(): the text has one line, counted from 0");
+        ExpectEqual(json.GetErrorLine(), 0, "GetErrorLine(): the text has one line, counted from 0 (Godot compatible)");
         ExpectEqual(json.GetErrorMessage(), "Expected value, got 'EOF'", "GetErrorMessage()");
         ExpectEqual(Json.ParseString("{\"name\": ").VariantType, Variant.Type.Nil, "ParseString() of broken text is null");
     }
@@ -82,11 +82,13 @@ public partial class Test : FeatureTest
         ExpectEqual(fraction.GetIssueKind(0), DataTableValidation.IssueKind.TypeMismatch, "an int field rejects a JSON float with a fraction");
     }
 
+    private static SerializerOptions Meta() => new SerializerOptions { IncludeMetadata = true };
+
     private void TestSerialize()
     {
         Resource sword = MakeSword();
-        string text = Json.Serialize(sword);
-        ExpectEqual(text, ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Json), "Serialize() is ResourceTextSerializer.Serialize(Json)");
+        string text = Json.Serialize(sword, Meta());
+        ExpectEqual(text, ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Json, Meta()), "Serialize() is ResourceTextSerializer.Serialize(Json)");
         Expect(text.StartsWith("{\n  \"$type\": \"Item\",\n  \"$format_version\": 1,\n"), "Serialize() writes \"$type\" and \"$format_version\" first");
         var compactJson = new Json { Indent = "" };
         var options = new SerializerOptions { SortKeys = true };
@@ -97,7 +99,7 @@ public partial class Test : FeatureTest
 
     private void TestDeserialize()
     {
-        string text = Json.Serialize(MakeSword());
+        string text = Json.Serialize(MakeSword(), Meta());
         Resource copy = Json.Deserialize(text);
         ExpectEqual((string)copy.Get("code"), "007", "Deserialize() restores the resource");
         ExpectEqual((int)copy.Get("rarity"), Epic, "Deserialize() reads enum names");
@@ -105,7 +107,7 @@ public partial class Test : FeatureTest
         Resource shield = Json.Deserialize(handWritten, "Item");
         ExpectEqual((string)shield.Get("name"), "Shield", "Deserialize() with a type hint reads a file without \"$type\"");
         ExpectEqual((double)shield.Get("weight"), 0.5, "missing values keep the defaults");
-        var options = new SerializerOptions { EnumsAsNames = false };
+        var options = new SerializerOptions { EnumsAsNames = false, IncludeMetadata = true };
         string numbers = Json.Serialize(MakeSword(), options);
         Resource fromNumbers = Json.Deserialize(numbers, "", options);
         ExpectEqual((int)fromNumbers.Get("rarity"), Epic, "Deserialize() with options reads enum numbers");
@@ -142,7 +144,7 @@ public partial class Test : FeatureTest
         Resource inventory = New("inventory.gd");
         inventory.Set("gold", 7);
         inventory.Set("anything", 3);
-        string text = Json.Serialize(inventory);
+        string text = Json.Serialize(inventory, Meta());
         Resource copy = Json.Deserialize(text);
         ExpectEqual(copy.Get("gold").VariantType, Variant.Type.Int, "a typed int property stays int");
         ExpectEqual(copy.Get("anything").VariantType, Variant.Type.Float, "a Variant property can't tell int from float: 3 reads back as 3.0");

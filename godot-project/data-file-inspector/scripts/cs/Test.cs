@@ -206,8 +206,8 @@ public partial class Test : FeatureTest
         };
         foreach (var (cls, text) in texts)
         {
-            var format = ClassDB.Instantiate(cls).As<TextDataFormat>();
-            Expect(format != null, cls + " is a TextDataFormat");
+            var format = ClassDB.Instantiate(cls).As<TextDataFile>();
+            Expect(format != null, cls + " is a TextDataFile");
             if (format == null)
             {
                 continue;
@@ -227,7 +227,7 @@ public partial class Test : FeatureTest
         };
         foreach (var (cls, text) in broken)
         {
-            var format = ClassDB.Instantiate(cls).As<TextDataFormat>();
+            var format = ClassDB.Instantiate(cls).As<TextDataFile>();
             Expect(format.Parse(text) != Error.Ok, cls + " reports a parse error");
             Expect(format.GetErrorMessage() != "", cls + " has an error message");
             Expect(format.GetErrorLine() > 0, cls + " has an error line");

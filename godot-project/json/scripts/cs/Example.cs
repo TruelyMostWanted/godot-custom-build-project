@@ -32,7 +32,7 @@ public partial class Example : Node
         ResourceSaver.Save(sword, "user://sword.json");
         var loaded = GD.Load<Resource>("user://sword.json");
         string text = Json.Serialize(sword);
-        var copy = Json.Deserialize(text);
+        var copy = Json.Deserialize(text, "Item");
         GD.Print(loaded.Get("name"), " ", copy.Get("name"));
         GD.Print(text);
         GetTree().Quit();

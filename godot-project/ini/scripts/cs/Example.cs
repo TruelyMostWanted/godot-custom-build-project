@@ -28,7 +28,7 @@ public partial class Example : Node
         ResourceSaver.Save(sword, "user://sword.ini");
         var loaded = GD.Load<Resource>("user://sword.ini");
         string text = Ini.Serialize(sword);
-        var copy = Ini.Deserialize(text);
+        var copy = Ini.Deserialize(text, "Item");
         GD.Print(loaded.Get("name"), " ", copy.Get("name"));
         GD.Print(text);
         GetTree().Quit();

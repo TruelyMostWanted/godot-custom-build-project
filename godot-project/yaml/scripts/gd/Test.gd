@@ -136,9 +136,11 @@ func _test_stringify() -> void:
 
 func _test_serialize() -> void:
 	var settings := _make_settings()
-	var text: String = YAML.serialize(settings)
+	var meta := SerializerOptions.new()
+	meta.include_metadata = true
+	var text: String = YAML.serialize(settings, meta)
 	expect_equal(text, SETTINGS_YAML, "serialize() writes the text of the wiki guide")
-	expect_equal(text, ResourceTextSerializer.serialize(settings, ResourceTextSerializer.FORMAT_YAML), "serialize() is ResourceTextSerializer.serialize(FORMAT_YAML)")
+	expect_equal(text, ResourceTextSerializer.serialize(settings, ResourceTextSerializer.FORMAT_YAML, meta), "serialize() is ResourceTextSerializer.serialize(FORMAT_YAML)")
 	settings.title = "Main \"menu\": first line\nsecond line"
 	var block: String = YAML.serialize(settings)
 	expect(block.contains("title: |-\n  Main \"menu\": first line\n  second line\n"), "a String with a line break is a | block")
@@ -166,6 +168,7 @@ func _test_deserialize() -> void:
 	expect_equal(low.resolution, Vector2i(1280, 720), "missing values keep the defaults")
 	var options := SerializerOptions.new()
 	options.sort_keys = true
+	options.include_metadata = true
 	var sorted: String = YAML.serialize(_make_settings(), options)
 	var from_sorted := YAML.deserialize(sorted, &"", options) as GameSettings
 	expect_equal(from_sorted.title, "Space Trader", "sort_keys reads back")

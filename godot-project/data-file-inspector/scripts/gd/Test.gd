@@ -173,7 +173,7 @@ func _test_text_document() -> void:
 	}
 	for cls in texts:
 		var format = ClassDB.instantiate(cls)
-		expect(format is TextDataFormat, cls + " is a TextDataFormat")
+		expect(format is TextDataFile, cls + " is a TextDataFile")
 		expect(format.parse(texts[cls], true) == OK, cls + " parses with kept text")
 		expect(format.get_parsed_text() == texts[cls], cls + " keeps the parsed text")
 		expect(not format.encode_to_text().is_empty(), cls + " encodes its data")

@@ -25,6 +25,7 @@ public partial class Test : FeatureTest
         TestCsvRules();
         TestCsvReaderRows();
         TestErrors();
+        TestParseDocument();
         TestDataTableReader();
         TestLoadWithoutSchema();
         TestXmlElements();
@@ -321,6 +322,25 @@ public partial class Test : FeatureTest
         CsvReader large = CsvReader.OpenBuffer("a\nthis record is much larger than sixteen bytes\n".ToUtf8Buffer(), options, new Csv { Delimiter = ";" });
         large.ReadRecord();
         ExpectEqual(large.GetError(), Error.OutOfMemory, "errors: a record above max_record_size");
+    }
+
+    private void TestParseDocument()
+    {
+        JsonReader json = JsonReader.OpenBuffer("{\"a\": [1, 2]}".ToUtf8Buffer());
+        Dictionary jsonDocument = (Dictionary)json.ParseDocument();
+        ExpectEqual(((Godot.Collections.Array)jsonDocument["a"]).Count, 2, "parse_document: json document");
+        ExpectEqual(json.GetError(), Error.Ok, "parse_document: json no error");
+        IniReader ini = IniReader.OpenBuffer("[Items.0]\nId=1\n".ToUtf8Buffer());
+        ExpectEqual(ini.ParseDocument().VariantType, Variant.Type.Dictionary, "parse_document: ini sections");
+        TomlReader toml = TomlReader.OpenBuffer("[[Items]]\nId = 1\n".ToUtf8Buffer());
+        ExpectEqual(((Godot.Collections.Array)((Dictionary)toml.ParseDocument())["Items"]).Count, 1, "parse_document: toml document");
+        YamlReader yaml = YamlReader.OpenBuffer("- Id: 1\n".ToUtf8Buffer());
+        ExpectEqual(((Godot.Collections.Array)yaml.ParseDocument()).Count, 1, "parse_document: yaml document");
+        JsonReader broken = JsonReader.OpenBuffer("[{\"Id\": 1},\n{\"Id\": 2,]".ToUtf8Buffer());
+        ExpectEqual(broken.ParseDocument().VariantType, Variant.Type.Nil, "parse_document: a broken document gives null");
+        Expect(broken.GetError() != Error.Ok, "parse_document: error set");
+        Expect(broken.GetErrorMessage().StartsWith("Line 2"), "parse_document: error line is 1-based");
+        ExpectEqual(broken.GetErrorLine(), 2, "parse_document: get_error_line is 1-based");
     }
 
     private void TestDataTableReader()

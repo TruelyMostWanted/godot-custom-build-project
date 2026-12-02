@@ -33,7 +33,7 @@ public partial class Example : Node
         GD.Print("Loaded: ", loaded.Get("name"));
 
         string text = ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Yaml);
-        var copy = ResourceTextSerializer.Deserialize(text, ResourceTextSerializer.Format.Yaml);
+        var copy = ResourceTextSerializer.Deserialize(text, ResourceTextSerializer.Format.Yaml, "Item");
         GD.Print("Copy: ", copy.Get("name"));
 
         string path = "user://sword.yml";

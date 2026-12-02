@@ -1,5 +1,5 @@
 extends FeatureTest
-## Full API test of Text Serialization: ResourceTextSerializer, SerializerOptions and the TextDataFormat base.
+## Full API test of Text Serialization: ResourceTextSerializer, SerializerOptions and the TextDataFile base.
 ## Same tests as scripts/cs/Test.cs.
 
 const ROOT := "user://text-serialization/gd/"
@@ -31,7 +31,7 @@ func _run_tests() -> void:
 	_test_options()
 	_test_preset()
 	_test_project_settings()
-	_test_text_data_format()
+	_test_text_data_file()
 
 
 func _make_sword() -> Item:
@@ -101,11 +101,11 @@ func _test_formats() -> void:
 
 func _test_compare_formats() -> void:
 	var sword := _make_sword()
-	expect_equal(ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON), SWORD_JSON, "JSON text of the sword")
-	expect_equal(ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_INI), SWORD_INI, "INI text of the sword")
-	expect_equal(ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_XML), SWORD_XML, "XML text of the sword")
-	expect_equal(ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_TOML), SWORD_TOML, "TOML text of the sword")
-	expect_equal(ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_YAML), SWORD_YAML, "YAML text of the sword")
+	expect_equal(ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, _with_metadata()), SWORD_JSON, "JSON text of the sword")
+	expect_equal(ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_INI, _with_metadata()), SWORD_INI, "INI text of the sword")
+	expect_equal(ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_XML, _with_metadata()), SWORD_XML, "XML text of the sword")
+	expect_equal(ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_TOML, _with_metadata()), SWORD_TOML, "TOML text of the sword")
+	expect_equal(ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_YAML, _with_metadata()), SWORD_YAML, "YAML text of the sword")
 	var potion := Item.new()
 	potion.name = "Potion"
 	potion.count = 3
@@ -120,10 +120,9 @@ func _test_files() -> void:
 		var path := ROOT + "inventory." + extension
 		var format: int = ResourceTextSerializer.get_format_from_extension(extension)
 		expect_equal(ResourceSaver.save(inventory, path), OK, ".%s: ResourceSaver.save()" % extension)
-		var text: String = ResourceTextSerializer.serialize(inventory, format)
+		var text: String = ResourceTextSerializer.serialize(inventory, format, _with_metadata())
 		expect_equal(FileAccess.get_file_as_string(path), text, ".%s: the file text is serialize()" % extension)
-		expect_equal(ResourceLoader.get_resource_type(path), "Resource", ".%s: get_resource_type() reads the type marker (native base)" % extension)
-		var loaded: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+		var loaded: Resource = ResourceLoader.load(path, "Inventory", ResourceLoader.CACHE_MODE_IGNORE)
 		_expect_inventory(loaded, "." + extension)
 
 
@@ -131,7 +130,7 @@ func _test_round_trip() -> void:
 	var inventory := _make_inventory()
 	for format: int in [ResourceTextSerializer.FORMAT_JSON, ResourceTextSerializer.FORMAT_INI, ResourceTextSerializer.FORMAT_XML, ResourceTextSerializer.FORMAT_TOML, ResourceTextSerializer.FORMAT_YAML]:
 		var text: String = ResourceTextSerializer.serialize(inventory, format)
-		var copy: Resource = ResourceTextSerializer.deserialize(text, format)
+		var copy: Resource = ResourceTextSerializer.deserialize(text, format, &"Inventory")
 		_expect_inventory(copy, "deserialize(%s)" % ResourceTextSerializer.get_format_extension(format))
 
 
@@ -142,7 +141,7 @@ func _test_variant_values() -> void:
 	for format: int in [ResourceTextSerializer.FORMAT_XML, ResourceTextSerializer.FORMAT_YAML]:
 		var label: String = ResourceTextSerializer.get_format_extension(format)
 		var text: String = ResourceTextSerializer.serialize(inventory, format)
-		var copy := ResourceTextSerializer.deserialize(text, format) as Inventory
+		var copy := ResourceTextSerializer.deserialize(text, format, &"Inventory") as Inventory
 		expect_equal(typeof(copy.notes["lives"]), TYPE_INT, "%s: an int in an untyped Dictionary stays int" % label)
 		expect_equal(typeof(copy.notes["ratio"]), TYPE_FLOAT, "%s: a float without fraction stays float" % label)
 		expect_equal(copy.notes["empty"], {}, "%s: an empty Dictionary" % label)
@@ -164,13 +163,19 @@ func _test_csv_table() -> void:
 	expect(plain is CSV, ".csv without a type hint loads as CSV")
 
 
+func _with_metadata() -> SerializerOptions:
+	var options := SerializerOptions.new()
+	options.include_metadata = true
+	return options
+
+
 func _test_type_hint() -> void:
 	var options := SerializerOptions.new()
-	options.include_type_marker = false
+	options.include_metadata = false
 	for format: int in [ResourceTextSerializer.FORMAT_JSON, ResourceTextSerializer.FORMAT_INI, ResourceTextSerializer.FORMAT_XML, ResourceTextSerializer.FORMAT_TOML, ResourceTextSerializer.FORMAT_YAML]:
 		var label: String = ResourceTextSerializer.get_format_extension(format)
 		var text: String = ResourceTextSerializer.serialize(_make_sword(), format, options)
-		expect(not text.contains("Item"), "%s: include_type_marker = false writes no marker" % label)
+		expect(not text.contains("Item"), "%s: include_metadata = false writes no marker" % label)
 		var copy := ResourceTextSerializer.deserialize(text, format, &"Item") as Item
 		expect_equal(copy.code, "007", "%s: text without a marker reads with the type hint" % label)
 		var path := ROOT + "untyped." + label
@@ -178,18 +183,18 @@ func _test_type_hint() -> void:
 		file.store_string(text)
 		file.close()
 		var data_file: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
-		expect(data_file is JSON or data_file is TextDataFormat, "%s: a file without a marker loads as the data file class" % label)
+		expect(data_file is JSON or data_file is TextDataFile, "%s: a file without a marker loads as the data file class" % label)
 
 
 func _test_dictionaries() -> void:
-	var tree: Dictionary = ResourceTextSerializer.resource_to_dictionary(_make_sword())
+	var tree: Dictionary = ResourceTextSerializer.resource_to_dictionary(_make_sword(), _with_metadata())
 	expect_equal(tree["$type"], "Item", "resource_to_dictionary(): type marker")
 	expect_equal(tree["name"], "Sword", "resource_to_dictionary(): property")
 	expect_equal(tree["rarity"], "Epic", "resource_to_dictionary(): enum by name")
 	var copy := ResourceTextSerializer.dictionary_to_resource(tree) as Item
 	expect_equal(copy.code, "007", "dictionary_to_resource() restores the resource")
 	var options := SerializerOptions.new()
-	options.include_type_marker = false
+	options.include_metadata = false
 	var untyped: Dictionary = ResourceTextSerializer.resource_to_dictionary(_make_sword(), options)
 	expect(not untyped.has("$type"), "resource_to_dictionary() passes the options")
 	var hinted := ResourceTextSerializer.dictionary_to_resource(untyped, &"Item") as Item
@@ -205,7 +210,7 @@ func _test_option_defaults() -> void:
 	expect(options.enums_as_names, "enums_as_names defaults to true")
 	expect(not options.sort_keys, "sort_keys defaults to false")
 	expect(not options.full_precision_floats, "full_precision_floats defaults to false")
-	expect(options.include_type_marker, "include_type_marker defaults to true")
+	expect(not options.include_metadata, "include_metadata defaults to false")
 	expect(options.defaults == null, "defaults defaults to null")
 	expect_equal(CSV.new().delimiter, ",", "CSV delimiter defaults to ','")
 	expect(CSV.new().headers, "CSV headers defaults to true")
@@ -213,6 +218,7 @@ func _test_option_defaults() -> void:
 	expect(XML.new().declaration, "XML declaration defaults to true")
 	expect_equal(INI.VALUE_SYNTAX_PLAIN, 0, "INI.VALUE_SYNTAX_PLAIN is 0")
 	expect_equal(INI.VALUE_SYNTAX_MAX, 2, "INI.VALUE_SYNTAX_MAX is 2")
+	options.include_metadata = true
 	var text: String = ResourceTextSerializer.serialize(_make_sword(), ResourceTextSerializer.FORMAT_JSON, options)
 	expect_equal(text, SWORD_JSON, "new options give the same text as null (project settings)")
 
@@ -229,13 +235,14 @@ func _test_options() -> void:
 	options.enums_as_names = false
 	var numbers: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, options)
 	expect(numbers.contains("\"rarity\": 3"), "enums_as_names = false writes numbers")
-	var from_numbers := ResourceTextSerializer.deserialize(numbers, ResourceTextSerializer.FORMAT_JSON) as Item
+	var from_numbers := ResourceTextSerializer.deserialize(numbers, ResourceTextSerializer.FORMAT_JSON, &"Item") as Item
 	expect_equal(from_numbers.rarity, Item.Rarity.Epic, "enum numbers read back")
 
 	var one_line_json := JSON.new()
 	one_line_json.indent = ""
 	options = SerializerOptions.new()
 	options.sort_keys = true
+	options.include_metadata = true
 	var compact: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, options, one_line_json)
 	expect_equal(compact, SWORD_JSON_COMPACT, "sort_keys and an empty indent write one sorted line")
 
@@ -273,7 +280,7 @@ func _test_options() -> void:
 	var plain: String = ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_INI, options, plain_ini)
 	expect(plain.contains("name=Sword\n"), "INI value_style PLAIN writes strings without quotes")
 	expect(plain.contains("code=\"007\""), "INI value_style PLAIN quotes a string that looks like a number")
-	var from_plain := ResourceTextSerializer.deserialize(plain, ResourceTextSerializer.FORMAT_INI) as Item
+	var from_plain := ResourceTextSerializer.deserialize(plain, ResourceTextSerializer.FORMAT_INI, &"Item") as Item
 	expect(from_plain.offset.is_equal_approx(Vector2(0.5, -2.0)), "plain INI reads back")
 
 	var bare_xml := XML.new()
@@ -285,6 +292,7 @@ func _test_options() -> void:
 
 func _test_preset() -> void:
 	var preset := load(COMPACT_OPTIONS) as SerializerOptions
+	preset.include_metadata = true
 	var one_line := JSON.new()
 	one_line.indent = ""
 	var text: String = ResourceTextSerializer.serialize(_make_sword(), ResourceTextSerializer.FORMAT_JSON, preset, one_line)
@@ -307,13 +315,19 @@ func _test_project_settings() -> void:
 	expect(not ProjectSettings.has_setting(SETTINGS + "ini_plain_values"), "the old bool ini_plain_values is not registered")
 
 
-func _test_text_data_format() -> void:
-	expect(not ClassDB.can_instantiate("TextDataFormat"), "TextDataFormat is abstract")
-	expect(ClassDB.is_parent_class("TextDataFormat", "Resource"), "TextDataFormat is a Resource")
+func _test_text_data_file() -> void:
+	expect(not ClassDB.can_instantiate("TextDataFile"), "TextDataFile is abstract")
+	expect(ClassDB.is_parent_class("TextDataFile", "Resource"), "TextDataFile is a Resource")
 	for format_class: String in ["INI", "CSV", "XML", "TOML", "YAML"]:
-		expect(ClassDB.is_parent_class(format_class, "TextDataFormat"), "%s is a TextDataFormat" % format_class)
-	expect(not ClassDB.is_parent_class("JSON", "TextDataFormat"), "JSON is Godot's own class")
-	expect_equal(INI.new().get_recognized_extensions(), PackedStringArray(["ini", "cfg"]), "INI extensions (#392)")
+		expect(ClassDB.is_parent_class(format_class, "TextFile"), "%s is a TextFile" % format_class)
+		expect(ClassDB.is_parent_class(format_class, "TextDataFile"), "%s is a TextDataFile" % format_class)
+	expect(ClassDB.is_parent_class("JSON", "TextDataFile"), "JSON is a TextDataFile")
+	expect(ClassDB.is_parent_class("JSON", "TextFile"), "JSON is a TextFile")
+	expect(ClassDB.is_parent_class("TextDataFile", "TextFile"), "TextDataFile is a TextFile")
+	expect(ClassDB.is_parent_class("TextFile", "Resource"), "TextFile is a Resource")
+	expect(ClassDB.is_parent_class("CFG", "TextFile"), "CFG is a TextFile")
+	expect(ClassDB.is_parent_class("CFG", "TextDataFile"), "CFG is a TextDataFile")
+	expect_equal(INI.new().get_recognized_extensions(), PackedStringArray(["ini"]), "INI extensions (#392)")
 	expect_equal(CSV.new().get_recognized_extensions(), PackedStringArray(["csv", "tsv"]), "CSV extensions (#392)")
 	expect_equal(XML.new().get_recognized_extensions(), PackedStringArray(["xml"]), "XML extensions")
 	expect_equal(TOML.new().get_recognized_extensions(), PackedStringArray(["toml"]), "TOML extensions")

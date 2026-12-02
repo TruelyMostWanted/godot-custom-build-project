@@ -42,7 +42,7 @@ func _test_data_file() -> void:
 func _test_parse_error() -> void:
 	var json := JSON.new()
 	expect_equal(json.parse("{\"name\": "), ERR_PARSE_ERROR, "parse() of broken text")
-	expect_equal(json.get_error_line(), 0, "get_error_line(): the text has one line, counted from 0")
+	expect_equal(json.get_error_line(), 0, "get_error_line(): the text has one line, counted from 0 (Godot compatible)")
 	expect_equal(json.get_error_message(), "Expected value, got 'EOF'", "get_error_message()")
 	expect(JSON.parse_string("{\"name\": ") == null, "parse_string() of broken text is null")
 
@@ -58,10 +58,16 @@ func _test_schema() -> void:
 	expect_equal(fraction.get_issue_kind(0), DataTableValidation.ISSUE_KIND_TYPE_MISMATCH, "an int field rejects a JSON float with a fraction")
 
 
+func _meta() -> SerializerOptions:
+	var options := SerializerOptions.new()
+	options.include_metadata = true
+	return options
+
+
 func _test_serialize() -> void:
 	var sword := _make_sword()
-	var text: String = JSON.serialize(sword)
-	expect_equal(text, ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON), "serialize() is ResourceTextSerializer.serialize(FORMAT_JSON)")
+	var text: String = JSON.serialize(sword, _meta())
+	expect_equal(text, ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_JSON, _meta()), "serialize() is ResourceTextSerializer.serialize(FORMAT_JSON)")
 	expect(text.begins_with("{\n  \"$type\": \"Item\",\n  \"$format_version\": 1,\n"), "serialize() writes \"$type\" and \"$format_version\" first")
 	var compact_json := JSON.new()
 	compact_json.indent = ""
@@ -73,7 +79,7 @@ func _test_serialize() -> void:
 
 
 func _test_deserialize() -> void:
-	var text: String = JSON.serialize(_make_sword())
+	var text: String = JSON.serialize(_make_sword(), _meta())
 	var copy := JSON.deserialize(text) as Item
 	expect_equal(copy.code, "007", "deserialize() restores the resource")
 	expect_equal(copy.rarity, Item.Rarity.Epic, "deserialize() reads enum names")
@@ -83,6 +89,7 @@ func _test_deserialize() -> void:
 	expect_equal(shield.weight, 0.5, "missing values keep the defaults")
 	var options := SerializerOptions.new()
 	options.enums_as_names = false
+	options.include_metadata = true
 	var numbers: String = JSON.serialize(_make_sword(), options)
 	var from_numbers := JSON.deserialize(numbers, &"", options) as Item
 	expect_equal(from_numbers.rarity, Item.Rarity.Epic, "deserialize() with options reads enum numbers")
@@ -116,7 +123,7 @@ func _test_numbers() -> void:
 	var inventory := Inventory.new()
 	inventory.gold = 7
 	inventory.anything = 3
-	var text: String = JSON.serialize(inventory)
+	var text: String = JSON.serialize(inventory, _meta())
 	var copy := JSON.deserialize(text) as Inventory
 	expect_equal(typeof(copy.gold), TYPE_INT, "a typed int property stays int")
 	expect_equal(typeof(copy.anything), TYPE_FLOAT, "a Variant property can't tell int from float: 3 reads back as 3.0")

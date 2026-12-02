@@ -174,9 +174,10 @@ public partial class Test : FeatureTest
     private void TestSerialize()
     {
         Resource settings = MakeSettings();
-        string text = Yaml.Serialize(settings);
+        var meta = new SerializerOptions { IncludeMetadata = true };
+        string text = Yaml.Serialize(settings, meta);
         ExpectEqual(text, SettingsYaml, "Serialize() writes the text of the wiki guide");
-        ExpectEqual(text, ResourceTextSerializer.Serialize(settings, ResourceTextSerializer.Format.Yaml), "Serialize() is ResourceTextSerializer.Serialize(Yaml)");
+        ExpectEqual(text, ResourceTextSerializer.Serialize(settings, ResourceTextSerializer.Format.Yaml, meta), "Serialize() is ResourceTextSerializer.Serialize(Yaml)");
         settings.Set("title", "Main \"menu\": first line\nsecond line");
         string block = Yaml.Serialize(settings);
         Expect(block.Contains("title: |-\n  Main \"menu\": first line\n  second line\n"), "a String with a line break is a | block");
@@ -202,7 +203,7 @@ public partial class Test : FeatureTest
         Resource low = Yaml.Deserialize("title: Low\nquality: 0\n", "GameSettings");
         ExpectEqual((int)low.Get("quality"), 0, "Deserialize() with a type hint, enum by number");
         ExpectEqual((Vector2I)low.Get("resolution"), new Vector2I(1280, 720), "missing values keep the defaults");
-        var options = new SerializerOptions { SortKeys = true };
+        var options = new SerializerOptions { SortKeys = true, IncludeMetadata = true };
         string sorted = Yaml.Serialize(MakeSettings(), options);
         Resource fromSorted = Yaml.Deserialize(sorted, "", options);
         ExpectEqual((string)fromSorted.Get("title"), "Space Trader", "SortKeys reads back");

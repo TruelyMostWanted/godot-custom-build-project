@@ -153,13 +153,18 @@ public partial class Test : FeatureTest
         Expect(without.Contains("<p>Hello <b>big</b> world</p>"), "mixed content stays on one line");
     }
 
+    private static SerializerOptions MetaOptions()
+    {
+        return new SerializerOptions { IncludeMetadata = true };
+    }
+
     private void TestSerialize()
     {
         Resource sword = New("item.gd");
         sword.Set("name", "Sword");
         sword.Set("code", "007");
-        string text = Xml.Serialize(sword);
-        ExpectEqual(text, ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Xml), "Serialize() is ResourceTextSerializer.Serialize(Xml)");
+        string text = Xml.Serialize(sword, MetaOptions());
+        ExpectEqual(text, ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Xml, MetaOptions()), "Serialize() is ResourceTextSerializer.Serialize(Xml)");
         Expect(text.Contains("<resource type=\"Item\" format_version=\"1\">"), "the root element carries the type");
         Expect(text.Contains("<code kind=\"string\">007</code>"), "kind=\"string\" for a String that would read back as a number");
         Resource copy = Xml.Deserialize(text);
@@ -181,9 +186,9 @@ public partial class Test : FeatureTest
         Expect(!oneLine.Contains('\n'), "Indent = \"\" writes one line");
         Expect(oneLine.Contains("<rarity>0</rarity>"), "EnumsAsNames = false writes numbers");
         var bareXmlFormat = new Xml { Declaration = false };
-        options = new SerializerOptions { IncludeTypeMarker = false };
+        options = new SerializerOptions { IncludeMetadata = false };
         string bare = Xml.Serialize(sword, options, bareXmlFormat);
-        Expect(bare.StartsWith("<resource format_version=\"1\">"), "no declaration and no type");
+        Expect(bare.StartsWith("<resource>"), "no declaration, no type and no format_version");
         Resource hinted = Xml.Deserialize(bare, "Item");
         ExpectEqual((string)hinted.Get("code"), "007", "Deserialize() with a type hint");
 

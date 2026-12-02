@@ -24,7 +24,7 @@ func _ready() -> void:
 	ResourceSaver.save(sword, "user://sword.json")
 	var loaded := load("user://sword.json") as Item
 	var text := JSON.serialize(sword)
-	var copy := JSON.deserialize(text) as Item
+	var copy := JSON.deserialize(text, &"Item") as Item
 	print(loaded.name, " ", copy.name)
 	print(text)
 	get_tree().quit()

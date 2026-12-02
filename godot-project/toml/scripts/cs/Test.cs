@@ -156,18 +156,23 @@ public partial class Test : FeatureTest
         Expect((int)window["width"] == 1280 && (double)window["scale"] == 1.5, "Stringify() reads back");
     }
 
+    private static SerializerOptions MetaOptions()
+    {
+        return new SerializerOptions { IncludeMetadata = true };
+    }
+
     private void TestSerialize()
     {
         Resource settings = MakeSettings();
-        string text = Toml.Serialize(settings);
+        string text = Toml.Serialize(settings, MetaOptions());
         ExpectEqual(text, SettingsToml, "Serialize() writes the text of the wiki guide");
-        ExpectEqual(text, ResourceTextSerializer.Serialize(settings, ResourceTextSerializer.Format.Toml), "Serialize() is ResourceTextSerializer.Serialize(Toml)");
+        ExpectEqual(text, ResourceTextSerializer.Serialize(settings, ResourceTextSerializer.Format.Toml, MetaOptions()), "Serialize() is ResourceTextSerializer.Serialize(Toml)");
         var options = new SerializerOptions { EnumsAsNames = false };
         string numbers = Toml.Serialize(settings, options);
         Expect(numbers.Contains("quality = 2"), "EnumsAsNames = false writes numbers");
-        options = new SerializerOptions { IncludeTypeMarker = false };
+        options = new SerializerOptions { IncludeMetadata = false };
         string untyped = Toml.Serialize(settings, options);
-        Expect(!untyped.Contains("$type"), "IncludeTypeMarker = false leaves out \"$type\"");
+        Expect(!untyped.Contains("$type"), "IncludeMetadata = false leaves out \"$type\"");
         var profiles = (Array)settings.Get("profiles");
         profiles.Add(New("player_profile.gd"));
         string two = Toml.Serialize(settings);
@@ -191,7 +196,7 @@ public partial class Test : FeatureTest
         ExpectEqual((bool)empty.Get("fullscreen"), false, "an empty string keeps the default of a bool property");
         var options = new SerializerOptions { SortKeys = true };
         string sorted = Toml.Serialize(MakeSettings(), options);
-        Resource fromSorted = Toml.Deserialize(sorted, "", options);
+        Resource fromSorted = Toml.Deserialize(sorted, "GameSettings", options);
         ExpectEqual((string)fromSorted.Get("title"), "Space Trader", "SortKeys reads back");
     }
 
@@ -199,9 +204,8 @@ public partial class Test : FeatureTest
     {
         string path = Root + "settings.toml";
         ExpectEqual(ResourceSaver.Save(MakeSettings(), path), Error.Ok, "ResourceSaver.Save() to .toml");
-        ExpectEqual(ResourceLoader.GetResourceType(path), "Resource", "GetResourceType() reads \"$type\" (native base of GameSettings)");
-        Resource loaded = ResourceLoader.Load(path, "", ResourceLoader.CacheMode.Ignore);
-        ExpectEqual((string)loaded.Get("title"), "Space Trader", "a .toml with \"$type\" loads as its class");
+        Resource loaded = ResourceLoader.Load(path, "GameSettings", ResourceLoader.CacheMode.Ignore);
+        ExpectEqual((string)loaded.Get("title"), "Space Trader", "a .toml without a marker loads with the type hint");
         ExpectEqual(ResourceLoader.GetResourceType(Server), "TOML", "GetResourceType() of a plain .toml");
         Expect(ClassDB.ClassExists("TOML"), "the toml module is built");
     }
