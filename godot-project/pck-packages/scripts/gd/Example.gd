@@ -51,6 +51,14 @@ func _ready() -> void:
 	var intact: bool = PCKPackageServer.verify(package) == OK # checks the MD5 of every file
 	print(readme, " ", intact)
 
+	# Ask what a mounted pack brought (also for packs mounted by load_resource_pack).
+	PCKPackageServer.pack_mounted.connect(func(path: String, result: PCKMountResult) -> void:
+		print(path, ": ", result.file_count, " files")
+		print("new: ", result.added_files)
+		print("replaced: ", result.replaced_files))
+	PCKPackageServer.resources_reloaded.connect(func(paths: PackedStringArray) -> void:
+		print("Reloaded: ", paths))
+
 	# Mount a DLC and unmount it again (the guide changes to the scene of the DLC; the example prints the file).
 	if PCKPackageServer.mount("user://dlc/forest.pck") == OK:
 		print("Mounted: ", FileAccess.file_exists("res://dlc/forest/level.tscn"))

@@ -16,6 +16,9 @@ const PLAN_METHODS: Array[String] = [
 
 var _mounted: Array[String] = []
 var _unmounted: Array[String] = []
+var _mount_results: Array[PCKMountResult] = []
+var _unmount_results: Array[PCKMountResult] = []
+var _reloaded: Array[PackedStringArray] = []
 
 
 func _run_tests() -> void:
@@ -26,6 +29,7 @@ func _run_tests() -> void:
 	_test_open_and_read()
 	_test_edit_build_mount()
 	_test_providing_pack_and_unmount()
+	_test_mount_result_resources()
 	_test_encryption()
 	_test_resource_loading()
 	_test_description()
@@ -105,6 +109,15 @@ func _test_edit_build_mount() -> void:
 	expect(PCKPackageServer.is_mounted(edited), "is_mounted")
 	expect(PCKPackageServer.get_mounted_packs().has(edited), "get_mounted_packs lists the pack")
 	expect_equal(_mounted, [edited], "pack_mounted is emitted")
+	var mounted: PCKMountResult = _mount_results[0]
+	expect_equal(mounted.path, edited, "PCKMountResult.path")
+	expect_equal(mounted.file_count, 2, "PCKMountResult.file_count")
+	var added: Array = Array(mounted.added_files)
+	added.sort()
+	expect_equal(added, ["res://pck/b2.txt", "res://pck/c.txt"], "PCKMountResult.added_files")
+	expect_equal(mounted.replaced_files.size(), 0, "PCKMountResult.replaced_files is empty for new files")
+	expect(mounted.replace_files, "PCKMountResult.replace_files")
+	expect_equal(mounted.offset, 0, "PCKMountResult.offset")
 	expect_equal(FileAccess.get_file_as_string("res://pck/c.txt"), "Gamma", "the added file is in res://")
 	expect_equal(FileAccess.get_file_as_string("res://pck/b2.txt"), "Beta", "the renamed file is in res://")
 	expect(not FileAccess.file_exists("res://pck/a.txt"), "the removed file is not in res://")
@@ -116,12 +129,17 @@ func _test_providing_pack_and_unmount() -> void:
 	_write_pack(overlay, { "pck/c.txt": "Overlay", "pck/only_overlay.txt": "Only" })
 	expect(ProjectSettings.load_resource_pack(overlay), "load_resource_pack still works")
 	expect(PCKPackageServer.is_mounted(overlay), "load_resource_pack goes through the server")
+	var overlaid: PCKMountResult = _mount_results[1]
+	expect_equal(Array(overlaid.added_files), ["res://pck/only_overlay.txt"], "pack_mounted lists the new file")
+	expect_equal(Array(overlaid.replaced_files), ["res://pck/c.txt"], "pack_mounted lists the replaced file")
 	expect_equal(PCKPackageServer.get_providing_pack("res://pck/c.txt"), overlay, "get_providing_pack names the later pack")
 	expect_equal(PCKPackageServer.get_providing_pack("res://pck/b2.txt"), edited, "get_providing_pack names the only pack")
 	expect_equal(PCKPackageServer.get_providing_pack("res://project.godot"), "", "get_providing_pack is empty for a project file")
 	expect_equal(FileAccess.get_file_as_string("res://pck/c.txt"), "Overlay", "the later pack replaces the file")
 	expect_equal(PCKPackageServer.unmount(overlay), OK, "unmount")
 	expect_equal(_unmounted, [overlay], "pack_unmounted is emitted")
+	expect_equal(Array(_unmount_results[0].removed_files), ["res://pck/only_overlay.txt"], "pack_unmounted lists the removed file")
+	expect_equal(Array(_unmount_results[0].restored_files), ["res://pck/c.txt"], "pack_unmounted lists the restored file")
 	expect(not PCKPackageServer.is_mounted(overlay), "is_mounted is false after unmount")
 	expect(not FileAccess.file_exists("res://pck/only_overlay.txt"), "the file of the unmounted pack is gone")
 	expect_equal(PCKPackageServer.get_providing_pack("res://pck/c.txt"), edited, "get_providing_pack names the remaining pack")
@@ -130,6 +148,44 @@ func _test_providing_pack_and_unmount() -> void:
 	expect(not FileAccess.file_exists("res://pck/c.txt"), "all files of the packs are gone")
 	PCKPackageServer.pack_mounted.disconnect(_on_pack_mounted)
 	PCKPackageServer.pack_unmounted.disconnect(_on_pack_unmounted)
+
+
+# A pack that replaces a file of a cached resource: ProjectSettings application/packs/replaced_resources.
+func _test_mount_result_resources() -> void:
+	PCKPackageServer.pack_mounted.connect(_on_pack_mounted)
+	PCKPackageServer.resources_reloaded.connect(_on_resources_reloaded)
+	var file := "res://pck_reload/value.tres"
+	var first: String = ROOT + "reload_first.pck"
+	var second: String = ROOT + "reload_second.pck"
+	_write_pack(first, { "pck_reload/value.tres": "[gd_resource type=\"Resource\" format=3]\n\n[resource]\nresource_name = \"One\"\n" })
+	_write_pack(second, { "pck_reload/value.tres": "[gd_resource type=\"Resource\" format=3]\n\n[resource]\nresource_name = \"Two\"\n" })
+	expect_equal(ProjectSettings.get_setting("application/packs/replaced_resources"), PCKPackageServer.REPLACED_RELOAD, "the default setting is Reload")
+	expect_equal(PCKPackageServer.mount(first), OK, "mount the first pack")
+	var resource: Resource = load(file)
+	expect_equal(resource.resource_name, "One", "the cached resource has the first content")
+	_reloaded.clear()
+	expect_equal(PCKPackageServer.mount(second), OK, "mount the second pack")
+	expect_equal(resource.resource_name, "Two", "Reload: the cached resource has the new content")
+	expect_equal(_reloaded.size(), 1, "resources_reloaded is emitted")
+	expect_equal(Array(_reloaded[0]), [file], "resources_reloaded lists the path")
+	expect_equal(Array(_mount_results.back().replaced_files), [file], "the result lists the replaced file")
+	PCKPackageServer.unmount(second)
+	expect_equal(resource.resource_name, "One", "Reload: unmount brings the old content back")
+	ProjectSettings.set_setting("application/packs/replaced_resources", PCKPackageServer.REPLACED_KEEP)
+	_reloaded.clear()
+	PCKPackageServer.mount(second)
+	expect_equal(resource.resource_name, "One", "Keep: the cached resource stays")
+	expect_equal(_reloaded.size(), 0, "Keep: resources_reloaded is not emitted")
+	PCKPackageServer.unmount(second)
+	ProjectSettings.set_setting("application/packs/replaced_resources", PCKPackageServer.REPLACED_EVICT)
+	PCKPackageServer.mount(second)
+	expect_equal(resource.resource_path, "", "Evict: the old resource leaves the cache")
+	expect_equal((load(file) as Resource).resource_name, "Two", "Evict: load reads the new file")
+	ProjectSettings.set_setting("application/packs/replaced_resources", PCKPackageServer.REPLACED_RELOAD)
+	PCKPackageServer.unmount(second)
+	PCKPackageServer.unmount(first)
+	PCKPackageServer.resources_reloaded.disconnect(_on_resources_reloaded)
+	PCKPackageServer.pack_mounted.disconnect(_on_pack_mounted)
 
 
 func _test_encryption() -> void:
@@ -415,12 +471,18 @@ func _test_exporter_helpers() -> void:
 	expect(not targets.has("res://pck-packages/none.pck"), "get_export_target_paths does not list an ordinary file")
 
 
-func _on_pack_mounted(path: String) -> void:
+func _on_pack_mounted(path: String, result: PCKMountResult) -> void:
 	_mounted.append(path)
+	_mount_results.append(result)
 
 
-func _on_pack_unmounted(path: String) -> void:
+func _on_pack_unmounted(path: String, result: PCKMountResult) -> void:
 	_unmounted.append(path)
+	_unmount_results.append(result)
+
+
+func _on_resources_reloaded(paths: PackedStringArray) -> void:
+	_reloaded.append(paths)
 
 
 func _remove_folder(absolute: String) -> void:
