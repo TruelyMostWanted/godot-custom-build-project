@@ -29,7 +29,7 @@ func _run_tests() -> void:
 	_cleanup()
 
 
-func _on_stat_changed(id: StringName, old_value: Variant, new_value: Variant, from_sync: bool) -> void:
+func _on_statistic_changed(id: StringName, old_value: Variant, new_value: Variant, from_sync: bool) -> void:
 	_changes.append([id, old_value, new_value, from_sync])
 
 
@@ -92,18 +92,30 @@ func _test_queries() -> void:
 
 
 func _test_set_add_reset_sync() -> void:
-	expect_equal(StatisticsServer.set_stat(&"gd_register", 3), OK, "set_stat returns OK")
-	expect_equal(StatisticsServer.get_stat(&"gd_register"), 3, "get_stat returns the value")
-	expect_equal(StatisticsServer.add_stat(&"gd_register"), OK, "add_stat returns OK")
-	expect_equal(StatisticsServer.get_stat(&"gd_register"), 4, "add_stat default amount is 1")
-	StatisticsServer.add_stat(&"gd_register", 2)
-	expect_equal(StatisticsServer.get_stat(&"gd_register"), 6, "add_stat with amount 2")
-	expect_equal(StatisticsServer.reset_stat(&"gd_register"), OK, "reset_stat returns OK")
-	expect_equal(StatisticsServer.get_stat(&"gd_register"), 0, "reset_stat goes back to the default")
-	StatisticsServer.set_stat(&"gd_register", 5)
-	expect_equal(StatisticsServer.sync_stat(&"gd_register", 7), OK, "sync_stat returns OK")
-	expect_equal(StatisticsServer.get_stat(&"gd_register"), 7, "sync_stat sets the value")
-	expect_equal(StatisticsServer.set_stat(&"gd_unknown", 1), ERR_DOES_NOT_EXIST, "an unknown id fails")
+	expect_equal(StatisticsServer.set_value(&"gd_register", 3), OK, "set_value returns OK")
+	expect_equal(StatisticsServer.get_value(&"gd_register"), 3, "get_value returns the value")
+	expect_equal(StatisticsServer.add_value(&"gd_register"), OK, "add_value returns OK")
+	expect_equal(StatisticsServer.get_value(&"gd_register"), 4, "add_value default amount is 1")
+	StatisticsServer.add_value(&"gd_register", 2)
+	expect_equal(StatisticsServer.get_value(&"gd_register"), 6, "add_value with amount 2")
+	expect_equal(StatisticsServer.reset_value(&"gd_register"), OK, "reset_value returns OK")
+	expect_equal(StatisticsServer.get_value(&"gd_register"), 0, "reset_value goes back to the default")
+	StatisticsServer.set_value(&"gd_register", 5)
+	expect_equal(StatisticsServer.sync_value(&"gd_register", 7), OK, "sync_value returns OK")
+	expect_equal(StatisticsServer.get_value(&"gd_register"), 7, "sync_value sets the value")
+	expect_equal(StatisticsServer.subtract_value(&"gd_register", 2), OK, "subtract_value returns OK")
+	expect_equal(StatisticsServer.get_value(&"gd_register"), 5, "subtract_value with amount 2")
+	StatisticsServer.subtract_value(&"gd_register")
+	expect_equal(StatisticsServer.get_value(&"gd_register"), 4, "subtract_value default amount is 1")
+	StatisticsServer.raise_value(&"gd_register", 3)
+	expect_equal(StatisticsServer.get_value(&"gd_register"), 4, "raise_value keeps a higher value")
+	StatisticsServer.raise_value(&"gd_register", 9)
+	expect_equal(StatisticsServer.get_value(&"gd_register"), 9, "raise_value sets a higher value")
+	StatisticsServer.lower_value(&"gd_register", 12)
+	expect_equal(StatisticsServer.get_value(&"gd_register"), 9, "lower_value keeps a lower value")
+	StatisticsServer.lower_value(&"gd_register", 2)
+	expect_equal(StatisticsServer.get_value(&"gd_register"), 2, "lower_value sets a lower value")
+	expect_equal(StatisticsServer.set_value(&"gd_unknown", 1), ERR_DOES_NOT_EXIST, "an unknown id fails")
 
 
 func _test_clamp_and_truncation() -> void:
@@ -112,21 +124,21 @@ func _test_clamp_and_truncation() -> void:
 	clamped.min_value = 0.0
 	clamped.max_value = 10.0
 	StatisticsServer.register_statistic(clamped)
-	StatisticsServer.set_stat(&"gd_clamped", 50)
-	expect_equal(StatisticsServer.get_stat(&"gd_clamped"), 10, "set_stat clamps to max_value")
-	StatisticsServer.set_stat(&"gd_clamped", -5)
-	expect_equal(StatisticsServer.get_stat(&"gd_clamped"), 0, "set_stat clamps to min_value")
+	StatisticsServer.set_value(&"gd_clamped", 50)
+	expect_equal(StatisticsServer.get_value(&"gd_clamped"), 10, "set_value clamps to max_value")
+	StatisticsServer.set_value(&"gd_clamped", -5)
+	expect_equal(StatisticsServer.get_value(&"gd_clamped"), 0, "set_value clamps to min_value")
 	var counter: Statistic = Statistic.new()
 	counter.id = &"gd_truncated"
 	StatisticsServer.register_statistic(counter)
-	StatisticsServer.add_stat(&"gd_truncated", 2.7)
-	expect_equal(StatisticsServer.get_stat(&"gd_truncated"), 2, "a FLOAT amount truncates on an INT statistic")
+	StatisticsServer.add_value(&"gd_truncated", 2.7)
+	expect_equal(StatisticsServer.get_value(&"gd_truncated"), 2, "a FLOAT amount truncates on an INT statistic")
 	var float_stat: Statistic = Statistic.new()
 	float_stat.id = &"gd_float"
 	float_stat.value_type = Statistic.TYPE_FLOAT
 	StatisticsServer.register_statistic(float_stat)
-	StatisticsServer.set_stat(&"gd_float", 2.5)
-	expect_equal(StatisticsServer.get_stat(&"gd_float"), 2.5, "a FLOAT statistic keeps the fraction")
+	StatisticsServer.set_value(&"gd_float", 2.5)
+	expect_equal(StatisticsServer.get_value(&"gd_float"), 2.5, "a FLOAT statistic keeps the fraction")
 
 
 func _test_increment_only() -> void:
@@ -134,27 +146,27 @@ func _test_increment_only() -> void:
 	xp.id = &"gd_xp"
 	xp.increment_only = true
 	StatisticsServer.register_statistic(xp)
-	StatisticsServer.set_stat(&"gd_xp", 5)
-	expect_equal(StatisticsServer.set_stat(&"gd_xp", 3), ERR_INVALID_PARAMETER, "increment_only refuses a lower value")
-	expect_equal(StatisticsServer.get_stat(&"gd_xp"), 5, "the value stays after a refused value")
-	expect_equal(StatisticsServer.set_stat(&"gd_xp", 8), OK, "increment_only accepts a higher value")
-	expect_equal(StatisticsServer.sync_stat(&"gd_xp", 1), OK, "sync_stat ignores increment_only")
-	expect_equal(StatisticsServer.get_stat(&"gd_xp"), 1, "sync_stat sets a lower value")
-	expect_equal(StatisticsServer.reset_stat(&"gd_xp"), OK, "reset_stat ignores increment_only")
-	expect_equal(StatisticsServer.get_stat(&"gd_xp"), 0, "reset_stat sets the default")
+	StatisticsServer.set_value(&"gd_xp", 5)
+	expect_equal(StatisticsServer.set_value(&"gd_xp", 3), ERR_INVALID_PARAMETER, "increment_only refuses a lower value")
+	expect_equal(StatisticsServer.get_value(&"gd_xp"), 5, "the value stays after a refused value")
+	expect_equal(StatisticsServer.set_value(&"gd_xp", 8), OK, "increment_only accepts a higher value")
+	expect_equal(StatisticsServer.sync_value(&"gd_xp", 1), OK, "sync_value ignores increment_only")
+	expect_equal(StatisticsServer.get_value(&"gd_xp"), 1, "sync_value sets a lower value")
+	expect_equal(StatisticsServer.reset_value(&"gd_xp"), OK, "reset_value ignores increment_only")
+	expect_equal(StatisticsServer.get_value(&"gd_xp"), 0, "reset_value sets the default")
 
 
 func _test_signals() -> void:
-	StatisticsServer.set_stat(&"gd_register", 0)
-	StatisticsServer.stat_changed.connect(_on_stat_changed)
+	StatisticsServer.set_value(&"gd_register", 0)
+	StatisticsServer.statistic_changed.connect(_on_statistic_changed)
 	_changes.clear()
-	StatisticsServer.set_stat(&"gd_register", 4)
-	StatisticsServer.sync_stat(&"gd_register", 9)
-	StatisticsServer.set_stat(&"gd_register", 9)
+	StatisticsServer.set_value(&"gd_register", 4)
+	StatisticsServer.sync_value(&"gd_register", 9)
+	StatisticsServer.set_value(&"gd_register", 9)
 	expect_equal(_changes.size(), 2, "no signal for an unchanged value")
-	expect_equal(_changes[0], [&"gd_register", 0, 4, false], "stat_changed of set_stat")
-	expect_equal(_changes[1], [&"gd_register", 4, 9, true], "stat_changed of sync_stat has from_sync true")
-	StatisticsServer.stat_changed.disconnect(_on_stat_changed)
+	expect_equal(_changes[0], [&"gd_register", 0, 4, false], "statistic_changed of set_value")
+	expect_equal(_changes[1], [&"gd_register", 4, 9, true], "statistic_changed of sync_value has from_sync true")
+	StatisticsServer.statistic_changed.disconnect(_on_statistic_changed)
 	StatisticsServer.statistics_changed.connect(_on_statistics_changed)
 	_statistics_changed_count = 0
 	var temp: Statistic = Statistic.new()
@@ -169,21 +181,21 @@ func _test_unregister_keeps_value() -> void:
 	var keep: Statistic = Statistic.new()
 	keep.id = &"gd_keep"
 	StatisticsServer.register_statistic(keep)
-	StatisticsServer.set_stat(&"gd_keep", 42)
+	StatisticsServer.set_value(&"gd_keep", 42)
 	expect_equal(StatisticsServer.unregister_statistic(&"gd_keep"), OK, "unregister_statistic returns OK")
 	expect(not StatisticsServer.has_statistic(&"gd_keep"), "the id is gone after unregister")
 	var again: Statistic = Statistic.new()
 	again.id = &"gd_keep"
 	StatisticsServer.register_statistic(again)
-	expect_equal(StatisticsServer.get_stat(&"gd_keep"), 42, "the value is applied again on registration")
+	expect_equal(StatisticsServer.get_value(&"gd_keep"), 42, "the value is applied again on registration")
 
 
 func _test_save_load() -> void:
 	StatisticsServer.save_path = SAVE_PATH
 	StatisticsServer.saved.connect(_on_saved)
 	StatisticsServer.loaded.connect(_on_loaded)
-	StatisticsServer.set_stat(&"gd_register", 12)
-	StatisticsServer.set_stat(&"gd_float", 3.25)
+	StatisticsServer.set_value(&"gd_register", 12)
+	StatisticsServer.set_value(&"gd_float", 3.25)
 	expect(StatisticsServer.is_dirty(), "is_dirty is true after a change")
 	var file: ConfigFile = ConfigFile.new()
 	file.set_value("other", "kept", "yes")
@@ -197,18 +209,18 @@ func _test_save_load() -> void:
 	expect_equal(check.get_value("statistics", "gd_register"), 12, "saved int value")
 	expect_equal(check.get_value("statistics", "gd_float"), 3.25, "saved float value")
 	expect_equal(check.get_value("other", "kept"), "yes", "the other section is kept")
-	StatisticsServer.set_stat(&"gd_register", 0)
+	StatisticsServer.set_value(&"gd_register", 0)
 	expect_equal(StatisticsServer.load(), OK, "load returns OK")
 	expect_equal(_loaded_count, 1, "loaded is emitted")
-	expect_equal(StatisticsServer.get_stat(&"gd_register"), 12, "load restores the int value")
-	expect_equal(StatisticsServer.get_stat(&"gd_float"), 3.25, "load restores the float value")
+	expect_equal(StatisticsServer.get_value(&"gd_register"), 12, "load restores the int value")
+	expect_equal(StatisticsServer.get_value(&"gd_float"), 3.25, "load restores the float value")
 
 
 func _test_load_missing() -> void:
 	StatisticsServer.save_path = MISSING_PATH
-	StatisticsServer.set_stat(&"gd_register", 5)
+	StatisticsServer.set_value(&"gd_register", 5)
 	expect_equal(StatisticsServer.load(), ERR_FILE_NOT_FOUND, "load of a missing file returns ERR_FILE_NOT_FOUND")
-	expect_equal(StatisticsServer.get_stat(&"gd_register"), 0, "load of a missing file resets to the defaults")
+	expect_equal(StatisticsServer.get_value(&"gd_register"), 0, "load of a missing file resets to the defaults")
 	expect_equal(_loaded_count, 2, "loaded is emitted for a missing file")
 	StatisticsServer.save_path = SAVE_PATH
 
@@ -218,15 +230,15 @@ func _test_label() -> void:
 	stat.id = &"gd_label"
 	stat.display_name = "Name"
 	StatisticsServer.register_statistic(stat)
-	StatisticsServer.set_stat(&"gd_label", 3)
+	StatisticsServer.set_value(&"gd_label", 3)
 	var label: StatisticLabel = StatisticLabel.new()
 	add_child(label)
 	label.statistic = &"gd_label"
 	expect_equal(label.text, "Name: 3", "label text with the default format")
 	label.format = "{value}"
 	expect_equal(label.text, "3", "label format {value}")
-	StatisticsServer.set_stat(&"gd_label", 4)
-	expect_equal(label.text, "4", "label updates on stat_changed")
+	StatisticsServer.set_value(&"gd_label", 4)
+	expect_equal(label.text, "4", "label updates on statistic_changed")
 	remove_child(label)
 	label.free()
 

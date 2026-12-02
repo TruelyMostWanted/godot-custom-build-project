@@ -40,7 +40,7 @@ public partial class Test : FeatureTest
         return Task.CompletedTask;
     }
 
-    private void OnStatChanged(StringName id, Variant oldValue, Variant newValue, bool fromSync)
+    private void OnStatisticChanged(StringName id, Variant oldValue, Variant newValue, bool fromSync)
     {
         string mode = fromSync ? "sync" : "set";
         _changes.Add($"{id} {oldValue} {newValue} {mode}");
@@ -111,18 +111,30 @@ public partial class Test : FeatureTest
 
     private void TestSetAddResetSync()
     {
-        ExpectEqual(StatisticsServer.SetStat("cs_register", 3), Error.Ok, "set_stat returns OK");
-        ExpectEqual((long)StatisticsServer.GetStat("cs_register"), 3L, "get_stat returns the value");
-        ExpectEqual(StatisticsServer.AddStat("cs_register"), Error.Ok, "add_stat returns OK");
-        ExpectEqual((long)StatisticsServer.GetStat("cs_register"), 4L, "add_stat default amount is 1");
-        StatisticsServer.AddStat("cs_register", 2);
-        ExpectEqual((long)StatisticsServer.GetStat("cs_register"), 6L, "add_stat with amount 2");
-        ExpectEqual(StatisticsServer.ResetStat("cs_register"), Error.Ok, "reset_stat returns OK");
-        ExpectEqual((long)StatisticsServer.GetStat("cs_register"), 0L, "reset_stat goes back to the default");
-        StatisticsServer.SetStat("cs_register", 5);
-        ExpectEqual(StatisticsServer.SyncStat("cs_register", 7), Error.Ok, "sync_stat returns OK");
-        ExpectEqual((long)StatisticsServer.GetStat("cs_register"), 7L, "sync_stat sets the value");
-        ExpectEqual(StatisticsServer.SetStat("cs_unknown", 1), Error.DoesNotExist, "an unknown id fails");
+        ExpectEqual(StatisticsServer.SetValue("cs_register", 3), Error.Ok, "set_value returns OK");
+        ExpectEqual((long)StatisticsServer.GetValue("cs_register"), 3L, "get_value returns the value");
+        ExpectEqual(StatisticsServer.AddValue("cs_register"), Error.Ok, "add_value returns OK");
+        ExpectEqual((long)StatisticsServer.GetValue("cs_register"), 4L, "add_value default amount is 1");
+        StatisticsServer.AddValue("cs_register", 2);
+        ExpectEqual((long)StatisticsServer.GetValue("cs_register"), 6L, "add_value with amount 2");
+        ExpectEqual(StatisticsServer.ResetValue("cs_register"), Error.Ok, "reset_value returns OK");
+        ExpectEqual((long)StatisticsServer.GetValue("cs_register"), 0L, "reset_value goes back to the default");
+        StatisticsServer.SetValue("cs_register", 5);
+        ExpectEqual(StatisticsServer.SyncValue("cs_register", 7), Error.Ok, "sync_value returns OK");
+        ExpectEqual((long)StatisticsServer.GetValue("cs_register"), 7L, "sync_value sets the value");
+        ExpectEqual(StatisticsServer.SubtractValue("cs_register", 2), Error.Ok, "subtract_value returns OK");
+        ExpectEqual((long)StatisticsServer.GetValue("cs_register"), 5L, "subtract_value with amount 2");
+        StatisticsServer.SubtractValue("cs_register");
+        ExpectEqual((long)StatisticsServer.GetValue("cs_register"), 4L, "subtract_value default amount is 1");
+        StatisticsServer.RaiseValue("cs_register", 3);
+        ExpectEqual((long)StatisticsServer.GetValue("cs_register"), 4L, "raise_value keeps a higher value");
+        StatisticsServer.RaiseValue("cs_register", 9);
+        ExpectEqual((long)StatisticsServer.GetValue("cs_register"), 9L, "raise_value sets a higher value");
+        StatisticsServer.LowerValue("cs_register", 12);
+        ExpectEqual((long)StatisticsServer.GetValue("cs_register"), 9L, "lower_value keeps a lower value");
+        StatisticsServer.LowerValue("cs_register", 2);
+        ExpectEqual((long)StatisticsServer.GetValue("cs_register"), 2L, "lower_value sets a lower value");
+        ExpectEqual(StatisticsServer.SetValue("cs_unknown", 1), Error.DoesNotExist, "an unknown id fails");
     }
 
     private void TestClampAndTruncation()
@@ -132,21 +144,21 @@ public partial class Test : FeatureTest
         clamped.MinValue = 0.0f;
         clamped.MaxValue = 10.0f;
         StatisticsServer.RegisterStatistic(clamped);
-        StatisticsServer.SetStat("cs_clamped", 50);
-        ExpectEqual((long)StatisticsServer.GetStat("cs_clamped"), 10L, "set_stat clamps to max_value");
-        StatisticsServer.SetStat("cs_clamped", -5);
-        ExpectEqual((long)StatisticsServer.GetStat("cs_clamped"), 0L, "set_stat clamps to min_value");
+        StatisticsServer.SetValue("cs_clamped", 50);
+        ExpectEqual((long)StatisticsServer.GetValue("cs_clamped"), 10L, "set_value clamps to max_value");
+        StatisticsServer.SetValue("cs_clamped", -5);
+        ExpectEqual((long)StatisticsServer.GetValue("cs_clamped"), 0L, "set_value clamps to min_value");
         var counter = new Statistic();
         counter.Id = "cs_truncated";
         StatisticsServer.RegisterStatistic(counter);
-        StatisticsServer.AddStat("cs_truncated", 2.7);
-        ExpectEqual((long)StatisticsServer.GetStat("cs_truncated"), 2L, "a FLOAT amount truncates on an INT statistic");
+        StatisticsServer.AddValue("cs_truncated", 2.7);
+        ExpectEqual((long)StatisticsServer.GetValue("cs_truncated"), 2L, "a FLOAT amount truncates on an INT statistic");
         var floatStat = new Statistic();
         floatStat.Id = "cs_float";
         floatStat.ValueType = Statistic.Type.Float;
         StatisticsServer.RegisterStatistic(floatStat);
-        StatisticsServer.SetStat("cs_float", 2.5);
-        ExpectEqual((double)StatisticsServer.GetStat("cs_float"), 2.5, "a FLOAT statistic keeps the fraction");
+        StatisticsServer.SetValue("cs_float", 2.5);
+        ExpectEqual((double)StatisticsServer.GetValue("cs_float"), 2.5, "a FLOAT statistic keeps the fraction");
     }
 
     private void TestIncrementOnly()
@@ -155,28 +167,28 @@ public partial class Test : FeatureTest
         xp.Id = "cs_xp";
         xp.IncrementOnly = true;
         StatisticsServer.RegisterStatistic(xp);
-        StatisticsServer.SetStat("cs_xp", 5);
-        ExpectEqual(StatisticsServer.SetStat("cs_xp", 3), Error.InvalidParameter, "increment_only refuses a lower value");
-        ExpectEqual((long)StatisticsServer.GetStat("cs_xp"), 5L, "the value stays after a refused value");
-        ExpectEqual(StatisticsServer.SetStat("cs_xp", 8), Error.Ok, "increment_only accepts a higher value");
-        ExpectEqual(StatisticsServer.SyncStat("cs_xp", 1), Error.Ok, "sync_stat ignores increment_only");
-        ExpectEqual((long)StatisticsServer.GetStat("cs_xp"), 1L, "sync_stat sets a lower value");
-        ExpectEqual(StatisticsServer.ResetStat("cs_xp"), Error.Ok, "reset_stat ignores increment_only");
-        ExpectEqual((long)StatisticsServer.GetStat("cs_xp"), 0L, "reset_stat sets the default");
+        StatisticsServer.SetValue("cs_xp", 5);
+        ExpectEqual(StatisticsServer.SetValue("cs_xp", 3), Error.InvalidParameter, "increment_only refuses a lower value");
+        ExpectEqual((long)StatisticsServer.GetValue("cs_xp"), 5L, "the value stays after a refused value");
+        ExpectEqual(StatisticsServer.SetValue("cs_xp", 8), Error.Ok, "increment_only accepts a higher value");
+        ExpectEqual(StatisticsServer.SyncValue("cs_xp", 1), Error.Ok, "sync_value ignores increment_only");
+        ExpectEqual((long)StatisticsServer.GetValue("cs_xp"), 1L, "sync_value sets a lower value");
+        ExpectEqual(StatisticsServer.ResetValue("cs_xp"), Error.Ok, "reset_value ignores increment_only");
+        ExpectEqual((long)StatisticsServer.GetValue("cs_xp"), 0L, "reset_value sets the default");
     }
 
     private void TestSignals()
     {
-        StatisticsServer.SetStat("cs_register", 0);
-        StatisticsServer.StatChanged += OnStatChanged;
+        StatisticsServer.SetValue("cs_register", 0);
+        StatisticsServer.StatisticChanged += OnStatisticChanged;
         _changes.Clear();
-        StatisticsServer.SetStat("cs_register", 4);
-        StatisticsServer.SyncStat("cs_register", 9);
-        StatisticsServer.SetStat("cs_register", 9);
+        StatisticsServer.SetValue("cs_register", 4);
+        StatisticsServer.SyncValue("cs_register", 9);
+        StatisticsServer.SetValue("cs_register", 9);
         ExpectEqual(_changes.Count, 2, "no signal for an unchanged value");
-        ExpectEqual(_changes[0], "cs_register 0 4 set", "stat_changed of set_stat");
-        ExpectEqual(_changes[1], "cs_register 4 9 sync", "stat_changed of sync_stat has from_sync true");
-        StatisticsServer.StatChanged -= OnStatChanged;
+        ExpectEqual(_changes[0], "cs_register 0 4 set", "statistic_changed of set_value");
+        ExpectEqual(_changes[1], "cs_register 4 9 sync", "statistic_changed of sync_value has from_sync true");
+        StatisticsServer.StatisticChanged -= OnStatisticChanged;
         StatisticsServer.StatisticsChanged += OnStatisticsChanged;
         _statisticsChangedCount = 0;
         var temp = new Statistic();
@@ -192,13 +204,13 @@ public partial class Test : FeatureTest
         var keep = new Statistic();
         keep.Id = "cs_keep";
         StatisticsServer.RegisterStatistic(keep);
-        StatisticsServer.SetStat("cs_keep", 42);
+        StatisticsServer.SetValue("cs_keep", 42);
         ExpectEqual(StatisticsServer.UnregisterStatistic("cs_keep"), Error.Ok, "unregister_statistic returns OK");
         Expect(!StatisticsServer.HasStatistic("cs_keep"), "the id is gone after unregister");
         var again = new Statistic();
         again.Id = "cs_keep";
         StatisticsServer.RegisterStatistic(again);
-        ExpectEqual((long)StatisticsServer.GetStat("cs_keep"), 42L, "the value is applied again on registration");
+        ExpectEqual((long)StatisticsServer.GetValue("cs_keep"), 42L, "the value is applied again on registration");
     }
 
     private void TestSaveLoad()
@@ -206,8 +218,8 @@ public partial class Test : FeatureTest
         StatisticsServer.SavePath = SavePathTest;
         StatisticsServer.Saved += OnSaved;
         StatisticsServer.Loaded += OnLoaded;
-        StatisticsServer.SetStat("cs_register", 12);
-        StatisticsServer.SetStat("cs_float", 3.25);
+        StatisticsServer.SetValue("cs_register", 12);
+        StatisticsServer.SetValue("cs_float", 3.25);
         Expect(StatisticsServer.IsDirty(), "is_dirty is true after a change");
         var file = new ConfigFile();
         file.SetValue("other", "kept", "yes");
@@ -221,19 +233,19 @@ public partial class Test : FeatureTest
         ExpectEqual((long)check.GetValue("statistics", "cs_register"), 12L, "saved int value");
         ExpectEqual((double)check.GetValue("statistics", "cs_float"), 3.25, "saved float value");
         ExpectEqual((string)check.GetValue("other", "kept"), "yes", "the other section is kept");
-        StatisticsServer.SetStat("cs_register", 0);
+        StatisticsServer.SetValue("cs_register", 0);
         ExpectEqual(StatisticsServer.Load(), Error.Ok, "load returns OK");
         ExpectEqual(_loadedCount, 1, "loaded is emitted");
-        ExpectEqual((long)StatisticsServer.GetStat("cs_register"), 12L, "load restores the int value");
-        ExpectEqual((double)StatisticsServer.GetStat("cs_float"), 3.25, "load restores the float value");
+        ExpectEqual((long)StatisticsServer.GetValue("cs_register"), 12L, "load restores the int value");
+        ExpectEqual((double)StatisticsServer.GetValue("cs_float"), 3.25, "load restores the float value");
     }
 
     private void TestLoadMissing()
     {
         StatisticsServer.SavePath = MissingPath;
-        StatisticsServer.SetStat("cs_register", 5);
+        StatisticsServer.SetValue("cs_register", 5);
         ExpectEqual(StatisticsServer.Load(), Error.FileNotFound, "load of a missing file returns ERR_FILE_NOT_FOUND");
-        ExpectEqual((long)StatisticsServer.GetStat("cs_register"), 0L, "load of a missing file resets to the defaults");
+        ExpectEqual((long)StatisticsServer.GetValue("cs_register"), 0L, "load of a missing file resets to the defaults");
         ExpectEqual(_loadedCount, 2, "loaded is emitted for a missing file");
         StatisticsServer.SavePath = SavePathTest;
     }
@@ -244,15 +256,15 @@ public partial class Test : FeatureTest
         stat.Id = "cs_label";
         stat.DisplayName = "Name";
         StatisticsServer.RegisterStatistic(stat);
-        StatisticsServer.SetStat("cs_label", 3);
+        StatisticsServer.SetValue("cs_label", 3);
         var label = new StatisticLabel();
         AddChild(label);
         label.Statistic = "cs_label";
         ExpectEqual(label.Text, "Name: 3", "label text with the default format");
         label.Format = "{value}";
         ExpectEqual(label.Text, "3", "label format {value}");
-        StatisticsServer.SetStat("cs_label", 4);
-        ExpectEqual(label.Text, "4", "label updates on stat_changed");
+        StatisticsServer.SetValue("cs_label", 4);
+        ExpectEqual(label.Text, "4", "label updates on statistic_changed");
         RemoveChild(label);
         label.Free();
     }

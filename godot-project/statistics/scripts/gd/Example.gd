@@ -10,21 +10,21 @@ func _ready() -> void:
 	kills.id = &"gd_example_kills"
 	kills.display_name = "Enemies killed"
 	StatisticsServer.register_statistic(kills)
-	StatisticsServer.stat_changed.connect(_on_stat_changed)
-	StatisticsServer.add_stat(&"gd_example_kills")
-	StatisticsServer.add_stat(&"gd_example_kills", 2)
-	var value: Variant = StatisticsServer.get_stat(&"gd_example_kills")
+	StatisticsServer.statistic_changed.connect(_on_statistic_changed)
+	StatisticsServer.add_value(&"gd_example_kills")
+	StatisticsServer.add_value(&"gd_example_kills", 2)
+	var value: Variant = StatisticsServer.get_value(&"gd_example_kills")
 	print("kills: ", value)
 	StatisticsServer.save_path = SAVE_PATH
 	var error: Error = StatisticsServer.save()
 	print("save: ", error_string(error))
-	StatisticsServer.set_stat(&"gd_example_kills", 0)
+	StatisticsServer.set_value(&"gd_example_kills", 0)
 	error = StatisticsServer.load()
 	print("load: ", error_string(error))
-	value = StatisticsServer.get_stat(&"gd_example_kills")
+	value = StatisticsServer.get_value(&"gd_example_kills")
 	print("kills after load: ", value)
 	StatisticsServer.unregister_statistic(&"gd_example_kills")
-	StatisticsServer.stat_changed.disconnect(_on_stat_changed)
+	StatisticsServer.statistic_changed.disconnect(_on_statistic_changed)
 	StatisticsServer.save_path = ""
 	# Loads the player file again: the kept values of the unregistered ids are dropped, so quitting saves nothing of the test.
 	StatisticsServer.load()
@@ -32,5 +32,5 @@ func _ready() -> void:
 	get_tree().quit()
 
 
-func _on_stat_changed(id: StringName, old_value: Variant, new_value: Variant, from_sync: bool) -> void:
+func _on_statistic_changed(id: StringName, old_value: Variant, new_value: Variant, from_sync: bool) -> void:
 	print("  stat ", id, ": ", old_value, " -> ", new_value, " (sync: ", from_sync, ")")

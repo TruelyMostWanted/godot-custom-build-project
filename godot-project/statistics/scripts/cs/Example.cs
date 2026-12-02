@@ -13,21 +13,21 @@ public partial class Example : Node
         kills.Id = "cs_example_kills";
         kills.DisplayName = "Enemies killed";
         StatisticsServer.RegisterStatistic(kills);
-        StatisticsServer.StatChanged += OnStatChanged;
-        StatisticsServer.AddStat("cs_example_kills");
-        StatisticsServer.AddStat("cs_example_kills", 2);
-        Variant value = StatisticsServer.GetStat("cs_example_kills");
+        StatisticsServer.StatisticChanged += OnStatisticChanged;
+        StatisticsServer.AddValue("cs_example_kills");
+        StatisticsServer.AddValue("cs_example_kills", 2);
+        Variant value = StatisticsServer.GetValue("cs_example_kills");
         GD.Print("kills: ", value);
         StatisticsServer.SavePath = SavePath;
         Error error = StatisticsServer.Save();
         GD.Print("save: ", error);
-        StatisticsServer.SetStat("cs_example_kills", 0);
+        StatisticsServer.SetValue("cs_example_kills", 0);
         error = StatisticsServer.Load();
         GD.Print("load: ", error);
-        value = StatisticsServer.GetStat("cs_example_kills");
+        value = StatisticsServer.GetValue("cs_example_kills");
         GD.Print("kills after load: ", value);
         StatisticsServer.UnregisterStatistic("cs_example_kills");
-        StatisticsServer.StatChanged -= OnStatChanged;
+        StatisticsServer.StatisticChanged -= OnStatisticChanged;
         StatisticsServer.SavePath = "";
         // Loads the player file again: the kept values of the unregistered ids are dropped, so quitting saves nothing of the test.
         StatisticsServer.Load();
@@ -35,7 +35,7 @@ public partial class Example : Node
         GetTree().Quit();
     }
 
-    private void OnStatChanged(StringName id, Variant oldValue, Variant newValue, bool fromSync)
+    private void OnStatisticChanged(StringName id, Variant oldValue, Variant newValue, bool fromSync)
     {
         GD.Print("  stat ", id, ": ", oldValue, " -> ", newValue, " (sync: ", fromSync, ")");
     }
