@@ -42,7 +42,7 @@ func _test_data_file() -> void:
 func _test_parse_error() -> void:
 	var json := JSON.new()
 	expect_equal(json.parse("{\"name\": "), ERR_PARSE_ERROR, "parse() of broken text")
-	expect_equal(json.get_error_line(), 1, "get_error_line(): the text has one line, counted from 1")
+	expect_equal(json.get_error_line(), 0, "get_error_line(): the text has one line, counted from 0 (Godot compatible)")
 	expect_equal(json.get_error_message(), "Expected value, got 'EOF'", "get_error_message()")
 	expect(JSON.parse_string("{\"name\": ") == null, "parse_string() of broken text is null")
 
