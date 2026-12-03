@@ -24,6 +24,9 @@ public partial class Example : Node
         // Release the unused capacity after the fill.
         filled.TrimExcess();
         GD.Print($"Capacity after TrimExcess: {filled.Capacity}");
+        // Copy an array with room to grow: the capacity is the next power of two of the count.
+        var copy = new Array(filled);
+        GD.Print($"Capacity of the copy: {copy.Capacity}");
         GetTree().Quit();
     }
 }

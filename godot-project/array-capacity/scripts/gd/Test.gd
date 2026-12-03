@@ -1,4 +1,6 @@
 extends FeatureTest
+
+var _values: Array = [1, 2]
 ## Full API test of Array Capacity: constructors, capacity, reserve, trim_excess, duplicate, equality, typed arrays.
 ## Same tests as scripts/cs/Test.cs. No engine errors on purpose: the error cases are C# only (exceptions).
 
@@ -10,6 +12,8 @@ func _run_tests() -> void:
 	_test_trim_excess()
 	_test_duplicate_and_equality()
 	_test_typed()
+	_test_copy_of()
+	_test_number_stays_no_array()
 
 
 func _test_constructors() -> void:
@@ -66,3 +70,24 @@ func _test_typed() -> void:
 	expect_equal(numbers.trim_excess(), OK, "typed trim_excess returns OK")
 	expect_equal(numbers.capacity, 1, "typed trim_excess gives capacity 1")
 	expect(numbers.is_typed(), "typed trim_excess keeps the type")
+
+
+func _test_copy_of() -> void:
+	var items: Array = [1, 2, 3]
+	var copy: Array = Array.copy_of(items)
+	expect(copy == items, "copy_of copies the items")
+	expect(not is_same(copy, items), "copy_of returns a new array")
+	expect_equal(copy.capacity, 4, "copy_of of 3 items reserves 4")
+	copy.append(4)
+	expect_equal(items.size(), 3, "appending to the copy keeps the source")
+	var typed: Array[int] = [1, 2, 3, 4, 5]
+	var typed_copy: Array = Array.copy_of(typed)
+	expect(typed_copy.is_typed(), "copy_of keeps the type")
+	expect_equal(typed_copy.get_typed_builtin(), TYPE_INT, "copy_of keeps TYPE_INT")
+	expect_equal(typed_copy.capacity, 8, "copy_of of 5 items reserves 8")
+	expect_equal(Array.copy_of([]).capacity, 0, "copy_of of an empty array reserves 0")
+
+
+func _test_number_stays_no_array() -> void:
+	set("_values", 5)
+	expect_equal(_values, [1, 2], "the Array property keeps its items")

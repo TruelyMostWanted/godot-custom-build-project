@@ -19,6 +19,7 @@ public partial class Test : FeatureTest
         TestTrimExcess();
         TestDuplicateAndEquality();
         TestTyped();
+        TestCopyConstructors();
         TestExceptions();
         return Task.CompletedTask;
     }
@@ -68,6 +69,20 @@ public partial class Test : FeatureTest
         var one = new Array(500) { 1 };
         var other = new Array { 1 };
         Expect(one.RecursiveEqual(other), "equality ignores Capacity");
+    }
+
+    private void TestCopyConstructors()
+    {
+        var items = new Array { 1, 2, 3 };
+        var copy = new Array(items);
+        ExpectEqual(copy.Count, 3, "new Array(collection) copies the items");
+        ExpectEqual(copy.Capacity, 4, "new Array(collection) of 3 items reserves 4");
+        var numbers = new Array<int> { 1, 2, 3, 4, 5 };
+        var typedCopy = new Array<int>(numbers);
+        ExpectEqual(typedCopy.Count, 5, "new Array<int>(collection) copies the items");
+        ExpectEqual(typedCopy.Capacity, 8, "new Array<int>(collection) of 5 items reserves 8");
+        var empty = new Array(new Array());
+        ExpectEqual(empty.Capacity, 0, "a copy of an empty array reserves 0");
     }
 
     private void TestTyped()

@@ -19,4 +19,7 @@ func _ready() -> void:
 	# Release the unused capacity after the fill.
 	filled.trim_excess()
 	print("Capacity after trim_excess: ", filled.capacity)
+	# Copy an array with room to grow: the capacity is the next power of two of the size.
+	var copy: Array = Array.copy_of(filled)
+	print("Capacity of copy_of: ", copy.capacity)
 	get_tree().quit()
