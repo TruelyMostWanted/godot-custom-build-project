@@ -127,10 +127,10 @@ func _test_packed_arrays() -> void:
 	values.append(4)
 	values.trim_excess()
 	expect_equal(values, PackedInt64Array([1, 2, 3, 4]), "values survive reserve and trim_excess")
-	# A copy keeps its own capacity, the source is not changed.
+	# A duplicate keeps its own capacity, the source is not changed (a plain assignment shares the packed array).
 	var source := PackedInt32Array([1, 2])
 	source.reserve(10)
-	var other := source
+	var other := source.duplicate()
 	other.capacity = 64
 	expect_equal(source.capacity, 10, "capacity of the source stays 10 after changing the copy")
 	expect_equal(other.capacity, 64, "capacity of the copy is 64")
