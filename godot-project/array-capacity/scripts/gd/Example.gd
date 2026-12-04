@@ -22,4 +22,12 @@ func _ready() -> void:
 	# Copy an array with room to grow: the capacity is the next power of two of the size.
 	var copy: Array = Array.copy_of(filled)
 	print("Capacity of copy_of: ", copy.capacity)
+	# Packed arrays have the same API: reserve before filling, trim after.
+	var coordinates := PackedVector2Array()
+	coordinates.reserve(1000)
+	for i in 1000:
+		coordinates.append(Vector2(i, i))
+	print("Packed capacity after fill: ", coordinates.capacity)
+	coordinates.trim_excess()
+	print("Packed capacity after trim_excess: ", coordinates.capacity)
 	get_tree().quit()

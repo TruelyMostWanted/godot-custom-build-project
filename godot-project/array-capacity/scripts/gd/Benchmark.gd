@@ -17,6 +17,9 @@ func _ready() -> void:
 	_bench("typed_ctor_capacity_append", _typed_ctor_capacity_append)
 	_bench("array_resize_index", _array_resize_index)
 	_bench("array_trim_after_fill", _array_trim_after_fill)
+	_bench("packed_int64_append", _packed_int64_append)
+	_bench("packed_int64_reserve_append", _packed_int64_reserve_append)
+	_bench("packed_int64_trim_after_fill", _packed_int64_trim_after_fill)
 	get_tree().quit()
 
 
@@ -85,6 +88,38 @@ func _array_resize_index() -> int:
 
 func _array_trim_after_fill() -> int:
 	var items: Array = []
+	for i in N:
+		items.append(i)
+	var start: int = Time.get_ticks_usec()
+	items.trim_excess()
+	var elapsed: int = Time.get_ticks_usec() - start
+	_capacity = items.capacity
+	return elapsed
+
+
+func _packed_int64_append() -> int:
+	var start: int = Time.get_ticks_usec()
+	var items := PackedInt64Array()
+	for i in N:
+		items.append(i)
+	var elapsed: int = Time.get_ticks_usec() - start
+	_capacity = items.capacity
+	return elapsed
+
+
+func _packed_int64_reserve_append() -> int:
+	var start: int = Time.get_ticks_usec()
+	var items := PackedInt64Array()
+	items.reserve(N)
+	for i in N:
+		items.append(i)
+	var elapsed: int = Time.get_ticks_usec() - start
+	_capacity = items.capacity
+	return elapsed
+
+
+func _packed_int64_trim_after_fill() -> int:
+	var items := PackedInt64Array()
 	for i in N:
 		items.append(i)
 	var start: int = Time.get_ticks_usec()

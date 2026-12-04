@@ -2,7 +2,7 @@ extends FeatureTest
 
 var _values: Array = [1, 2]
 ## Full API test of Array Capacity: constructors, capacity, reserve, trim_excess, duplicate, equality, typed arrays.
-## Same tests as scripts/cs/Test.cs. No engine errors on purpose: the error cases are C# only (exceptions).
+## Same tests as scripts/cs/Test.cs, except the packed arrays (C# marshals them to T[]). No engine errors on purpose: the error cases are C# only (exceptions).
 
 
 func _run_tests() -> void:
@@ -14,6 +14,7 @@ func _run_tests() -> void:
 	_test_typed()
 	_test_copy_of()
 	_test_number_stays_no_array()
+	_test_packed_arrays()
 
 
 func _test_constructors() -> void:
@@ -91,3 +92,45 @@ func _test_copy_of() -> void:
 func _test_number_stays_no_array() -> void:
 	set("_values", 5)
 	expect_equal(_values, [1, 2], "the Array property keeps its items")
+
+
+func _test_packed_arrays() -> void:
+	var arrays: Array = [
+		PackedByteArray(),
+		PackedInt32Array(),
+		PackedInt64Array(),
+		PackedFloat32Array(),
+		PackedFloat64Array(),
+		PackedStringArray(),
+		PackedVector2Array(),
+		PackedVector3Array(),
+		PackedColorArray(),
+		PackedVector4Array(),
+	]
+	for packed in arrays:
+		var type_name: String = type_string(typeof(packed))
+		expect_equal(packed.capacity, 0, type_name + " starts with capacity 0")
+		expect_equal(packed.reserve(100), OK, type_name + " reserve(100) returns OK")
+		expect(packed.capacity >= 100, type_name + " reserve(100) gives capacity >= 100")
+		expect_equal(packed.size(), 0, type_name + " reserve keeps the size")
+		packed.resize(3)
+		packed.capacity = 200
+		expect_equal(packed.capacity, 200, type_name + " capacity = 200 sets exactly 200")
+		expect_equal(packed.size(), 3, type_name + " capacity setter keeps the size")
+		packed.capacity = 150
+		expect_equal(packed.capacity, 200, type_name + " capacity = 150 after 200 stays 200")
+		expect_equal(packed.trim_excess(), OK, type_name + " trim_excess returns OK")
+		expect_equal(packed.capacity, 3, type_name + " trim_excess makes capacity equal to size")
+	# Values survive reserve and trim_excess.
+	var values := PackedInt64Array([1, 2, 3])
+	values.reserve(50)
+	values.append(4)
+	values.trim_excess()
+	expect_equal(values, PackedInt64Array([1, 2, 3, 4]), "values survive reserve and trim_excess")
+	# A duplicate keeps its own capacity, the source is not changed (a plain assignment shares the packed array).
+	var source := PackedInt32Array([1, 2])
+	source.reserve(10)
+	var other := source.duplicate()
+	other.capacity = 64
+	expect_equal(source.capacity, 10, "capacity of the source stays 10 after changing the copy")
+	expect_equal(other.capacity, 64, "capacity of the copy is 64")
