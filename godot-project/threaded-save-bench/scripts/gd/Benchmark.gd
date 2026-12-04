@@ -7,6 +7,7 @@ extends Node
 const SUBS: int = 10000
 const WARMUP: int = 2
 const RUNS: int = 9
+const MEDIAN: int = 4 # RUNS / 2
 const SIZES_MIB: Array[int] = [1, 8, 64]
 const PATH: String = "user://bench_gd.res"
 const PATH_Z: String = "user://bench_gd_z.res"
@@ -14,9 +15,13 @@ const PATH_RAW: String = "user://bench_gd_raw.bin"
 
 
 func _ready() -> void:
-	var cs_script: Script = load("res://threaded-save-bench/scripts/cs/SubCs.cs")
+	var cs_script: Script = load("res://threaded-save-bench/scripts/cs/ThreadedSaveSubCs.cs")
 	for mib in SIZES_MIB:
 		var root: Resource = _build(mib, cs_script)
+		if ResourceSaver.save(root, PATH) != OK or ResourceSaver.save(root, PATH_Z, ResourceSaver.FLAG_COMPRESS) != OK:
+			push_error("save failed, case aborted")
+			get_tree().quit(1)
+			return
 		_bench(mib, "duplicate_deep", func() -> void: root.duplicate_deep())
 		_bench(mib, "save_uncompressed", func() -> void: ResourceSaver.save(root, PATH))
 		_bench(mib, "save_compress", func() -> void: ResourceSaver.save(root, PATH_Z, ResourceSaver.FLAG_COMPRESS))
@@ -32,6 +37,9 @@ func _ready() -> void:
 
 func _store(bytes: PackedByteArray) -> void:
 	var file: FileAccess = FileAccess.open(PATH_RAW, FileAccess.WRITE)
+	if file == null:
+		push_error("open failed, case aborted")
+		return
 	file.store_buffer(bytes)
 	file.close()
 
@@ -49,14 +57,18 @@ func _build(mib: int, cs_script: Script) -> Resource:
 				sub = ThreadedSaveSubGd.new()
 			_:
 				sub = cs_script.new()
-		sub.set_meta("id", i)
+		if sub.get_script() == null:
+			sub.set_meta("id", i)
+		else:
+			sub.set("id", i + 1)
+			sub.set("label", "sub" + str(i))
 		subs.append(sub)
 	root.set_meta("subs", subs)
 	return root
 
 
 func _bench(mib: int, case_name: String, body: Callable) -> void:
-	var times: Array = []
+	var times: Array[int] = []
 	for run in WARMUP + RUNS:
 		var start: int = Time.get_ticks_usec()
 		body.call()
@@ -64,4 +76,4 @@ func _bench(mib: int, case_name: String, body: Callable) -> void:
 		if run >= WARMUP:
 			times.append(elapsed)
 	times.sort()
-	print("BENCH gd %dMiB %s median_usec=%d worst_usec=%d" % [mib, case_name, times[RUNS / 2], times[RUNS - 1]])
+	print("BENCH gd %dMiB %s median_usec=%d worst_usec=%d" % [mib, case_name, times[MEDIAN], times[RUNS - 1]])

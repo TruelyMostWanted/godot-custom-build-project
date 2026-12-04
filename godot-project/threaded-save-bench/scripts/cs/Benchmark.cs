@@ -1,9 +1,8 @@
 using System;
-using Array = Godot.Collections.Array;
 using System.Collections.Generic;
 using System.Diagnostics;
 using Godot;
-using Godot.Collections;
+using Array = Godot.Collections.Array;
 
 namespace TruelyInteractive.ThreadedSaveBench;
 
@@ -26,6 +25,12 @@ public partial class Benchmark : Node
         foreach (int mib in new[] { 1, 8, 64 })
         {
             Resource root = Build(mib, gdScript);
+            if (ResourceSaver.Save(root, Path) != Error.Ok || ResourceSaver.Save(root, PathZ, ResourceSaver.SaverFlags.Compress) != Error.Ok)
+            {
+                GD.PushError("save failed, case aborted");
+                GetTree().Quit(1);
+                return;
+            }
             Bench(mib, "duplicate_deep", () => root.DuplicateDeep().Dispose());
             Bench(mib, "save_uncompressed", () => ResourceSaver.Save(root, Path));
             Bench(mib, "save_compress", () => ResourceSaver.Save(root, PathZ, ResourceSaver.SaverFlags.Compress));
@@ -46,24 +51,41 @@ public partial class Benchmark : Node
     private static void Store(byte[] bytes)
     {
         using var file = FileAccess.Open(PathRaw, FileAccess.ModeFlags.Write);
+        if (file == null)
+        {
+            GD.PushError("open failed, case aborted");
+            return;
+        }
         file.StoreBuffer(bytes);
         file.Close();
+    }
+
+    private static Resource NewGd(GDScript gdScript, int i)
+    {
+        var sub = (Resource)gdScript.New().AsGodotObject();
+        sub.Set("id", i + 1);
+        sub.Set("label", "sub" + i);
+        return sub;
     }
 
     private static Resource Build(int mib, GDScript gdScript)
     {
         var root = new Resource();
-        root.SetMeta("data", new Crypto().GenerateRandomBytes(mib * 1024 * 1024));
+        using var crypto = new Crypto();
+        root.SetMeta("data", crypto.GenerateRandomBytes(mib * 1024 * 1024));
         var subs = new Array();
         for (int i = 0; i < Subs; i++)
         {
             Resource sub = (i % 3) switch
             {
                 0 => new Resource(),
-                1 => (Resource)gdScript.New().AsGodotObject(),
-                _ => new SubCs(),
+                1 => NewGd(gdScript, i),
+                _ => new ThreadedSaveSubCs { Id = i + 1, Label = "sub" + i },
             };
-            sub.SetMeta("id", i);
+            if (i % 3 == 0)
+            {
+                sub.SetMeta("id", i);
+            }
             subs.Add(sub);
             sub.Dispose();
         }
