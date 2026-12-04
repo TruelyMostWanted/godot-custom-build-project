@@ -18,6 +18,7 @@ public partial class Test : FeatureTest
         TestTableColumns();
         TestNoCopy();
         TestEmpty();
+        TestReservedEmpty();
         TestSnapshot();
         TestDisposed();
         TestInvalidCast();
@@ -116,6 +117,21 @@ public partial class Test : FeatureTest
         using PackedArray<long> view = empty.AsPackedArray<long>();
         ExpectEqual(view.Count, 0, "empty packed array: Count");
         Expect(view.AsReadOnlySpan().IsEmpty, "empty packed array: empty span");
+    }
+
+    private void TestReservedEmpty()
+    {
+        // An empty packed array that reserved memory holds a buffer, and the view a reference on it.
+        var reader = (GodotObject)GD.Load<GDScript>("res://packed-array-views/scripts/gd/ColumnReader.gd").New();
+        using Variant reserved = reader.Call("make_reserved_empty");
+        ExpectEqual(reserved.VariantType, Variant.Type.PackedInt64Array, "reserved empty packed array: type");
+        PackedArray<long> view = reserved.AsPackedArray<long>();
+        ExpectEqual(view.Count, 0, "reserved empty packed array: Count");
+        Expect(view.AsReadOnlySpan().IsEmpty, "reserved empty packed array: empty span");
+        Expect(!Unsafe.IsNullRef(in MemoryMarshal.GetReference(view.AsReadOnlySpan())), "reserved empty packed array: the view points at the reserved buffer");
+        view.Dispose();
+        Expect(true, "reserved empty packed array: Dispose() without error");
+        ExpectEqual(reserved.AsInt64Array().Length, 0, "reserved empty packed array: the Variant is still valid after the view");
     }
 
     private void TestSnapshot()

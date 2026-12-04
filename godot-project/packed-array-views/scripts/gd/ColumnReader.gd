@@ -24,3 +24,9 @@ func write_cell(table: DataTable, row: int, column: int, value: Variant) -> void
 
 func make_floats() -> PackedFloat32Array:
 	return PackedFloat32Array([0.5, 1.5, 2.5])
+
+
+func make_reserved_empty() -> PackedInt64Array:
+	var values := PackedInt64Array()
+	values.reserve(16)
+	return values
