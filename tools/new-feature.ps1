@@ -46,6 +46,10 @@ function Copy-Template([string]$From, [string]$To) {
 
 Copy-Template 'templates/unit-test' $unit
 Rename-Item (Join-Path $unit 'unit-test.csproj') "${pascal}Tests.csproj"
+# the template carries a placeholder version: take the one of the guides project (tools/use-engine.ps1 keeps it current)
+$sdkVersion = [regex]::Match([IO.File]::ReadAllText((Join-Path $root 'guides/GuidesProject.csproj')), 'Sdk="Godot\.NET\.Sdk/([^"]+)"').Groups[1].Value
+$newCsproj = Join-Path $unit "${pascal}Tests.csproj"
+[IO.File]::WriteAllText($newCsproj, [regex]::Replace([IO.File]::ReadAllText($newCsproj), 'Sdk="Godot\.NET\.Sdk/[^"]+"', "Sdk=`"Godot.NET.Sdk/$sdkVersion`""))
 Copy-Template 'templates/guide' $guide
 & (Join-Path $PSScriptRoot 'sync-shared.ps1')
 

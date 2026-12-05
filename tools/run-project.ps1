@@ -50,7 +50,7 @@ function Invoke-Godot([string[]]$GodotArgs, [string]$Kind) {
     $deadline = (Get-Date).AddSeconds($Timeout)
     while (-not $process.WaitForExit(500)) {
         $peak = [math]::Max($peak, (Get-TreeWorkingSet $process.Id))
-        if ((Get-Date) -gt $deadline) { $process.Kill(); $process.WaitForExit(); return @{ Result = 'TIMEOUT'; Output = ''; Peak = $peak / 1MB } }
+        if ((Get-Date) -gt $deadline) { & taskkill /T /F /PID $process.Id | Out-Null; $process.WaitForExit(); return @{ Result = 'TIMEOUT'; Output = ''; Peak = $peak / 1MB } }
     }
     $output = (@(Get-Content $log, "$log.err" -ErrorAction SilentlyContinue) -join "`n")
     Write-Host $output

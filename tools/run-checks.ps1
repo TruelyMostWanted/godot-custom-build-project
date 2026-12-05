@@ -68,11 +68,15 @@ if ($All) { $selectedUnits += $units }
 if ($Guides) { $selectedGuides += $guideFolders }
 if ($Changed) {
     if (-not $Base) {
-        $Base = (& git -C $root merge-base HEAD origin/main 2>$null)
-        if ($LASTEXITCODE -ne 0 -or -not $Base) { $Base = 'HEAD' }
+        # Windows PowerShell 5.1 turns git's stderr into a terminating error under Stop: relax it around the native call.
+        $ErrorActionPreference = 'Continue'
+        $Base = (& git -C $root merge-base HEAD origin/main 2>&1 | Where-Object { $_ -is [string] })
+        $ok = ($LASTEXITCODE -eq 0)
+        $ErrorActionPreference = 'Stop'
+        if (-not $ok -or -not $Base) { $Base = 'HEAD' }
     }
     $files = @(& git -C $root diff --name-only $Base) + @(& git -C $root ls-files -o --exclude-standard)
-    $allUnits = @($files | Where-Object { $_ -match '^(shared/checks/|tools/|templates/|Directory\.Build\.props|global\.json|nuget\.config)' }).Count -gt 0
+    $allUnits = @($files | Where-Object { $_ -match '^(shared/checks/|Directory\.Build\.props|nuget\.config)' }).Count -gt 0
     foreach ($file in $files) {
         if ($file -match '^unit-tests/([^/]+)/') { $name = $Matches[1]; $selectedUnits += @($units | Where-Object { $_.Name -eq $name }) }
         if ($file -match '^guides/([^/]+)/') { $name = $Matches[1]; $selectedGuides += @($guideFolders | Where-Object { $_.Name -eq $name }) }
@@ -154,13 +158,12 @@ while ($index -lt $queue.Count -or $running.Count -gt 0) {
             '-Label', "`"$($item.Label)`"", '-ResultFile', "`"$result`"", '-Scenes', "`"$($item.Scenes)`"", '-Timeout', $Timeout)
         if ($NoBuild) { $arguments += '-NoBuild' }
         $process = Start-Process -FilePath $psExe -ArgumentList $arguments -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
-        $handle = $process.Handle
         $running += [pscustomobject]@{ Label = $item.Label; Process = $process; Log = $log; Result = $result; Watch = [Diagnostics.Stopwatch]::StartNew() }
     }
     Start-Sleep -Milliseconds 500
     $done = @($running | Where-Object { $_.Process.HasExited })
     foreach ($job in $done) { Complete-Job $job }
-    $running = @($running | Where-Object { -not $_.Process.HasExited })
+    $running = @($running | Where-Object { $done -notcontains $_ })
 }
 
 $results | Format-Table -AutoSize

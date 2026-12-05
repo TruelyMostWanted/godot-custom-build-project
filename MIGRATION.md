@@ -111,7 +111,7 @@ Source: origin/main of godot-custom-build-project; guides from wiki page names; 
 | tts-persona-settings | tts-persona-settings | #29 |
 | user-class-rows-csharp | load-rows-into-your-own-classes | #591 |
 | user-class-rows-gdextension | load-rows-into-your-own-classes | #592 |
-| user-class-rows | load-rows-into-your-own-classes | #590,#591,#592 | GDExtension part needs a pre-build (native lib via SConstruct/build.ps1): add a pre-build step or skip-if-missing; -csharp has only test_cs, -gdextension only test_gd |
+| user-class-rows | load-rows-into-your-own-classes | #590,#591,#592 |
 | video-files | video-files | #105 |
 | viewport-registry | viewport-registry | #251 |
 | webm-video | webm-video | #196,#200,#201 |
@@ -122,6 +122,8 @@ Source: origin/main of godot-custom-build-project; guides from wiki page names; 
 | yaml | yaml | #155 |
 
 Guide notes (resolved by topic, not `?`): database-dock, dataset-dock -> data-docks; mask-2d -> mask2d; markdown -> markdown-files; user-class-rows* -> load-rows-into-your-own-classes. Issue numbers below 100 in commit subjects were engine PR numbers and were dropped.
+
+Note user-class-rows: the GDExtension part needs a pre-build (native lib via SConstruct/build.ps1): add a pre-build step or skip-if-missing; -csharp has only test_cs, -gdextension only test_gd.
 
 ## Not feature folders
 - `checks`: FeatureTest base and run scripts, no guide.
