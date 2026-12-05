@@ -134,7 +134,7 @@ function Complete-Job($job) {
     if (Test-Path $job.Result) {
         foreach ($line in Get-Content $job.Result) {
             $part = $line -split '\|'
-            $script:results += [pscustomobject]@{ Project = $part[0]; Kind = $part[1]; Language = $part[2]; Result = $part[3]; PeakMB = $part[4] }
+            $script:results += [pscustomobject]@{ Project = $part[0]; Kind = $part[1]; Language = $part[2]; Result = $part[3]; PeakMB = $part[4]; Scene = $part[5] }
         }
     }
     else { $script:results += [pscustomobject]@{ Project = $job.Label; Kind = 'run'; Language = '-'; Result = 'FAILED (no result)'; PeakMB = 0 } }

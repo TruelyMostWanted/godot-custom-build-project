@@ -14,7 +14,8 @@ Der vollständige Ablauf steht in der Engine unter `truely/FEATURE-WORKFLOW.md`.
 | `documentation/` | Notizen für Menschen |
 | `external-projects/` | Quelldateien anderer Werkzeuge |
 | `godot-exports/` | Ziel der Exporte; die Builds selbst sind nicht im Repository |
-| `godot-project/` | das Godot-Projekt (`res://`) |
+| `godot-project/` | das Godot-Projekt (`res://`) der noch nicht migrierten Guides |
+| `guides/`, `unit-tests/<guide>/`, `shared/checks/`, `templates/`, `tools/` | neues Layout (#696): Beispiele in einem Projekt, ein Testprojekt pro Guide; Pilot `settings-servers`, `webm-video`, `audio-files`, Abbildung aller Ordner in `MIGRATION.md`; Aufruf `tools/run-checks.ps1 -Godot <exe> -Feature <issue|branch|guide>` (README, Abschnitt "Guides and unit tests") |
 | `godot-project/checks/` | gemeinsame Basis der Tests (`FeatureTest` in GDScript und C#) und die Skripte `run-checks.ps1`, `new-feature.ps1`, `use-engine.ps1` |
 | `godot-project/_feature-template/` | Vorlage für einen neuen Feature-Ordner |
 | `godot-project/<guide>/` | ein Ordner pro Wiki-Guide, benannt wie der Guide in Kleinbuchstaben mit Bindestrichen (`Audio-Bus-Settings` → `audio-bus-settings/`); Vorbild `seeds/` |

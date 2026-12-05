@@ -2,7 +2,7 @@
 .SYNOPSIS
     Builds, imports and runs the scenes of ONE Godot project headless. Started by run-checks.ps1 (one process per project).
 .DESCRIPTION
-    Writes one line per step to -ResultFile: label|kind|language|result|peak MB. Exit code 0 when every step passed.
+    Writes one line per step to -ResultFile: label|kind|language|result|peak MB|scene. Exit code 0 when every step passed.
     A test scene passes with exit code 0. An example passes with exit code 0 and without a line starting with ERROR.
     The import must leave the .csproj unchanged. Every scene must finish within -Timeout seconds.
 #>
@@ -22,8 +22,8 @@ $log = Join-Path ([IO.Path]::GetTempPath()) ("run-project-$PID.log")
 $failed = $false
 Remove-Item $ResultFile -ErrorAction SilentlyContinue
 
-function Add-Result([string]$Kind, [string]$Language, [string]$Result, [double]$PeakMb = 0) {
-    Add-Content -Path $ResultFile -Value ('{0}|{1}|{2}|{3}|{4}' -f $Label, $Kind, $Language, $Result, [math]::Round($PeakMb))
+function Add-Result([string]$Kind, [string]$Language, [string]$Result, [double]$PeakMb = 0, [string]$Scene = '-') {
+    Add-Content -Path $ResultFile -Value ('{0}|{1}|{2}|{3}|{4}|{5}' -f $Label, $Kind, $Language, $Result, [math]::Round($PeakMb), $Scene)
     if ($Result -ne 'PASSED') { $script:failed = $true }
 }
 
@@ -85,10 +85,11 @@ try {
         $kind, $scene = $entry -split '=', 2
         $language = if ($scene -match '_cs\.tscn$') { 'cs' } else { 'gd' }
         $file = Join-Path $ProjectDir ($scene -replace '^res://', '')
-        if (-not (Test-Path $file)) { Add-Result $kind $language 'MISSING'; continue }
+        $shown = $scene -replace '^res://', ''
+        if (-not (Test-Path $file)) { Add-Result $kind $language 'MISSING' 0 $shown; continue }
         Write-Host "==> [$Label] $scene" -ForegroundColor Cyan
         $run = Invoke-Godot @('--headless', '--path', $ProjectDir, $scene) $kind
-        Add-Result $kind $language $run.Result $run.Peak
+        Add-Result $kind $language $run.Result $run.Peak $shown
     }
 }
 finally {
