@@ -36,6 +36,32 @@ godot-custom-build-project/
         └── resources/              sample resources for the inspector and test data
 ```
 
+## Guides and unit tests (migration in progress, #696)
+
+Three guides are migrated (`settings-servers`, `webm-video`, `audio-files`; mapping of all folders: `MIGRATION.md`).
+Every other folder is still in `godot-project/` and runs with the old `godot-project/checks/run-checks.ps1`.
+
+```
+├── guides/                         ONE Godot project (GuidesProject.csproj): the wiki snippets, guides/<guide>/scenes/example_*.tscn
+├── unit-tests/<guide>/             one Godot project per guide: project.godot, <Pascal>Tests.csproj, feature.cfg ([feature] issues=[15, 71, 189]),
+│                                   addons/truely_checks/ (copy of shared/checks), scenes/test_gd.tscn, test_cs.tscn
+├── shared/checks/                  source of FeatureTest (GDScript + C#); tools/run-checks.ps1 fails with DRIFT if a copy differs
+├── templates/                      unit-test/ and guide/, copied by tools/new-feature.ps1
+├── tools/                          run-checks.ps1, new-feature.ps1, sync-shared.ps1, use-engine.ps1 -Feed
+├── nuget.config, Directory.Build.props
+```
+
+```powershell
+./tools/run-checks.ps1 -Godot <mono editor exe> -Feature 15            # issue, branch (15-feature-name) or guide name; also runs the guide examples
+./tools/run-checks.ps1 -Godot <mono editor exe> -All -Guides -Jobs 4   # every project, four at once
+./tools/run-checks.ps1 -Godot <mono editor exe> -Changed               # projects changed since the merge base with origin/main
+./tools/new-feature.ps1 -Name path-prefixes -Issues 3                  # unit-tests/path-prefixes + guides/path-prefixes
+./tools/sync-shared.ps1                                                # after a change in shared/checks
+```
+
+`-Feature` runs every project whose `feature.cfg` lists the issue; no match is `MISSING` (exit 1). Godot rewrites a `.csproj`
+whose `Sdk` version or `TargetFramework` differs from its own: keep both in the file (`tools/use-engine.ps1` sets the version).
+
 ## Getting started
 
 1. Build the engine with Mono, generate the glue and push the C# packages to the local NuGet folder

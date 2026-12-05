@@ -68,7 +68,3 @@ test_attack={
 [internationalization]
 
 locale/translations=PackedStringArray("res://language-settings/resources/hello_de.translation", "res://language-settings/resources/hello_fr.translation")
-
-[settings]
-
-startup/custom_servers=PackedStringArray("res://settings-servers/scripts/gd/test_domain.gd", "res://settings-servers/scripts/cs/TestDomain.cs")
