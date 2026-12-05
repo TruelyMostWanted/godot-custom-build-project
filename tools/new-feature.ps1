@@ -1,0 +1,53 @@
+<#
+.SYNOPSIS
+    Creates the unit-test project and the guide stub of a feature from templates/.
+.DESCRIPTION
+    The name is the wiki guide in kebab case: Audio-Bus-Settings -> audio-bus-settings.
+    Creates unit-tests/<name>/ (project.godot, <Pascal>Tests.csproj, feature.cfg, scenes, scripts, addons/truely_checks)
+    and guides/<name>/ (example scenes and scripts). Replaces __FEATURE_PASCAL__, __FEATURE_KEBAB__, __FEATURE_TITLE__,
+    __FEATURE_WIKI__ and __ISSUES__ in the copied files.
+.EXAMPLE
+    ./tools/new-feature.ps1 -Name audio-bus-settings -Issues 16
+#>
+param(
+    [Parameter(Mandatory = $true)]
+    [ValidatePattern('^[a-z][a-z0-9]*(-[a-z0-9]+)*$')]
+    [string]$Name,
+    [Parameter(Mandatory = $true)]
+    [int[]]$Issues
+)
+
+$ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'lib.ps1')
+$root = $script:RepoRoot
+$unit = Join-Path $root "unit-tests/$Name"
+$guide = Join-Path $root "guides/$Name"
+if (Test-Path $unit) { throw "Folder already exists: $unit" }
+if (Test-Path $guide) { throw "Folder already exists: $guide" }
+
+$words = $Name -split '-' | ForEach-Object { $_.Substring(0, 1).ToUpper() + $_.Substring(1) }
+$pascal = $words -join ''
+$wiki = $words -join '-'
+$title = $words -join ' '
+
+function Copy-Template([string]$From, [string]$To) {
+    Copy-Item -Path (Join-Path $root $From) -Destination $To -Recurse
+    # UIDs must be unique per project: Godot creates new ones on import
+    Get-ChildItem -Path $To -Recurse -File -Filter *.uid | Remove-Item
+    $utf8NoBom = New-Object System.Text.UTF8Encoding $false
+    Get-ChildItem -Path $To -Recurse -File | Where-Object { $_.Extension -in '.gd', '.cs', '.tscn', '.godot', '.cfg' } | ForEach-Object {
+        $text = [IO.File]::ReadAllText($_.FullName)
+        $text = $text -replace ' uid="uid://[a-z0-9]+"', ''
+        $text = $text.Replace('__FEATURE_PASCAL__', $pascal).Replace('__FEATURE_KEBAB__', $Name).Replace('__FEATURE_TITLE__', $title)
+        $text = $text.Replace('__FEATURE_WIKI__', $wiki).Replace('__ISSUES__', ($Issues -join ', '))
+        [IO.File]::WriteAllText($_.FullName, $text, $utf8NoBom)
+    }
+}
+
+Copy-Template 'templates/unit-test' $unit
+Rename-Item (Join-Path $unit 'unit-test.csproj') "${pascal}Tests.csproj"
+Copy-Template 'templates/guide' $guide
+& (Join-Path $PSScriptRoot 'sync-shared.ps1')
+
+Write-Host "Created unit-tests/$Name (issues $($Issues -join ', ')) and guides/$Name (C# namespace TruelyInteractive.$pascal)" -ForegroundColor Green
+Write-Host "Next: guides/$Name Example.gd/.cs from the wiki guide, unit-tests/$Name Test.gd/.cs for the full API, then tools/run-checks.ps1 -Godot <exe> -Feature $Name"
