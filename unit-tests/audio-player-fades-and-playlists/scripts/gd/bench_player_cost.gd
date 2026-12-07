@@ -5,7 +5,7 @@ extends SceneTree
 ## with a no-op handler, and all players in fade_in(10.0). Prints a Markdown table.
 ##
 ## Run (headless, dummy audio driver, from the repository folder of the test project):
-##   godot --headless --audio-driver Dummy --path godot-project -s res://scripts/gd/bench_player_cost.gd
+##   godot --headless --audio-driver Dummy --path unit-tests/audio-player-fades-and-playlists -s res://scripts/gd/bench_player_cost.gd
 
 const PLAYERS := 200
 const FRAMES := 300

@@ -5,7 +5,7 @@ extends SceneTree
 ## Prints a Markdown table.
 ##
 ## Run (headless, from the repository folder of the test project):
-##   godot --headless --path godot-project -s res://scripts/gd/measure_track_info.gd
+##   godot --headless --path unit-tests/audio-track-information -s res://scripts/gd/measure_track_info.gd
 
 const DIR := "user://363_measure"
 const FILES := 100

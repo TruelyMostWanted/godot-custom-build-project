@@ -1,0 +1,61 @@
+# Runs every unit-test project (unit-tests/<guide>/) and every guide example (guides/) on Linux against
+# the .NET (Mono) Linux editor of an engine release (#695).
+# Started by hand (workflow_dispatch, empty tag = newest release) or by the engine after a release
+# (repository_dispatch, type engine-release, client_payload.tag = release tag).
+# Same runner as locally: tools/run-checks.ps1 in pwsh. Benchmarks (benchmarks/) do not run here.
+name: Unit tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag of truelymostwanted-godot-engine (empty = newest release)
+        required: false
+        default: ''
+  repository_dispatch:
+    types: [engine-release]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: unit-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      ENGINE_REPO: TruelyMostWanted/truelymostwanted-godot-engine
+      TAG: ${{ inputs.tag || github.event.client_payload.tag || '' }}
+      GH_TOKEN: ${{ github.token }}
+      DOTNET_CLI_TELEMETRY_OPTOUT: '1'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up .NET 11
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 11.0.x
+          dotnet-quality: preview
+
+      # unit-tests/load-rows-into-your-own-classes/native builds a GDExtension with SCons.
+      - name: Install SCons
+        run: pipx install scons
+
+      - name: Download the Linux .NET editor
+        run: |
+          if [ -z "$TAG" ]; then TAG="$(gh release list -R "$ENGINE_REPO" -L 1 --json tagName -q '.[0].tagName')"; fi
+          echo "Engine release: $TAG"
+          gh release download "$TAG" -R "$ENGINE_REPO" -p '*_linux-x86_64_dotnet.zip' -D engine-zip
+          unzip -q engine-zip/*.zip -d engine
+          # The editor is the largest file outside GodotSharp/.
+          GODOT="$(find "$PWD/engine" -maxdepth 2 -type f ! -path '*/GodotSharp/*' -printf '%s %p\n' | sort -n | tail -n 1 | cut -d' ' -f2-)"
+          chmod +x "$GODOT"
+          "$GODOT" --headless --version
+          echo "GODOT=$GODOT" >> "$GITHUB_ENV"
+
+      - name: Run all unit tests and guide examples
+        shell: pwsh
+        run: ./tools/run-checks.ps1 -Godot $env:GODOT -All -Guides -Jobs 2

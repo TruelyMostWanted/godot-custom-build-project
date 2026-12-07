@@ -2,7 +2,7 @@ extends Node
 ## Benchmark for #685: 1,000 rays (half hit), single ray queries against one batch, GDScript. Not a check; quits itself.
 ## Rows: 1 intersect_ray(), 2 intersect_ray_into(), 3 intersect_rays_into() with arrays in locals, 3call the batch call only, 4 batch read with is_hit()/get_position().
 ## Prints: BENCH gd.<backend>.<row> <median usec per frame> usec. Same hit count and position sum in every row, else push_error.
-## Run: `--path godot-project res://scenes/bench_gd.tscn -- with2d` (with2d adds the 2D rows).
+## Run: `--path unit-tests/physics-intersect-rays res://scenes/bench_gd.tscn -- with2d` (with2d adds the 2D rows).
 
 const RAYS: int = 1000
 const WARMUP: int = 60
