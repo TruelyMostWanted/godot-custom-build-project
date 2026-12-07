@@ -106,24 +106,24 @@ Source: origin/main of godot-custom-build-project; guides from wiki page names; 
 | tile-map-quadrants | tile-map-quadrants | #613 | #712 |
 | tileset-coordinate-axes | tileset-coordinate-axes | #228 | #712 |
 | timers | timers | #379 | #712 |
-| toml | toml | #36 |  |
-| truely-version | truely-version | #265 |  |
-| tts-persona-settings | tts-persona-settings | #29 |  |
-| user-class-rows-csharp | load-rows-into-your-own-classes | #591 |  |
-| user-class-rows-gdextension | load-rows-into-your-own-classes | #592 |  |
-| user-class-rows | load-rows-into-your-own-classes | #590,#591,#592 |  |
-| video-files | video-files | #105 |  |
-| viewport-registry | viewport-registry | #251 |  |
+| toml | toml | #36 | #713 |
+| truely-version | truely-version | #265 | #713 |
+| tts-persona-settings | tts-persona-settings | #29 | #713 |
+| user-class-rows-csharp | load-rows-into-your-own-classes | #591 | #713 |
+| user-class-rows-gdextension | load-rows-into-your-own-classes | #592 | stays in godot-project (engine defect) |
+| user-class-rows | load-rows-into-your-own-classes | #590,#591,#592 | #713 |
+| video-files | video-files | #105 | #713 |
+| viewport-registry | viewport-registry | #251 | #713 |
 | webm-video | webm-video | #196,#200,#201 | #699 |
-| window-settings | window-settings | #20 |  |
-| world-space-progress-bars | world-space-progress-bars | #285 |  |
-| xml | xml | #68 |  |
-| xr-settings | xr-settings | #30 |  |
-| yaml | yaml | #155 |  |
+| window-settings | window-settings | #20 | #713 |
+| world-space-progress-bars | world-space-progress-bars | #285 | #713 |
+| xml | xml | #68 | #713 |
+| xr-settings | xr-settings | #30 | #713 |
+| yaml | yaml | #155 | #713 |
 
 Guide notes (resolved by topic, not `?`): database-dock, dataset-dock -> data-docks; mask-2d -> mask2d; markdown -> markdown-files; user-class-rows* -> load-rows-into-your-own-classes. Issue numbers below 100 in commit subjects were engine PR numbers and were dropped.
 
-Note user-class-rows: the GDExtension part needs a pre-build (native lib via SConstruct/build.ps1): add a pre-build step or skip-if-missing; -csharp has only test_cs, -gdextension only test_gd.
+Note user-class-rows (#713): `user-class-rows` and `user-class-rows-csharp` are one unit-test project (`Test.cs` derives from `TestCsharp`, the C# part of -csharp) and one guide (`ExampleCsharp` has its own scene `example_csharp_cs.tscn`, not run by the runner). `user-class-rows-gdextension` stays in `godot-project/`: godot-cpp does not build against the engine API since #661 (the `Array(int)` constructor makes `Array(Variant)` ambiguous in `typed_array.hpp`, MSVC error C2440); it moves once that is solved. Old note: the GDExtension part needs a pre-build (native lib via SConstruct/build.ps1): add a pre-build step or skip-if-missing; -csharp has only test_cs, -gdextension only test_gd.
 
 ## Not feature folders
 - `checks`: FeatureTest base and run scripts, no guide.
