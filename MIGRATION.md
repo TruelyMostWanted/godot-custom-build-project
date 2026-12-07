@@ -126,10 +126,11 @@ Guide notes (resolved by topic, not `?`): database-dock, dataset-dock -> data-do
 Note user-class-rows (#713): `user-class-rows` and `user-class-rows-csharp` are one unit-test project (`Test.cs` derives from `TestCsharp`, the C# part of -csharp) and one guide (`ExampleCsharp` has its own scene `example_csharp_cs.tscn`, not run by the runner). `user-class-rows-gdextension` moved with #661 (the `Array(int)` constructor that made `Array(Variant)` ambiguous in godot-cpp's `typed_array.hpp`, MSVC error C2440, became the static `Array.with_capacity()`): the sources are in `unit-tests/load-rows-into-your-own-classes/native/`, built by `tools/run-project.ps1` before the import; its tests are `scripts/gd/TestNative.gd`, the base of `Test.gd`; the guide example `ExampleNative.gd` has its own scene `example_native_gd.tscn`, not run by the runner. -csharp had only test_cs, -gdextension only test_gd.
 
 ## Not feature folders
-- `checks`: FeatureTest base and run scripts, no guide.
-- `threaded-save-bench`: benchmark of #689 (PERFORMANCE), no guide, no feature API.
-- `canvas-culling`: only `sprites.tscn`/`y_sort.tscn`, no `test_*`; PERFORMANCE #620. Recommendation: benchmarks live in `benchmarks/<name>/`, outside `-All`, together with threaded-save-bench.
-- `_feature-template`: template.
+Resolved by #695; `godot-project/` is gone.
+- `checks`: FeatureTest base and run scripts, no guide. Replaced by `shared/checks/` and `tools/`; deleted.
+- `_feature-template`: template. Replaced by `templates/unit-test/` and `templates/guide/`; deleted.
+- `threaded-save-bench`: benchmark of #689 (PERFORMANCE), no guide, no feature API. Moved to `benchmarks/threaded-save/`, own project, outside `-All`.
+- `canvas-culling`: only `sprites.tscn`/`y_sort.tscn`, no `test_*`; PERFORMANCE #620. Moved to `benchmarks/canvas-culling/`, own project, outside `-All`.
 - Count by origin/main: 116 feature rows.
 
 ## Wiki guides without a folder

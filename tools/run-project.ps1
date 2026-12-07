@@ -28,8 +28,13 @@ function Add-Result([string]$Kind, [string]$Language, [string]$Result, [double]$
     if ($Result -ne 'PASSED') { $script:failed = $true }
 }
 
+# Windows PowerShell 5.1 has no $IsWindows; pwsh on Linux and macOS sets it to false.
+$onWindows = $PSVersionTable.PSEdition -eq 'Desktop' -or $IsWindows
+
 function Get-TreeWorkingSet([int]$RootId) {
     # The console wrapper starts the real engine process: sum the working set of the whole process tree.
+    # Linux and macOS have no console wrapper: the engine is the process itself.
+    if (-not $onWindows) { return [double](Get-Process -Id $RootId -ErrorAction SilentlyContinue).WorkingSet64 }
     $all = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, WorkingSetSize)
     $ids = @($RootId)
     $sum = 0
@@ -51,7 +56,7 @@ function Invoke-Godot([string[]]$GodotArgs, [string]$Kind) {
     $deadline = (Get-Date).AddSeconds($Timeout)
     while (-not $process.WaitForExit(500)) {
         $peak = [math]::Max($peak, (Get-TreeWorkingSet $process.Id))
-        if ((Get-Date) -gt $deadline) { & taskkill /T /F /PID $process.Id | Out-Null; $process.WaitForExit(); return @{ Result = 'TIMEOUT'; Output = ''; Peak = $peak / 1MB } }
+        if ((Get-Date) -gt $deadline) { if ($onWindows) { & taskkill /T /F /PID $process.Id | Out-Null } else { $process.Kill($true) }; $process.WaitForExit(); return @{ Result = 'TIMEOUT'; Output = ''; Peak = $peak / 1MB } }
     }
     $output = (@(Get-Content $log, "$log.err" -ErrorAction SilentlyContinue) -join "`n")
     Write-Host $output

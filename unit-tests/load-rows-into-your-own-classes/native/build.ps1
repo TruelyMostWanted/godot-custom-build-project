@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds the native class ShopItemNative for the Windows editor of OUR engine build.
+    Builds the native class ShopItemNative for the Windows or Linux editor of OUR engine build.
 .DESCRIPTION
     1. Dumps api/extension_api.json and api/gdextension_interface.json from the engine (godot-cpp must match the engine).
     2. Builds godot-cpp and src/ with SCons into bin/.
@@ -22,15 +22,18 @@ New-Item -ItemType File -Force godot-cpp/.gdignore, api/.gdignore | Out-Null
 Push-Location api
 & $Godot --headless --dump-extension-api --dump-gdextension-interface-json | Out-Null
 Pop-Location
-scons platform=windows arch=x86_64 target=$Target gdextension_dir=api
+# Windows PowerShell 5.1 has no $IsWindows; pwsh on Linux sets it to false.
+$platform = if ($PSVersionTable.PSEdition -eq 'Desktop' -or $IsWindows) { 'windows' } else { 'linux' }
+$extension = if ($platform -eq 'windows') { 'dll' } else { 'so' }
+scons platform=$platform arch=x86_64 target=$Target gdextension_dir=api
 if ($LASTEXITCODE -ne 0) { throw 'scons failed' }
-$library = "res://native/bin/user_class_rows.windows.$Target.x86_64.dll"
+$library = "res://native/bin/user_class_rows.$platform.$Target.x86_64.$extension"
 @"
 [configuration]
 entry_symbol = "user_class_rows_init"
 compatibility_minimum = "4.5"
 
 [libraries]
-windows.debug.x86_64 = "$library"
-windows.editor.x86_64 = "$library"
+$platform.debug.x86_64 = "$library"
+$platform.editor.x86_64 = "$library"
 "@ | ForEach-Object { [System.IO.File]::WriteAllText("$PWD/user_class_rows.gdextension", $_, (New-Object System.Text.UTF8Encoding($false))) }

@@ -6,7 +6,7 @@
     packages only from the feed folder (default: ../nuget-local, one level above the repository). This script
       1. copies the packages of the engine to the feed (-Feed),
       2. removes cached copies of a changed package from the NuGet cache,
-      3. sets Sdk="Godot.NET.Sdk/<version>" in guides/, and every unit-tests/ project (templates/ stays as is: new-feature.ps1 copies the version). Godot checks the
+      3. sets Sdk="Godot.NET.Sdk/<version>" in guides/, every unit-tests/ and every benchmarks/ project (templates/ stays as is: new-feature.ps1 copies the version). Godot checks the
          version in each .csproj when it opens a project and rewrites a file that differs.
     run-checks.ps1 calls it before the build.
 .EXAMPLE
@@ -36,7 +36,7 @@ $version = $sdk[0].Name -replace '^Godot\.NET\.Sdk\.(.+)\.nupkg$', '$1'
 Write-Host "Engine packages $version from $nupkgs" -ForegroundColor Cyan
 
 New-Item -ItemType Directory -Force $Feed | Out-Null
-$cache = Join-Path $env:USERPROFILE '.nuget/packages'
+$cache = if ($env:NUGET_PACKAGES) { $env:NUGET_PACKAGES } else { Join-Path ([Environment]::GetFolderPath('UserProfile')) '.nuget/packages' }
 $pattern = "\.$([regex]::Escape($version))\.s?nupkg$"
 foreach ($file in Get-ChildItem $nupkgs -File | Where-Object { $_.Name -match $pattern }) {
     $target = Join-Path $Feed $file.Name
@@ -51,7 +51,7 @@ foreach ($file in Get-ChildItem $nupkgs -File | Where-Object { $_.Name -match $p
     Write-Host "  copied $($file.Name)"
 }
 
-$csprojs = @(Get-ChildItem -Path (Join-Path $script:RepoRoot 'guides'), (Join-Path $script:RepoRoot 'unit-tests')  -Filter *.csproj -Recurse -Depth 1)
+$csprojs = @(Get-ChildItem -Path (Join-Path $script:RepoRoot 'guides'), (Join-Path $script:RepoRoot 'unit-tests'), (Join-Path $script:RepoRoot 'benchmarks') -Filter *.csproj -Recurse -Depth 1)
 foreach ($csproj in $csprojs) {
     $text = [IO.File]::ReadAllText($csproj.FullName)
     $updated = [regex]::Replace($text, 'Sdk="Godot\.NET\.Sdk/[^"]+"', "Sdk=`"Godot.NET.Sdk/$version`"")
