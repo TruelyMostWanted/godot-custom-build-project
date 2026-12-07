@@ -40,7 +40,7 @@ func _array_append() -> int:
 	for i in N:
 		items.append(i)
 	var elapsed: int = Time.get_ticks_usec() - start
-	_capacity = items.capacity
+	_capacity = items.get_capacity()
 	return elapsed
 
 
@@ -51,7 +51,7 @@ func _array_reserve_append() -> int:
 	for i in N:
 		items.append(i)
 	var elapsed: int = Time.get_ticks_usec() - start
-	_capacity = items.capacity
+	_capacity = items.get_capacity()
 	return elapsed
 
 
@@ -61,17 +61,17 @@ func _typed_append() -> int:
 	for i in N:
 		items.append(i)
 	var elapsed: int = Time.get_ticks_usec() - start
-	_capacity = items.capacity
+	_capacity = items.get_capacity()
 	return elapsed
 
 
 func _typed_ctor_capacity_append() -> int:
 	var start: int = Time.get_ticks_usec()
-	var items: Array[int] = Array([], TYPE_INT, &"", null, N)
+	var items: Array[int] = Array.with_capacity_typed(N, TYPE_INT, &"", null)
 	for i in N:
 		items.append(i)
 	var elapsed: int = Time.get_ticks_usec() - start
-	_capacity = items.capacity
+	_capacity = items.get_capacity()
 	return elapsed
 
 
@@ -82,7 +82,7 @@ func _array_resize_index() -> int:
 	for i in N:
 		items[i] = i
 	var elapsed: int = Time.get_ticks_usec() - start
-	_capacity = items.capacity
+	_capacity = items.get_capacity()
 	return elapsed
 
 
@@ -93,7 +93,7 @@ func _array_trim_after_fill() -> int:
 	var start: int = Time.get_ticks_usec()
 	items.trim_excess()
 	var elapsed: int = Time.get_ticks_usec() - start
-	_capacity = items.capacity
+	_capacity = items.get_capacity()
 	return elapsed
 
 
@@ -103,7 +103,7 @@ func _packed_int64_append() -> int:
 	for i in N:
 		items.append(i)
 	var elapsed: int = Time.get_ticks_usec() - start
-	_capacity = items.capacity
+	_capacity = items.get_capacity()
 	return elapsed
 
 
@@ -114,7 +114,7 @@ func _packed_int64_reserve_append() -> int:
 	for i in N:
 		items.append(i)
 	var elapsed: int = Time.get_ticks_usec() - start
-	_capacity = items.capacity
+	_capacity = items.get_capacity()
 	return elapsed
 
 
@@ -125,5 +125,5 @@ func _packed_int64_trim_after_fill() -> int:
 	var start: int = Time.get_ticks_usec()
 	items.trim_excess()
 	var elapsed: int = Time.get_ticks_usec() - start
-	_capacity = items.capacity
+	_capacity = items.get_capacity()
 	return elapsed

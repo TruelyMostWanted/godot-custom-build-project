@@ -5,6 +5,7 @@
     Writes one line per step to -ResultFile: label|kind|language|result|peak MB|scene. Exit code 0 when every step passed.
     A test scene passes with exit code 0. An example passes with exit code 0 and without a line starting with ERROR.
     The import must leave the .csproj unchanged. Every scene must finish within -Timeout seconds.
+    A project with native/build.ps1 (a GDExtension) builds it after dotnet build and before the import (not with -NoBuild).
 #>
 param(
     [Parameter(Mandatory = $true)] [string]$Godot,
@@ -71,6 +72,17 @@ try {
         }
         finally { Pop-Location }
         Add-Result 'build' '-' 'PASSED'
+
+        # A project with native/build.ps1 has a GDExtension: build it before the import registers the extension.
+        $nativeBuild = Join-Path $ProjectDir 'native/build.ps1'
+        if (Test-Path $nativeBuild) {
+            Write-Host "==> [$Label] native build" -ForegroundColor Cyan
+            Push-Location (Split-Path $nativeBuild)
+            try { & $nativeBuild -Godot $Godot; Add-Result 'native' '-' 'PASSED' }
+            # A failed native build fails the run, but the scenes still run so that the other checks show their results.
+            catch { Write-Host $_ -ForegroundColor Red; Add-Result 'native' '-' 'FAILED' }
+            finally { Pop-Location }
+        }
     }
 
     # the editor imports the project once, so that script classes (FeatureTest) are known

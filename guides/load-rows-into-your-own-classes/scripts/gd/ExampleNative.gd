@@ -1,5 +1,6 @@
 extends Node
-## Example of rows in a native C++ class: ShopItemNative from the GDExtension in src/ (build steps: README.md).
+## Example of rows in a native C++ class: ShopItemNative from the GDExtension in unit-tests/load-rows-into-your-own-classes/native/
+## (build steps: its README.md). Not run by the runner: the guides project does not load that extension.
 ## Wiki: https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/User-Class-Rows
 
 
@@ -26,7 +27,9 @@ func _ready() -> void:
 	reader.read_each_into(flyweight, func(item: Object) -> bool:
 		print("Row: ", item.item_name)
 		return false)
-	# The same load, written in C++ (src/shop_item_native.cpp, ShopItemNative::load_rows).
-	print("From C++: ", ShopItemNative.load_rows("user://native_items.csv").size(), " items")
+	# The same load, written in C++ (native/src/shop_item_native.cpp, ShopItemNative::load_rows).
+	# In your own project: ShopItemNative.load_rows(path).
+	var from_cpp: Array = ClassDB.class_call_static(&"ShopItemNative", &"load_rows", "user://native_items.csv")
+	print("From C++: ", from_cpp.size(), " items")
 	DirAccess.remove_absolute("user://native_items.csv")
 	get_tree().quit()

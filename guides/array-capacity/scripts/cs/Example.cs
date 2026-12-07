@@ -9,10 +9,10 @@ public partial class Example : Node
     public override void _Ready()
     {
         // Create an untyped array with 1000 items of capacity reserved.
-        var items = new Array(1000);
+        var items = Array.WithCapacity(1000);
         GD.Print($"Untyped capacity: {items.Capacity}");
         // Create a typed Array of int with capacity reserved.
-        var numbers = new Array<int>(1000);
+        var numbers = Array<int>.WithCapacity(1000);
         // Reserve before a fill loop, so the appends do not grow the array.
         var filled = new Array();
         filled.Reserve(1000);

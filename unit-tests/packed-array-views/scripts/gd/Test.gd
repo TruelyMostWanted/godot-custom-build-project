@@ -34,7 +34,7 @@ func _test_table_columns() -> void:
 	expect_equal(reader.make_floats(), PackedFloat32Array([0.5, 1.5, 2.5]), "ColumnReader.make_floats()")
 	var reserved: PackedInt64Array = reader.make_reserved_empty()
 	expect_equal(reserved.size(), 0, "ColumnReader.make_reserved_empty() is empty")
-	expect(reserved.capacity >= 16, "ColumnReader.make_reserved_empty() reserved memory")
+	expect(reserved.get_capacity() >= 16, "ColumnReader.make_reserved_empty() reserved memory")
 
 
 func _test_packed_arrays_in_variants() -> void:

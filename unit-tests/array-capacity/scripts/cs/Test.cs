@@ -6,14 +6,14 @@ using TruelyInteractive.Checks;
 namespace TruelyInteractive.ArrayCapacity;
 
 /// <summary>
-/// Full API test of Array Capacity: constructors, Capacity, Reserve, TrimExcess, Duplicate, equality, typed arrays
+/// Full API test of Array Capacity: WithCapacity, Capacity, Reserve, TrimExcess, Duplicate, equality, typed arrays
 /// and the exceptions. Same tests as scripts/gd/Test.gd, plus the exceptions (no engine error is printed).
 /// </summary>
 public partial class Test : FeatureTest
 {
     protected override Task RunTests()
     {
-        TestConstructors();
+        TestWithCapacity();
         TestReserve();
         TestCapacitySetter();
         TestTrimExcess();
@@ -24,14 +24,14 @@ public partial class Test : FeatureTest
         return Task.CompletedTask;
     }
 
-    private void TestConstructors()
+    private void TestWithCapacity()
     {
-        var untyped = new Array(100);
-        ExpectEqual(untyped.Count, 0, "new Array(capacity) is empty");
-        ExpectEqual(untyped.Capacity, 100, "new Array(capacity) reserves 100");
-        var typed = new Array<int>(1000);
-        ExpectEqual(typed.Count, 0, "new Array<int>(capacity) is empty");
-        ExpectEqual(typed.Capacity, 1000, "new Array<int>(capacity) reserves 1000");
+        var untyped = Array.WithCapacity(100);
+        ExpectEqual(untyped.Count, 0, "Array.WithCapacity(100) is empty");
+        ExpectEqual(untyped.Capacity, 100, "Array.WithCapacity(100) reserves 100");
+        var typed = Array<int>.WithCapacity(1000);
+        ExpectEqual(typed.Count, 0, "Array<int>.WithCapacity(1000) is empty");
+        ExpectEqual(typed.Capacity, 1000, "Array<int>.WithCapacity(1000) reserves 1000");
     }
 
     private void TestReserve()
@@ -63,10 +63,11 @@ public partial class Test : FeatureTest
 
     private void TestDuplicateAndEquality()
     {
-        var items = new Array(500);
+        var items = Array.WithCapacity(500);
         var copy = items.Duplicate();
         ExpectEqual(copy.Capacity, items.Capacity, "Duplicate keeps Capacity");
-        var one = new Array(500) { 1 };
+        var one = Array.WithCapacity(500);
+        one.Add(1);
         var other = new Array { 1 };
         Expect(one.RecursiveEqual(other), "equality ignores Capacity");
     }
@@ -87,7 +88,7 @@ public partial class Test : FeatureTest
 
     private void TestTyped()
     {
-        var numbers = new Array<int>(1000);
+        var numbers = Array<int>.WithCapacity(1000);
         ExpectEqual(numbers.Reserve(2000), Error.Ok, "typed Reserve(2000) returns Ok");
         numbers.Add(1);
         ExpectEqual(numbers.TrimExcess(), Error.Ok, "typed TrimExcess returns Ok");
@@ -98,6 +99,8 @@ public partial class Test : FeatureTest
     private void TestExceptions()
     {
         ExpectThrows<System.ArgumentOutOfRangeException>(() => new Array().Reserve(-1), "Reserve(-1) throws ArgumentOutOfRangeException");
+        ExpectThrows<System.ArgumentOutOfRangeException>(() => Array.WithCapacity(-1), "Array.WithCapacity(-1) throws ArgumentOutOfRangeException");
+        ExpectThrows<System.ArgumentOutOfRangeException>(() => Array<int>.WithCapacity(-1), "Array<int>.WithCapacity(-1) throws ArgumentOutOfRangeException");
         var items = new Array { 1, 2 };
         ExpectThrows<System.ArgumentOutOfRangeException>(() => items.Capacity = items.Count - 1, "Capacity below Count throws ArgumentOutOfRangeException");
         var locked = new Array();
