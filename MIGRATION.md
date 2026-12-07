@@ -87,25 +87,25 @@ Source: origin/main of godot-custom-build-project; guides from wiki page names; 
 | shadow-settings | shadow-settings | #23 | #710 |
 | simple-resource-formats | simple-resource-formats | #35 | #710 |
 | sprite-sheet | sprite-sheet | #50,#51 | #710 |
-| sqlite | sqlite | #252 |  |
-| statistics | statistics | #651,#659 |  |
-| streaming-assets | streaming-assets | #88,#89,#90,#91 |  |
-| subtitle-display | subtitle-display | #324,#446 |  |
-| subtitle-player | subtitle-player | #260 |  |
-| subtitles-dock | subtitles-dock | #487 |  |
-| subtitles | subtitles | #227,#233,#322 |  |
-| text-files | text-files | #612 |  |
-| text-insertion | text-insertion | #342 |  |
-| text-localization | text-localization | #343 |  |
-| text-serialization | text-serialization | #5,#68,#268 |  |
-| text-to-speech | text-to-speech | #12,#76 |  |
-| texture-settings | texture-settings | #22 |  |
-| texture-streaming-settings | texture-streaming-settings | #22 |  |
-| tile-map-path-graph-debug | tile-map-path-graph-debug | #283 |  |
-| tile-map-pathfinding | tile-map-pathfinding | #282 |  |
-| tile-map-quadrants | tile-map-quadrants | #613 |  |
-| tileset-coordinate-axes | tileset-coordinate-axes | #228 |  |
-| timers | timers | #379 |  |
+| sqlite | sqlite | #252 | #712 |
+| statistics | statistics | #651,#659 | #712 |
+| streaming-assets | streaming-assets | #88,#89,#90,#91 | #712 |
+| subtitle-display | subtitle-display | #324,#446 | #712 |
+| subtitle-player | subtitle-player | #260 | #712 |
+| subtitles-dock | subtitles-dock | #487 | #712 |
+| subtitles | subtitles | #227,#233,#322 | #712 |
+| text-files | text-files | #612 | #712 |
+| text-insertion | text-insertion | #342 | #712 |
+| text-localization | text-localization | #343 | #712 |
+| text-serialization | text-serialization | #5,#68,#268 | #712 |
+| text-to-speech | text-to-speech | #12,#76 | #712 |
+| texture-settings | texture-settings | #22 | #712 |
+| texture-streaming-settings | texture-streaming-settings | #22 | #712 |
+| tile-map-path-graph-debug | tile-map-path-graph-debug | #283 | #712 |
+| tile-map-pathfinding | tile-map-pathfinding | #282 | #712 |
+| tile-map-quadrants | tile-map-quadrants | #613 | #712 |
+| tileset-coordinate-axes | tileset-coordinate-axes | #228 | #712 |
+| timers | timers | #379 | #712 |
 | toml | toml | #36 |  |
 | truely-version | truely-version | #265 |  |
 | tts-persona-settings | tts-persona-settings | #29 |  |
