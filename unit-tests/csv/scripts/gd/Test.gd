@@ -254,20 +254,20 @@ func _test_translation_header() -> void:
 
 
 func _test_serialize() -> void:
-	var sword := Item.new()
+	var sword := CsvItem.new()
 	sword.name = "Bob, \"the\" 2nd"
 	sword.code = "007"
-	var table := ItemTable.new()
+	var table := CsvItemTable.new()
 	table.entries = [sword]
 	var text: String = CSV.serialize(table)
 	expect_equal(text, ResourceTextSerializer.serialize(table, ResourceTextSerializer.FORMAT_CSV), "serialize() is ResourceTextSerializer.serialize(FORMAT_CSV)")
 	expect(text.contains("\"Bob, \"\"the\"\" 2nd\""), "serialize() quotes a cell with the delimiter and quotes")
-	var copy := CSV.deserialize(text, &"ItemTable") as ItemTable
+	var copy := CSV.deserialize(text, &"CsvItemTable") as CsvItemTable
 	expect_equal(copy.entries[0].name, sword.name, "deserialize() with the type hint")
 	var semicolon_csv := CSV.new()
 	semicolon_csv.delimiter = ";"
 	var semicolons: String = CSV.serialize(table, null, semicolon_csv)
-	var from_semicolons := CSV.deserialize(semicolons, &"ItemTable", null, semicolon_csv) as ItemTable
+	var from_semicolons := CSV.deserialize(semicolons, &"CsvItemTable", null, semicolon_csv) as CsvItemTable
 	expect_equal(from_semicolons.entries[0].code, "007", "serialize() and deserialize() with a delimiter option")
 
 

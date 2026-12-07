@@ -7,6 +7,7 @@ const LENGTH_TOLERANCE := 0.2
 const VIDEO_SIZE := Vector2(64, 64)
 const SEEK_POSITION := 0.8
 const MIN_POSITION_AFTER_SEEK := 0.5
+const SEEK_WAIT_MS := 5000
 # VP9, VP9 with alpha, VP8 with alpha, VP8 with Vorbis audio. All are 1 s long and 64x64.
 const FILES := ["testsrc.webm", "testsrc_alpha.webm", "vp8_alpha.webm", "vp8_vorbis.webm"]
 
@@ -41,6 +42,10 @@ func _test_video(file_name: String) -> void:
 	var texture: Texture2D = player.get_video_texture()
 	expect_equal(texture.get_size(), VIDEO_SIZE, "%s: the video texture is 64x64" % file_name)
 	player.stream_position = SEEK_POSITION
-	await get_tree().create_timer(0.1).timeout
+	# wait for the decoded frame at the new position instead of a fixed time (slow under -Jobs 4)
+	var waited_ms := 0
+	while player.stream_position < MIN_POSITION_AFTER_SEEK and waited_ms < SEEK_WAIT_MS:
+		await get_tree().process_frame
+		waited_ms += int(get_process_delta_time() * 1000.0) + 1
 	expect(player.stream_position >= MIN_POSITION_AFTER_SEEK, "%s: seek moves the position forward" % file_name)
 	player.queue_free()

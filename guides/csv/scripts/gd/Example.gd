@@ -52,13 +52,13 @@ func _ready() -> void:
 			print("Missing ", translation_check.get_issue_column_name(i), " in row ", translation_check.get_issue_row(i))
 
 	# Save your own resource as CSV
-	var sword := Item.new()
+	var sword := CsvItem.new()
 	sword.name = "Sword"
-	var items := ItemTable.new()
+	var items := CsvItemTable.new()
 	items.entries = [sword]
 	if ResourceTextSerializer.can_serialize(items, ResourceTextSerializer.FORMAT_CSV):
 		ResourceSaver.save(items, "user://items.csv")
-	var loaded := ResourceLoader.load("user://items.csv", "ItemTable") as ItemTable
+	var loaded := ResourceLoader.load("user://items.csv", "CsvItemTable") as CsvItemTable
 	print(loaded.entries[0].name)
 	# Reading a big file row by row
 	var file := FileAccess.open("user://big.csv", FileAccess.WRITE)

@@ -307,12 +307,12 @@ public partial class Test : FeatureTest
         string text = Csv.Serialize(table);
         ExpectEqual(text, ResourceTextSerializer.Serialize(table, ResourceTextSerializer.Format.Csv), "Serialize() is ResourceTextSerializer.Serialize(Csv)");
         Expect(text.Contains("\"Bob, \"\"the\"\" 2nd\""), "Serialize() quotes a cell with the delimiter and quotes");
-        Resource copy = Csv.Deserialize(text, "ItemTable");
+        Resource copy = Csv.Deserialize(text, "CsvItemTable");
         var copyEntries = (Array)copy.Get("entries");
         ExpectEqual((string)copyEntries[0].As<Resource>().Get("name"), "Bob, \"the\" 2nd", "Deserialize() with the type hint");
         var semicolonCsv = new Csv { Delimiter = ";" };
         string semicolons = Csv.Serialize(table, null, semicolonCsv);
-        Resource fromSemicolons = Csv.Deserialize(semicolons, "ItemTable", null, semicolonCsv);
+        Resource fromSemicolons = Csv.Deserialize(semicolons, "CsvItemTable", null, semicolonCsv);
         var semicolonEntries = (Array)fromSemicolons.Get("entries");
         ExpectEqual((string)semicolonEntries[0].As<Resource>().Get("code"), "007", "Serialize() and Deserialize() with a delimiter option");
     }

@@ -1,4 +1,4 @@
-class_name Item
+class_name CsvItem
 extends Resource
 ## The Item of the wiki guide Text Serialization ("Compare the formats"). Flat, so a list of items fits CSV.
 
