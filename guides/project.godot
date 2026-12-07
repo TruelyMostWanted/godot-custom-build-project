@@ -46,3 +46,8 @@ fire={
 [internationalization]
 
 locale/translations=PackedStringArray("res://language-settings/resources/hello_de.translation", "res://language-settings/resources/hello_fr.translation")
+
+[filesystem]
+
+streaming_assets/enabled=true
+streaming_assets/source_folder="res://streaming-assets/resources/streaming_assets"
