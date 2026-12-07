@@ -29,10 +29,18 @@ func _run_tests() -> void:
 	await _test_stop_and_free_in_handler()
 	await _test_allowed_hosts_warning()
 	await _test_backlog()
+	await _test_tls()
+	await _test_keep_alive()
+	await _test_limit_per_address()
+	await _test_send_file()
 
 
 func _start() -> void:
 	_server = HTTPServer.new()
+	# These cases read until the server closes; _test_keep_alive() covers kept connections.
+	_server.keep_alive = false
+	# The connection-limit cases open up to 50 clients from 127.0.0.1; _test_limit_per_address() covers the limit.
+	_server.max_connections_per_address = 0
 	_calls = 0
 	_codes = []
 	_held = []
@@ -439,3 +447,220 @@ func _test_backlog() -> void:
 	for response in _held:
 		response.send_text(200, "x")
 	_server.stop()
+
+
+## HTTPS GET with HTTPClient (certificate not checked); returns [status, body], status 0 on failure.
+func _https_get(path: String) -> Array:
+	var client := HTTPClient.new()
+	client.connect_to_host("127.0.0.1", _port, TLSOptions.client_unsafe())
+	var start := Time.get_ticks_msec()
+	var sent := false
+	var body := PackedByteArray()
+	while Time.get_ticks_msec() - start < 5000:
+		await get_tree().process_frame
+		client.poll()
+		var status := client.get_status()
+		if status == HTTPClient.STATUS_CONNECTED and not sent:
+			client.request(HTTPClient.METHOD_GET, path, ["Host: localhost"])
+			sent = true
+		elif status == HTTPClient.STATUS_BODY:
+			body.append_array(client.read_response_body_chunk())
+		elif sent and status == HTTPClient.STATUS_CONNECTED:
+			break
+		elif status in [HTTPClient.STATUS_CANT_CONNECT, HTTPClient.STATUS_CONNECTION_ERROR, HTTPClient.STATUS_TLS_HANDSHAKE_ERROR, HTTPClient.STATUS_DISCONNECTED] and sent:
+			break
+	var code := client.get_response_code()
+	client.close()
+	return [code, body.get_string_from_utf8()]
+
+
+func _test_tls() -> void:
+	var secure_flags: Array = []
+	var on_secure := func(request: HTTPServerRequest, response: HTTPServerResponse) -> void:
+		secure_flags.append(request.secure)
+		response.send_text(200, "secure: %s" % request.secure)
+	_start()
+	_server.add_route(HTTPClient.METHOD_GET, "/secure", on_secure)
+	await _ask("GET /secure HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	expect_equal(secure_flags, [false], "plain HTTP: request.secure is false")
+	_server.stop()
+
+	var crypto := Crypto.new()
+	var key := crypto.generate_rsa(2048)
+	var certificate := crypto.generate_self_signed_certificate(key, "CN=localhost")
+	_server = HTTPServer.new()
+	_codes = []
+	_server.request_failed.connect(func(_address: String, status: int) -> void: _codes.append(status))
+	_server.add_route(HTTPClient.METHOD_GET, "/secure", on_secure)
+	expect_equal(_server.listen(0, "127.0.0.1", TLSOptions.server(key, certificate)), OK, "listen() with TLSOptions.server(): OK")
+	_port = _server.get_local_port()
+	var start := Time.get_ticks_msec()
+	var answer: Array = await _https_get("/secure")
+	var seconds := (Time.get_ticks_msec() - start) / 1000.0
+	expect_equal(answer[0], 200, "HTTPS GET with a self-signed certificate: 200")
+	expect_equal(answer[1], "secure: true", "HTTPS GET: body")
+	expect_equal(secure_flags, [false, true], "HTTPS: request.secure is true")
+	print("  INFO  one HTTPS request (handshake, Connection: close) took %.3f s including frame waits" % seconds)
+
+	var text: String = await _ask("GET /secure HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	expect_equal(text, "", "plain HTTP on the TLS port: closed without an answer")
+	expect(_codes.has(0), "plain HTTP on the TLS port: request_failed passes 0")
+	answer = await _https_get("/secure")
+	expect_equal(answer[0], 200, "after plain HTTP the next HTTPS client is served")
+
+	_server.request_timeout = 1.0
+	_codes = []
+	var client: StreamPeerTCP = await _open("")
+	var last := Time.get_ticks_usec()
+	var longest := 0
+	start = Time.get_ticks_msec()
+	text = ""
+	while Time.get_ticks_msec() - start < 3000:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		longest = maxi(longest, now - last)
+		last = now
+		client.poll()
+		if client.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+			break
+		if client.get_available_bytes() > 0:
+			text += client.get_data(client.get_available_bytes())[1].get_string_from_utf8()
+	seconds = (Time.get_ticks_msec() - start) / 1000.0
+	expect_equal(text, "", "silent client on the TLS port: no status written")
+	expect(seconds > 0.9 and seconds < 1.5, "silent client closed request_timeout (1 s stands in for 10 s) after accept. Expected | Measured: 1.0 s | %.2f s" % seconds)
+	expect_equal(_codes, [0], "silent client: request_failed passes 0")
+	expect(longest < 100000, "no frame blocks while the handshake waits. Expected | Measured: below 100 ms | %.2f ms" % (longest / 1000.0))
+	_server.stop()
+
+
+## Reads from a kept connection until `part` arrived `count` times or the server closed.
+func _read_until(client: StreamPeerTCP, part: String, count: int, seconds: float = 3.0) -> String:
+	var text := ""
+	var start := Time.get_ticks_msec()
+	while (Time.get_ticks_msec() - start) / 1000.0 < seconds and text.count(part) < count:
+		await get_tree().process_frame
+		client.poll()
+		if client.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+			break
+		var available := client.get_available_bytes()
+		if available > 0:
+			text += client.get_data(available)[1].get_string_from_utf8()
+	return text
+
+
+func _test_keep_alive() -> void:
+	_start()
+	_server.keep_alive = true
+	expect_equal(_server.keep_alive_timeout, 5.0, "keep_alive_timeout default")
+	expect_equal(_server.max_requests_per_connection, 100, "max_requests_per_connection default")
+	var client: StreamPeerTCP = await _open(GOOD)
+	var text: String = await _read_until(client, "hi", 1)
+	expect(text.contains("Connection: keep-alive"), "keep-alive: the answer says Connection: keep-alive")
+	client.put_data(GOOD.to_utf8_buffer())
+	text += await _read_until(client, "hi", 1)
+	expect_equal(text.count("HTTP/1.1 200"), 2, "keep-alive: two requests answered on one TCP connection")
+	expect_equal(client.get_status(), StreamPeerTCP.STATUS_CONNECTED, "keep-alive: the connection stays open")
+	client.disconnect_from_host()
+
+	text = await _ask("GET /hello HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+	expect(text.contains("Connection: close") and text.ends_with("hi"), "client Connection: close: answered and closed")
+	text = await _ask("GET /hello HTTP/1.0\r\nHost: localhost\r\n\r\n")
+	expect(text.contains("Connection: close") and text.ends_with("hi"), "HTTP/1.0 without keep-alive: answered and closed")
+
+	_server.max_requests_per_connection = 2
+	client = await _open(GOOD + GOOD)
+	text = await _read(client)
+	expect_equal(text.count("HTTP/1.1 200"), 2, "max_requests_per_connection = 2: both pipelined requests answered")
+	expect(text.ends_with("Connection: close\r\n\r\nhi"), "max_requests_per_connection = 2: the second answer closes")
+
+	_server.keep_alive_timeout = 0.5
+	_codes = []
+	client = await _open(GOOD)
+	await _read_until(client, "hi", 1)
+	var start := Time.get_ticks_msec()
+	text = await _read(client)
+	var seconds := (Time.get_ticks_msec() - start) / 1000.0
+	expect(seconds > 0.3 and seconds < 1.0, "idle kept connection closed after keep_alive_timeout. Expected | Measured: 0.5 s | %.2f s" % seconds)
+	expect_equal(_codes, [], "idle close: no request_failed")
+	_server.stop()
+
+
+func _test_limit_per_address() -> void:
+	_start()
+	expect_equal(HTTPServer.new().max_connections_per_address, 8, "max_connections_per_address default")
+	_server.response_timeout = 0.0
+	_server.max_connections_per_address = 2
+	var first: StreamPeerTCP = await _open("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	var second: StreamPeerTCP = await _open("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	await get_tree().create_timer(0.3).timeout
+	expect_equal(_held.size(), 2, "two connections of 127.0.0.1 held")
+	_codes = []
+	var third: StreamPeerTCP = await _open("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	var fourth: StreamPeerTCP = await _open("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	expect_equal(await _read(third, 1.0), "", "third connection above the limit: closed without a status")
+	expect_equal(await _read(fourth, 1.0), "", "fourth connection above the limit: closed without a status")
+	expect_equal(_held.size(), 2, "no handler called for the refused connections")
+	expect_equal(_codes, [0], "request_failed passes 0 once per address and second")
+	_held[0].send_text(200, "held")
+	expect((await _read(first, 1.0)).ends_with("held"), "the held connections of the same address keep working")
+	var text: String = await _ask(GOOD)
+	expect_equal(_status(text), 200, "after one closed, the address may connect again")
+	_held[1].send_text(200, "x")
+	await _read(second, 1.0)
+	_server.stop()
+
+
+func _test_send_file() -> void:
+	# Test data: res://resources/served.txt comes with the project; the user:// files are made here and deleted at the end.
+	var root := "user://http_server_files"
+	DirAccess.make_dir_recursive_absolute(root)
+	var big := PackedByteArray()
+	big.resize(1048576)
+	for index in big.size():
+		big[index] = index % 251
+	FileAccess.open(root + "/big.bin", FileAccess.WRITE).store_buffer(big)
+	FileAccess.open(root + "/page.html", FileAccess.WRITE).store_string("<p>page</p>")
+	FileAccess.open("user://http_server_secret.txt", FileAccess.WRITE).store_string("top secret")
+	var errors: Array = []
+	_start()
+	expect_equal(_server.file_root, "", "file_root default is empty")
+	_server.file_root = root
+	_server.add_route(HTTPClient.METHOD_GET, "/q", func(request: HTTPServerRequest, response: HTTPServerResponse) -> void:
+		errors.append(response.send_file(200, request.query.get("p", "")))
+	)
+	var text: String = await _ask("GET /q?p=page.html HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	expect_equal(_status(text), 200, "send_file() from user://: 200")
+	expect(text.contains("Content-Type: text/html; charset=utf-8"), "send_file(): Content-Type from the extension")
+	expect(text.contains("Content-Length: 11") and text.ends_with("<p>page</p>"), "send_file(): Content-Length and body")
+	var client: StreamPeerTCP = await _open("GET /q?p=big.bin HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	var received := PackedByteArray()
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 5000:
+		await get_tree().process_frame
+		client.poll()
+		if client.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+			break
+		if client.get_available_bytes() > 0:
+			received.append_array(client.get_data(client.get_available_bytes())[1])
+	var head_end := received.slice(0, 512).get_string_from_ascii().find("\r\n\r\n") + 4
+	expect(received.slice(0, head_end).get_string_from_ascii().contains("Content-Length: 1048576"), "1 MiB file: Content-Length")
+	expect_equal(received.slice(head_end), big, "1 MiB file: the same bytes arrive (written in 64 KiB chunks)")
+
+	errors.clear()
+	for escape in ["..%2Fhttp_server_secret.txt", "%2e%2e/http_server_secret.txt", "%2Fetc%2Fhosts", "user://http_server_secret.txt", "res://project.godot", "C:/Windows/win.ini", "a%5C..%5C..%5Chttp_server_secret.txt"]:
+		text = await _ask("GET /q?p=%s HTTP/1.1\r\nHost: localhost\r\n\r\n" % escape)
+		expect(_status(text) == 404 and not text.contains("secret"), "escape '%s': 404 and no file data" % escape)
+	expect_equal(errors, [ERR_FILE_BAD_PATH, ERR_FILE_BAD_PATH, ERR_FILE_BAD_PATH, ERR_FILE_BAD_PATH, ERR_FILE_BAD_PATH, ERR_FILE_BAD_PATH, ERR_FILE_BAD_PATH], "every escape returns ERR_FILE_BAD_PATH")
+	text = await _ask("GET /q?p=missing.txt HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	expect_equal(_status(text), 404, "missing file: 404")
+
+	_server.file_root = "res://resources"
+	text = await _ask("GET /q?p=served.txt HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	expect_equal(_status(text), 200, "send_file() from res://: 200")
+	expect(text.contains("text/plain; charset=utf-8") and text.ends_with("served from res\n"), "send_file() from res://: type and body")
+	_server.stop()
+	DirAccess.remove_absolute(root + "/big.bin")
+	DirAccess.remove_absolute(root + "/page.html")
+	DirAccess.remove_absolute(root)
+	DirAccess.remove_absolute("user://http_server_secret.txt")
+

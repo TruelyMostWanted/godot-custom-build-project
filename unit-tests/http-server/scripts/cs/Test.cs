@@ -40,6 +40,10 @@ public partial class Test : FeatureTest
         await TestStopAndFreeInHandler();
         await TestAllowedHostsWarning();
         await TestBacklog();
+        await TestTls();
+        await TestKeepAlive();
+        await TestLimitPerAddress();
+        await TestSendFile();
     }
 
     private static string[] Local => new[] { "localhost", "127.0.0.1" };
@@ -51,6 +55,10 @@ public partial class Test : FeatureTest
     private void Start()
     {
         _server = new Godot.HttpServer();
+        // These cases read until the server closes; TestKeepAlive() covers kept connections.
+        _server.KeepAlive = false;
+        // The connection-limit cases open up to 50 clients from 127.0.0.1; TestLimitPerAddress() covers the limit.
+        _server.MaxConnectionsPerAddress = 0;
         _calls = 0;
         _codes = new();
         _held = new();
@@ -521,5 +529,284 @@ public partial class Test : FeatureTest
             response.SendText(200, "x");
         }
         _server.Stop();
+    }
+
+    /// <summary>HTTPS GET with HttpClient (certificate not checked); returns the status (0 on failure) and the body.</summary>
+    private async Task<(int Code, string Body)> HttpsGet(string path)
+    {
+        var client = new HttpClient();
+        client.ConnectToHost("127.0.0.1", _port, TlsOptions.ClientUnsafe());
+        ulong start = Time.GetTicksMsec();
+        bool sent = false;
+        var body = new List<byte>();
+        while (Time.GetTicksMsec() - start < 5000)
+        {
+            await Frame();
+            client.Poll();
+            HttpClient.Status status = client.GetStatus();
+            if (status == HttpClient.Status.Connected && !sent)
+            {
+                client.Request(HttpClient.Method.Get, path, new[] { "Host: localhost" });
+                sent = true;
+            }
+            else if (status == HttpClient.Status.Body)
+            {
+                body.AddRange(client.ReadResponseBodyChunk());
+            }
+            else if (sent && status == HttpClient.Status.Connected)
+            {
+                break;
+            }
+            else if (sent && (status == HttpClient.Status.CantConnect || status == HttpClient.Status.ConnectionError || status == HttpClient.Status.TlsHandshakeError || status == HttpClient.Status.Disconnected))
+            {
+                break;
+            }
+        }
+        int code = client.GetResponseCode();
+        client.Close();
+        return (code, Encoding.UTF8.GetString(body.ToArray()));
+    }
+
+    private async Task TestTls()
+    {
+        var secureFlags = new List<bool>();
+        void OnSecure(HttpServerRequest request, HttpServerResponse response)
+        {
+            secureFlags.Add(request.Secure);
+            response.SendText(200, $"secure: {(request.Secure ? "true" : "false")}");
+        }
+        Start();
+        _server.AddRoute(HttpClient.Method.Get, "/secure", Callable.From<HttpServerRequest, HttpServerResponse>(OnSecure));
+        await Ask("GET /secure HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        Expect(secureFlags.SequenceEqual(new[] { false }), "plain HTTP: request.secure is false");
+        _server.Stop();
+
+        var crypto = new Crypto();
+        CryptoKey key = crypto.GenerateRsa(2048);
+        X509Certificate certificate = crypto.GenerateSelfSignedCertificate(key, "CN=localhost");
+        _server = new Godot.HttpServer();
+        _codes = new();
+        _server.RequestFailed += (address, status) => _codes.Add(status);
+        _server.AddRoute(HttpClient.Method.Get, "/secure", Callable.From<HttpServerRequest, HttpServerResponse>(OnSecure));
+        ExpectEqual(_server.Listen(0, "127.0.0.1", TlsOptions.Server(key, certificate)), Error.Ok, "listen() with TLSOptions.server(): OK");
+        _port = _server.GetLocalPort();
+        ulong start = Time.GetTicksMsec();
+        (int code, string body) = await HttpsGet("/secure");
+        double seconds = (Time.GetTicksMsec() - start) / 1000.0;
+        ExpectEqual(code, 200, "HTTPS GET with a self-signed certificate: 200");
+        ExpectEqual(body, "secure: true", "HTTPS GET: body");
+        Expect(secureFlags.SequenceEqual(new[] { false, true }), "HTTPS: request.secure is true");
+        GD.Print($"  INFO  one HTTPS request (handshake, Connection: close) took {seconds:F3} s including frame waits");
+
+        string text = await Ask("GET /secure HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        ExpectEqual(text, "", "plain HTTP on the TLS port: closed without an answer");
+        Expect(_codes.Contains(0), "plain HTTP on the TLS port: request_failed passes 0");
+        (code, _) = await HttpsGet("/secure");
+        ExpectEqual(code, 200, "after plain HTTP the next HTTPS client is served");
+
+        _server.RequestTimeout = 1.0;
+        _codes = new();
+        StreamPeerTcp client = await Open("");
+        ulong last = Time.GetTicksUsec();
+        ulong longest = 0;
+        start = Time.GetTicksMsec();
+        var received = new StringBuilder();
+        while (Time.GetTicksMsec() - start < 3000)
+        {
+            await Frame();
+            ulong now = Time.GetTicksUsec();
+            longest = System.Math.Max(longest, now - last);
+            last = now;
+            client.Poll();
+            if (client.GetStatus() != StreamPeerTcp.Status.Connected)
+            {
+                break;
+            }
+            if (client.GetAvailableBytes() > 0)
+            {
+                received.Append(Encoding.UTF8.GetString((byte[])client.GetData(client.GetAvailableBytes())[1]));
+            }
+        }
+        seconds = (Time.GetTicksMsec() - start) / 1000.0;
+        ExpectEqual(received.ToString(), "", "silent client on the TLS port: no status written");
+        Expect(seconds > 0.9 && seconds < 1.5, $"silent client closed request_timeout (1 s stands in for 10 s) after accept. Expected | Measured: 1.0 s | {seconds:F2} s");
+        Expect(_codes.SequenceEqual(new long[] { 0 }), "silent client: request_failed passes 0");
+        Expect(longest < 100000, $"no frame blocks while the handshake waits. Expected | Measured: below 100 ms | {longest / 1000.0:F2} ms");
+        _server.Stop();
+    }
+
+    private static int CountOf(string text, string part)
+    {
+        int count = 0;
+        for (int from = text.IndexOf(part, System.StringComparison.Ordinal); from >= 0; from = text.IndexOf(part, from + part.Length, System.StringComparison.Ordinal))
+        {
+            count++;
+        }
+        return count;
+    }
+
+    /// <summary>Reads from a kept connection until part arrived count times or the server closed.</summary>
+    private async Task<string> ReadUntil(StreamPeerTcp client, string part, int count, double seconds = 3.0)
+    {
+        var text = new StringBuilder();
+        ulong start = Time.GetTicksMsec();
+        while ((Time.GetTicksMsec() - start) / 1000.0 < seconds && CountOf(text.ToString(), part) < count)
+        {
+            await Frame();
+            client.Poll();
+            if (client.GetStatus() != StreamPeerTcp.Status.Connected)
+            {
+                break;
+            }
+            int available = client.GetAvailableBytes();
+            if (available > 0)
+            {
+                text.Append(Encoding.UTF8.GetString((byte[])client.GetData(available)[1]));
+            }
+        }
+        return text.ToString();
+    }
+
+    private async Task TestKeepAlive()
+    {
+        Start();
+        _server.KeepAlive = true;
+        ExpectEqual(_server.KeepAliveTimeout, 5.0, "keep_alive_timeout default");
+        ExpectEqual(_server.MaxRequestsPerConnection, 100, "max_requests_per_connection default");
+        StreamPeerTcp client = await Open(Good);
+        string text = await ReadUntil(client, "hi", 1);
+        Expect(text.Contains("Connection: keep-alive"), "keep-alive: the answer says Connection: keep-alive");
+        client.PutData(Encoding.UTF8.GetBytes(Good));
+        text += await ReadUntil(client, "hi", 1);
+        ExpectEqual(CountOf(text, "HTTP/1.1 200"), 2, "keep-alive: two requests answered on one TCP connection");
+        ExpectEqual(client.GetStatus(), StreamPeerTcp.Status.Connected, "keep-alive: the connection stays open");
+        client.DisconnectFromHost();
+
+        text = await Ask("GET /hello HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+        Expect(text.Contains("Connection: close") && text.EndsWith("hi"), "client Connection: close: answered and closed");
+        text = await Ask("GET /hello HTTP/1.0\r\nHost: localhost\r\n\r\n");
+        Expect(text.Contains("Connection: close") && text.EndsWith("hi"), "HTTP/1.0 without keep-alive: answered and closed");
+
+        _server.MaxRequestsPerConnection = 2;
+        client = await Open(Good + Good);
+        text = await Read(client);
+        ExpectEqual(CountOf(text, "HTTP/1.1 200"), 2, "max_requests_per_connection = 2: both pipelined requests answered");
+        Expect(text.EndsWith("Connection: close\r\n\r\nhi"), "max_requests_per_connection = 2: the second answer closes");
+
+        _server.KeepAliveTimeout = 0.5;
+        _codes = new();
+        client = await Open(Good);
+        await ReadUntil(client, "hi", 1);
+        ulong start = Time.GetTicksMsec();
+        await Read(client);
+        double seconds = (Time.GetTicksMsec() - start) / 1000.0;
+        Expect(seconds > 0.3 && seconds < 1.0, $"idle kept connection closed after keep_alive_timeout. Expected | Measured: 0.5 s | {seconds:F2} s");
+        ExpectEqual(_codes.Count, 0, "idle close: no request_failed");
+        _server.Stop();
+    }
+
+    private async Task TestLimitPerAddress()
+    {
+        Start();
+        ExpectEqual(new Godot.HttpServer().MaxConnectionsPerAddress, 8, "max_connections_per_address default");
+        _server.ResponseTimeout = 0.0;
+        _server.MaxConnectionsPerAddress = 2;
+        StreamPeerTcp first = await Open("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        StreamPeerTcp second = await Open("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        await Wait(0.3);
+        ExpectEqual(_held.Count, 2, "two connections of 127.0.0.1 held");
+        _codes = new();
+        StreamPeerTcp third = await Open("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        StreamPeerTcp fourth = await Open("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        ExpectEqual(await Read(third, 1.0), "", "third connection above the limit: closed without a status");
+        ExpectEqual(await Read(fourth, 1.0), "", "fourth connection above the limit: closed without a status");
+        ExpectEqual(_held.Count, 2, "no handler called for the refused connections");
+        Expect(_codes.SequenceEqual(new long[] { 0 }), "request_failed passes 0 once per address and second");
+        _held[0].SendText(200, "held");
+        Expect((await Read(first, 1.0)).EndsWith("held"), "the held connections of the same address keep working");
+        string text = await Ask(Good);
+        ExpectEqual(Status(text), 200, "after one closed, the address may connect again");
+        _held[1].SendText(200, "x");
+        await Read(second, 1.0);
+        _server.Stop();
+    }
+
+    private async Task TestSendFile()
+    {
+        // Test data: res://resources/served.txt comes with the project; the user:// files are made here and deleted at the end.
+        const string root = "user://http_server_files";
+        DirAccess.MakeDirRecursiveAbsolute(root);
+        var big = new byte[1048576];
+        for (int index = 0; index < big.Length; index++)
+        {
+            big[index] = (byte)(index % 251);
+        }
+        using (FileAccess file = FileAccess.Open(root + "/big.bin", FileAccess.ModeFlags.Write))
+        {
+            file.StoreBuffer(big);
+        }
+        using (FileAccess file = FileAccess.Open(root + "/page.html", FileAccess.ModeFlags.Write))
+        {
+            file.StoreString("<p>page</p>");
+        }
+        using (FileAccess file = FileAccess.Open("user://http_server_secret.txt", FileAccess.ModeFlags.Write))
+        {
+            file.StoreString("top secret");
+        }
+        var errors = new List<Error>();
+        Start();
+        ExpectEqual(_server.FileRoot, "", "file_root default is empty");
+        _server.FileRoot = root;
+        _server.AddRoute(HttpClient.Method.Get, "/q", Callable.From((HttpServerRequest request, HttpServerResponse response) =>
+        {
+            string path = request.Query.TryGetValue("p", out Variant value) ? value.AsString() : "";
+            errors.Add(response.SendFile(200, path));
+        }));
+        string text = await Ask("GET /q?p=page.html HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        ExpectEqual(Status(text), 200, "send_file() from user://: 200");
+        Expect(text.Contains("Content-Type: text/html; charset=utf-8"), "send_file(): Content-Type from the extension");
+        Expect(text.Contains("Content-Length: 11") && text.EndsWith("<p>page</p>"), "send_file(): Content-Length and body");
+        StreamPeerTcp client = await Open("GET /q?p=big.bin HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        var received = new List<byte>();
+        ulong start = Time.GetTicksMsec();
+        while (Time.GetTicksMsec() - start < 5000)
+        {
+            await Frame();
+            client.Poll();
+            if (client.GetStatus() != StreamPeerTcp.Status.Connected)
+            {
+                break;
+            }
+            if (client.GetAvailableBytes() > 0)
+            {
+                received.AddRange((byte[])client.GetData(client.GetAvailableBytes())[1]);
+            }
+        }
+        byte[] all = received.ToArray();
+        string head = Encoding.ASCII.GetString(all, 0, System.Math.Min(512, all.Length));
+        int headEnd = head.IndexOf("\r\n\r\n", System.StringComparison.Ordinal) + 4;
+        Expect(head.Substring(0, headEnd).Contains("Content-Length: 1048576"), "1 MiB file: Content-Length");
+        Expect(all.Skip(headEnd).SequenceEqual(big), "1 MiB file: the same bytes arrive (written in 64 KiB chunks)");
+
+        errors.Clear();
+        string[] escapes = { "..%2Fhttp_server_secret.txt", "%2e%2e/http_server_secret.txt", "%2Fetc%2Fhosts", "user://http_server_secret.txt", "res://project.godot", "C:/Windows/win.ini", "a%5C..%5C..%5Chttp_server_secret.txt" };
+        foreach (string escape in escapes)
+        {
+            text = await Ask($"GET /q?p={escape} HTTP/1.1\r\nHost: localhost\r\n\r\n");
+            Expect(Status(text) == 404 && !text.Contains("secret"), $"escape '{escape}': 404 and no file data");
+        }
+        Expect(errors.Count == escapes.Length && errors.All(error => error == Error.FileBadPath), "every escape returns ERR_FILE_BAD_PATH");
+        text = await Ask("GET /q?p=missing.txt HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        ExpectEqual(Status(text), 404, "missing file: 404");
+
+        _server.FileRoot = "res://resources";
+        text = await Ask("GET /q?p=served.txt HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        ExpectEqual(Status(text), 200, "send_file() from res://: 200");
+        Expect(text.Contains("text/plain; charset=utf-8") && text.EndsWith("served from res\n"), "send_file() from res://: type and body");
+        _server.Stop();
+        DirAccess.RemoveAbsolute(root + "/big.bin");
+        DirAccess.RemoveAbsolute(root + "/page.html");
+        DirAccess.RemoveAbsolute(root);
+        DirAccess.RemoveAbsolute("user://http_server_secret.txt");
     }
 }
