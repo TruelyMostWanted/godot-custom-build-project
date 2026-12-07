@@ -47,6 +47,11 @@ public partial class Example : Node
         using PackedArray<Vector2> path = stored.AsPackedArray<Vector2>();
         ReadOnlySpan<Vector2> points = path.AsReadOnlySpan();
         GD.Print("Path length: ", points[0].DistanceTo(points[1]));
+
+        // Some engine getters have a sibling that returns a view.
+        Image image = Image.CreateEmpty(64, 64, false, Image.Format.Rgba8);
+        using PackedArray<byte> pixels = image.GetDataPacked();
+        GD.Print("Image bytes: ", pixels.Count);
         GetTree().Quit();
     }
 }

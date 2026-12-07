@@ -12,7 +12,7 @@ namespace TruelyInteractive.PackedArrayViews;
 /// <summary>Full API test of Packed Array Views (C# only). scripts/gd/Test.gd checks that GDScript still reads the same data.</summary>
 public partial class Test : FeatureTest
 {
-    protected override Task RunTests()
+    protected override async Task RunTests()
     {
         TestNineTypes();
         TestTableColumns();
@@ -25,7 +25,9 @@ public partial class Test : FeatureTest
         TestGetAndCall();
         TestThread();
         TestCompat();
-        return Task.CompletedTask;
+        TestPackedGetters();
+        TestPackedGetterSharesBuffer();
+        await TestHttpResponseBody();
     }
 
     private static DataTable CreateTable()
@@ -45,6 +47,17 @@ public partial class Test : FeatureTest
         using PackedArray<T> view = variant.AsPackedArray<T>();
         ExpectEqual(view.Count, copy.Length, $"{name}: Count");
         Expect(view.AsReadOnlySpan().SequenceEqual(copy), $"{name}: the view equals the T[] call");
+    }
+
+    private void ExpectPacked<T>(PackedArray<T> view, T[] copy, string name)
+        where T : unmanaged, IEquatable<T>
+    {
+        using (view)
+        {
+            Expect(copy.Length > 0, $"{name}: the T[] call returns data");
+            ExpectEqual(view.Count, copy.Length, $"{name}: Count");
+            Expect(view.AsReadOnlySpan().SequenceEqual(copy), $"{name}: the view equals the T[] call");
+        }
     }
 
     private void ExpectThrows<TException>(Action action, string message)
@@ -261,5 +274,90 @@ public partial class Test : FeatureTest
         Expect(table.GetColumnValues(1).AsFloat64Array().SequenceEqual(speedBefore), "after the view: the double[] call returns the same values");
         ExpectEqual(reader.Call("sum_int_column", table, 0).AsInt64(), 130L, "after the view: GDScript reads the same int column");
         ExpectEqual(reader.Call("sum_float_column", table, 1).AsDouble(), 3.75, "after the view: GDScript reads the same float column");
+    }
+
+    private void TestPackedGetters()
+    {
+        Image image = Image.CreateEmpty(4, 4, false, Image.Format.Rgba8);
+        image.Fill(new Color(0.25f, 0.5f, 0.75f, 1.0f));
+        ExpectPacked(image.GetDataPacked(), image.GetData(), "Image.GetDataPacked()");
+
+        var stream = new StreamPeerBuffer();
+        stream.DataArray = new byte[] { 1, 2, 3, 250 };
+        ExpectPacked(stream.GetDataArrayPacked(), stream.GetDataArray(), "StreamPeerBuffer.GetDataArrayPacked()");
+
+        var heightMap = new HeightMapShape3D();
+        heightMap.MapWidth = 2;
+        heightMap.MapDepth = 2;
+        heightMap.MapData = new float[] { 0.5f, 1.0f, 1.5f, 2.0f };
+        ExpectPacked(heightMap.GetMapDataPacked(), heightMap.GetMapData(), "HeightMapShape3D.GetMapDataPacked()");
+
+        var concave = new ConcavePolygonShape3D();
+        concave.SetFaces(new Vector3[] { new(0, 0, 0), new(1, 0, 0), new(0, 0, 1) });
+        ExpectPacked(concave.GetFacesPacked(), concave.GetFaces(), "ConcavePolygonShape3D.GetFacesPacked()");
+
+        var navigationMesh = new NavigationMesh();
+        navigationMesh.SetVertices(new Vector3[] { new(0, 0, 0), new(2, 0, 0), new(0, 0, 2) });
+        ExpectPacked(navigationMesh.GetVerticesPacked(), navigationMesh.GetVertices(), "NavigationMesh.GetVerticesPacked()");
+
+        var navigationPolygon = new NavigationPolygon();
+        navigationPolygon.Vertices = new Vector2[] { new(0, 0), new(8, 0), new(0, 8) };
+        ExpectPacked(navigationPolygon.GetVerticesPacked(), navigationPolygon.GetVertices(), "NavigationPolygon.GetVerticesPacked()");
+
+        var geometry = new NavigationMeshSourceGeometryData3D();
+        geometry.SetVertices(new float[] { 0, 0, 0, 1, 0, 0, 0, 0, 1 });
+        geometry.SetIndices(new int[] { 0, 1, 2 });
+        ExpectPacked(geometry.GetVerticesPacked(), geometry.GetVertices(), "NavigationMeshSourceGeometryData3D.GetVerticesPacked()");
+        ExpectPacked(geometry.GetIndicesPacked(), geometry.GetIndices(), "NavigationMeshSourceGeometryData3D.GetIndicesPacked()");
+
+        var occluder = new ArrayOccluder3D();
+        occluder.SetArrays(new Vector3[] { new(0, 0, 0), new(1, 0, 0), new(0, 1, 0) }, new int[] { 0, 1, 2 });
+        ExpectPacked(occluder.GetVerticesPacked(), occluder.GetVertices(), "Occluder3D.GetVerticesPacked()");
+        ExpectPacked(occluder.GetIndicesPacked(), occluder.GetIndices(), "Occluder3D.GetIndicesPacked()");
+
+        var font = new FontFile();
+        Error fontError = font.LoadDynamicFont("res://font-files/resources/fonts/JetBrainsMono_Subset.ttf");
+        ExpectEqual(fontError, Error.Ok, "FontFile.LoadDynamicFont() of the shared fixture");
+        ExpectPacked(font.GetDataPacked(), font.GetData(), "FontFile.GetDataPacked()");
+
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = new Vector3[] { new(0, 0, 0), new(1, 0, 0), new(0, 1, 0) };
+        var importerMesh = new ImporterMesh();
+        importerMesh.AddSurface(Mesh.PrimitiveType.Triangles, arrays, lods: new Dictionary { { 0.5f, new int[] { 0, 1, 2 } } });
+        ExpectEqual(importerMesh.GetSurfaceLodCount(0), 1, "ImporterMesh has one LOD");
+        ExpectPacked(importerMesh.GetSurfaceLodIndicesPacked(0, 0), importerMesh.GetSurfaceLodIndices(0, 0), "ImporterMesh.GetSurfaceLodIndicesPacked()");
+    }
+
+    private void TestPackedGetterSharesBuffer()
+    {
+        Image image = Image.CreateEmpty(16, 16, false, Image.Format.Rgba8);
+        using PackedArray<byte> first = image.GetDataPacked();
+        using PackedArray<byte> second = image.GetDataPacked();
+        Expect(Unsafe.AreSame(in MemoryMarshal.GetReference(first.AsReadOnlySpan()), in MemoryMarshal.GetReference(second.AsReadOnlySpan())), "two GetDataPacked() views read the same buffer");
+        image.SetPixel(0, 0, new Color(1, 0, 0, 1));
+        ExpectEqual(first.AsReadOnlySpan()[0], (byte)0, "a view taken before SetPixel keeps the old value");
+        ExpectEqual(image.GetData()[0], (byte)255, "the GetData() call has the new value");
+        Expect(!ClassDB.ClassHasMethod("Image", "get_data_packed"), "no get_data_packed in ClassDB");
+    }
+
+    private async Task TestHttpResponseBody()
+    {
+        var server = new Godot.HttpServer();
+        server.AddRoute(HttpClient.Method.Get, "/body", Callable.From<HttpServerRequest, HttpServerResponse>((request, response) => response.SendText(200, "packed body")));
+        ExpectEqual(server.Listen(0), Error.Ok, "the HTTP server listens");
+        var http = new HttpRequest();
+        AddChild(http);
+        var responses = new System.Collections.Generic.List<HttpResponse>();
+        http.ResponseReceived += responses.Add;
+        http.Request($"http://127.0.0.1:{server.GetLocalPort()}/body");
+        for (int frames = 0; responses.Count == 0 && frames < 600; frames++)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        ExpectEqual(responses.Count, 1, "the HTTP request returns a response");
+        ExpectPacked(responses[0].GetBodyPacked(), responses[0].GetBody(), "HttpResponse.GetBodyPacked()");
+        http.QueueFree();
+        server.Stop();
     }
 }

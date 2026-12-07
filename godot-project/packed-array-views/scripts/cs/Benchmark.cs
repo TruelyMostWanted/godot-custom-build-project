@@ -18,6 +18,7 @@ namespace TruelyInteractive.PackedArrayViews;
 /// Row 3: engine SetCell on that column with a view alive, and with view and Variant disposed: static memory and time.
 /// Row 4: n = 16, 32, 64, then doubling up to 1024: copy vs. view on a held Variant. Break-even: the smallest n from which
 /// the view is faster at every larger measured n.
+/// Row 5 (#702): Image 1024 x 1024 RGBA8 (4 MiB), Image.GetData() (copy) vs. Image.GetDataPacked() (view).
 /// </summary>
 public partial class Benchmark : Node
 {
@@ -59,6 +60,7 @@ public partial class Benchmark : Node
         RowOneAndTwo(table);
         RowThree(table);
         RowFour();
+        RowFive();
         GD.Print($"BENCHINFO sink={_sink}");
         GetTree().Quit();
     }
@@ -244,5 +246,28 @@ public partial class Benchmark : Node
         }
         // 16 means the view is faster at every size: break-even below 16. 0: not faster at the largest size.
         Print("row4_breakeven", breakEven, "elements");
+    }
+
+    private static void RowFive()
+    {
+        Image image = Image.CreateEmpty(1024, 1024, false, Image.Format.Rgba8);
+        image.Fill(new Color(0.25f, 0.5f, 0.75f, 1.0f));
+        Print("row5_image_bytes", image.GetDataSize(), "B");
+        Result copy = Median(() =>
+        {
+            byte[] data = image.GetData();
+            _sink += data[data.Length - 1];
+        }, LargeRepeats);
+        Print("row5_copy_time", Microseconds(copy.TicksPerCall), "us/call");
+        Print("row5_copy_alloc", copy.BytesPerCall, "B/call");
+        Print("row5_copy_gen2", copy.Gen2, "collections/1000calls");
+        Result view = Median(() =>
+        {
+            using PackedArray<byte> data = image.GetDataPacked();
+            _sink += data.AsReadOnlySpan()[data.Count - 1];
+        }, SmallRepeats);
+        Print("row5_view_time", Microseconds(view.TicksPerCall), "us/call");
+        Print("row5_view_alloc", view.BytesPerCall, "B/call");
+        Print("row5_view_gen2", view.Gen2, "collections/1000calls");
     }
 }
