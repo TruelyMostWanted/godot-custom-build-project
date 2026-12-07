@@ -27,6 +27,7 @@ public partial class Test : FeatureTest
         TestCompat();
         TestPackedGetters();
         TestPackedGetterSharesBuffer();
+        TestMultiMeshBuffer();
         await TestHttpResponseBody();
     }
 
@@ -339,6 +340,25 @@ public partial class Test : FeatureTest
         ExpectEqual(first.AsReadOnlySpan()[0], (byte)0, "a view taken before SetPixel keeps the old value");
         ExpectEqual(image.GetData()[0], (byte)255, "the GetData() call has the new value");
         Expect(!ClassDB.ClassHasMethod("Image", "get_data_packed"), "no get_data_packed in ClassDB");
+    }
+
+    private void TestMultiMeshBuffer()
+    {
+        var multiMesh = new MultiMesh();
+        multiMesh.TransformFormat = MultiMesh.TransformFormatEnum.Transform3D;
+        multiMesh.UseColors = true;
+        multiMesh.InstanceCount = 3;
+        for (int i = 0; i < 3; i++)
+        {
+            multiMesh.SetInstanceTransform(i, new Transform3D(Basis.Identity, new Vector3(i, i * 2, i * 3)));
+            multiMesh.SetInstanceColor(i, new Color(i * 0.25f, 0.5f, 0.75f, 1.0f));
+        }
+        // The headless checks use the dummy renderer, which keeps no MultiMesh buffer: both calls return
+        // an empty array there. With a real renderer both return 3 x 16 floats.
+        float[] copy = multiMesh.GetBuffer();
+        using PackedArray<float> view = multiMesh.GetBufferPacked();
+        ExpectEqual(view.Count, copy.Length, "MultiMesh.GetBufferPacked(): Count");
+        Expect(view.AsReadOnlySpan().SequenceEqual(copy), "MultiMesh.GetBufferPacked(): the view equals the T[] call");
     }
 
     private async Task TestHttpResponseBody()
