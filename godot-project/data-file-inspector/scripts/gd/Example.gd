@@ -15,7 +15,7 @@ func _ready() -> void:
 
 func _same_data_from_code() -> void:
 	var units := CSV.new()
-	units.load("res://csv/resources/units.csv")
+	units.load("res://data-file-inspector/resources/units.csv")
 	print("%d rows, %d columns" % [units.get_row_count(), units.get_column_count()])
 	print(units.header)
 	var enemies := load("res://json/resources/enemies.json") as JSON
@@ -25,8 +25,8 @@ func _same_data_from_code() -> void:
 func _data_check() -> void:
 	# CSV.new() and load(path) instead of load(): the engine prints a false "Resource file not found" for a Keep File CSV.
 	var units := CSV.new()
-	units.load("res://csv/resources/units.csv")
-	var schema := load("res://csv/resources/units_schema.tres") as DataTableSchema
+	units.load("res://data-file-inspector/resources/units.csv")
+	var schema := load("res://data-file-inspector/resources/units_schema.tres") as DataTableSchema
 	var result := units.validate(schema)
 	print("%d issues" % result.get_issue_count())
 	for i in result.get_issue_count():

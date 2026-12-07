@@ -15,8 +15,8 @@ namespace TruelyInteractive.DataFileInspector;
 /// </summary>
 public partial class Test : FeatureTest
 {
-    private const string Units = "res://csv/resources/units.csv";
-    private const string UnitsSchema = "res://csv/resources/units_schema.tres";
+    private const string Units = "res://data-file-inspector/resources/units.csv";
+    private const string UnitsSchema = "res://data-file-inspector/resources/units_schema.tres";
     private const string Broken = "res://data-file-inspector/resources/broken.json";
 
     // The output of the wiki section "A data check before the game starts".

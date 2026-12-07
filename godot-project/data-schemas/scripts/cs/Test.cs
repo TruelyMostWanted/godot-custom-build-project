@@ -15,8 +15,8 @@ namespace TruelyInteractive.DataSchemas;
 public partial class Test : FeatureTest
 {
     private const string Res = "res://data-schemas/resources/";
-    private const string Units = "res://csv/resources/units.csv";
-    private const string UnitsSchema = "res://csv/resources/units_schema.tres";
+    private const string Units = "res://data-schemas/resources/units.csv";
+    private const string UnitsSchema = "res://data-schemas/resources/units_schema.tres";
     private const int ManyRows = 100000;
     private const int JsonRecords = 3000;
     private const int JsonMs = 2000;

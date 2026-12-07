@@ -29,8 +29,8 @@ public partial class Example : Node
     {
         // new Csv() and Load(path) instead of GD.Load(): the engine prints a false "Resource file not found" for a Keep File CSV.
         var units = new Csv();
-        units.Load("res://csv/resources/units.csv");
-        var schema = GD.Load<DataTableSchema>("res://csv/resources/units_schema.tres");
+        units.Load("res://data-schemas/resources/units.csv");
+        var schema = GD.Load<DataTableSchema>("res://data-schemas/resources/units_schema.tres");
         DataTableValidation result = units.Validate(schema);
         for (int i = 0; i < result.GetIssueCount(); i++)
             GD.Print($"Row {result.GetIssueRow(i)}, column {result.GetIssueColumn(i)}: {result.GetIssueMessage(i)}");
@@ -54,10 +54,10 @@ public partial class Example : Node
 
     private static void Lines()
     {
-        var schema = GD.Load<DataTableSchema>("res://csv/resources/units_schema.tres");
+        var schema = GD.Load<DataTableSchema>("res://data-schemas/resources/units_schema.tres");
         var options = new DataTableValidationOptions { KeepPositions = true };
         var units = new Csv();
-        units.Parse(FileAccess.GetFileAsString("res://csv/resources/units.csv"), true);
+        units.Parse(FileAccess.GetFileAsString("res://data-schemas/resources/units.csv"), true);
         DataTableValidation result = units.Validate(schema, options);
         GD.Print(result.GetIssueLine(0));
     }

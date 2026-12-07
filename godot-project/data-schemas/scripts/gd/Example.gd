@@ -25,8 +25,8 @@ func _ready() -> void:
 func _using_the_api() -> void:
 	# CSV.new() and load(path) instead of load(): the engine prints a false "Resource file not found" for a Keep File CSV.
 	var units := CSV.new()
-	units.load("res://csv/resources/units.csv")
-	var schema := load("res://csv/resources/units_schema.tres") as DataTableSchema
+	units.load("res://data-schemas/resources/units.csv")
+	var schema := load("res://data-schemas/resources/units_schema.tres") as DataTableSchema
 	var result := units.validate(schema)
 	for i in result.get_issue_count():
 		print("Row %d, column %d: %s" % [result.get_issue_row(i), result.get_issue_column(i), result.get_issue_message(i)])
@@ -44,11 +44,11 @@ func _build_in_code() -> void:
 
 
 func _lines() -> void:
-	var schema := load("res://csv/resources/units_schema.tres") as DataTableSchema
+	var schema := load("res://data-schemas/resources/units_schema.tres") as DataTableSchema
 	var options := DataTableValidationOptions.new()
 	options.keep_positions = true
 	var units := CSV.new()
-	units.parse(FileAccess.get_file_as_string("res://csv/resources/units.csv"), true)
+	units.parse(FileAccess.get_file_as_string("res://data-schemas/resources/units.csv"), true)
 	var result := units.validate(schema, options)
 	print(result.get_issue_line(0))
 

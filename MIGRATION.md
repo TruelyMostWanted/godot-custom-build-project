@@ -2,124 +2,124 @@
 
 Source: origin/main of godot-custom-build-project; guides from wiki page names; issues from the old `<issue>-<type>-<name>` folder prefixes in history (engine issues), else commit subjects (`?`).
 
-| folder | guide | issues |
-|---|---|---|
-| accessibility-settings | accessibility-settings | #27 |
-| achievements | achievements | #652,#659 |
-| array-capacity | array-capacity | #661,#662 |
-| audio-bus-settings | audio-bus-settings | #16 |
-| audio-commands | audio-commands | #75 |
-| audio-device-option-button | audio-device-option-button | #500 |
-| audio-device-settings | audio-device-settings | #16 |
-| audio-files | audio-files | #102,#103,#104 |
-| audio-mixer | audio-mixer | #74 |
-| audio-player-fades-and-playlists | audio-player-fades-and-playlists | #362 |
-| audio-track-information | audio-track-information | #363 |
-| binary-table-format | binary-table-format | #528 |
-| cached-resource-paths | cached-resource-paths | #37 |
-| callable-server | callable-server | #599 |
-| camera-3d-settings | camera-3d-settings | #28 |
-| cfg | cfg | #612 |
-| children-of-a-type | children-of-a-type | #239 |
-| commands | commands | #646,#647,#650 |
-| container-separation | container-separation | #600 |
-| csv | csv | #5,#68,#279 |
-| data-edit | data-edit | #584 |
-| data-file-inspector | data-file-inspector | #278,#361 |
-| data-schemas | data-schemas | #277 |
-| data-table-grid | data-table-grid | #479,#527,#533,#553 |
-| data-tables | data-tables | #478,#480,#497,#526,#552,#554,#555 |
-| database-dock | data-docks | #481 |
-| dataset-dock | data-docks | #481 |
-| dialogue-and-cutscenes | dialogue-and-cutscenes | #486 |
-| dialogue-graphs | dialogue-graphs | #259 |
-| dialogue-speakers | dialogue-speakers | #483 |
-| engine-settings | engine-settings | #26 |
-| file-manifests | file-manifests | #7,#8 |
-| flex-container | flex-container | #473 |
-| flow-graph-debugger | flow-graph-debugger | #276 |
-| flow-graph-formats | flow-graph-formats | #258 |
-| flow-graph-playback | flow-graph-playback | #256 |
-| flow-graphs | flow-graphs | #255 |
-| font-files | font-files | #96,#365 |
-| graphics-presets | graphics-presets | #25 |
-| http-requests | http-requests | #100 |
-| http-server | http-server | #687 |
-| image-files | image-files | #101 |
-| ini | ini | #5,#68 |
-| input-icons | input-icons | #198 |
-| input-map-settings | input-map-settings | #18,#172,#191 |
-| input-settings | input-settings | #19 |
-| json | json | #5,#68 |
-| language-settings | language-settings | #17 |
-| large-data-tables | large-data-tables | #557 |
-| load-requests | load-requests | #488,#489,#490,#492 |
-| load-results | load-results | #70 |
-| loader-index | loader-index | #34,#53,#367 |
-| locale-channels | locale-channels | #357 |
-| locale-option-button | locale-option-button | #414 |
-| localization-catalogs | localization-catalogs | #341 |
-| localization-editor | localization-editor | #346 |
-| localization | localization | #344 |
-| localized-text | localized-text | #345 |
-| markdown | markdown-files | #617 |
-| mask-2d | mask2d | #627 |
-| node-tables | node-tables | #614 |
-| opus-audio | opus-audio | #195,#199 |
-| packed-array-views | packed-array-views | #681,#682 |
-| path-prefixes | path-prefixes | #3 |
-| pck-packages | pck-packages | #10,#85,#86 |
-| performance-recorder | performance-recorder | #78,#79,#80 |
-| physics-intersect-rays | physics-intersect-rays | #684 |
-| process-memory | process-memory | #77 |
-| record-readers-and-writers | record-readers-and-writers | #73 |
-| recursive-directory-listing | recursive-directory-listing | #39 |
-| render-effect-settings | render-effect-settings | #24 |
-| render-quality-settings | render-quality-settings | #21 |
-| resource-database | resource-database | #9 |
-| resource-format-limits | resource-format-limits | #2,#367 |
-| resource-paths | resource-paths | #1 |
-| scene-formats | scene-formats | #95 |
-| scene-transitions | scene-transitions | #491 |
-| screenshots | screenshots | #237 |
-| seeds | seeds | #11 |
-| settings-servers | settings-servers | #15,#71,#189 |
-| shadow-settings | shadow-settings | #23 |
-| simple-resource-formats | simple-resource-formats | #35 |
-| sprite-sheet | sprite-sheet | #50,#51 |
-| sqlite | sqlite | #252 |
-| statistics | statistics | #651,#659 |
-| streaming-assets | streaming-assets | #88,#89,#90,#91 |
-| subtitle-display | subtitle-display | #324,#446 |
-| subtitle-player | subtitle-player | #260 |
-| subtitles-dock | subtitles-dock | #487 |
-| subtitles | subtitles | #227,#233,#322 |
-| text-files | text-files | #612 |
-| text-insertion | text-insertion | #342 |
-| text-localization | text-localization | #343 |
-| text-serialization | text-serialization | #5,#68,#268 |
-| text-to-speech | text-to-speech | #12,#76 |
-| texture-settings | texture-settings | #22 |
-| texture-streaming-settings | texture-streaming-settings | #22 |
-| tile-map-path-graph-debug | tile-map-path-graph-debug | #283 |
-| tile-map-pathfinding | tile-map-pathfinding | #282 |
-| tile-map-quadrants | tile-map-quadrants | #613 |
-| tileset-coordinate-axes | tileset-coordinate-axes | #228 |
-| timers | timers | #379 |
-| toml | toml | #36 |
-| truely-version | truely-version | #265 |
-| tts-persona-settings | tts-persona-settings | #29 |
-| user-class-rows-csharp | load-rows-into-your-own-classes | #591 |
-| user-class-rows-gdextension | load-rows-into-your-own-classes | #592 |
-| user-class-rows | load-rows-into-your-own-classes | #590,#591,#592 |
-| video-files | video-files | #105 |
-| viewport-registry | viewport-registry | #251 |
-| webm-video | webm-video | #196,#200,#201 |
-| window-settings | window-settings | #20 |
-| world-space-progress-bars | world-space-progress-bars | #285 |
-| xml | xml | #68 |
-| xr-settings | xr-settings | #30 |
-| yaml | yaml | #155 |
+| folder | guide | issues | moved |
+|---|---|---|---|
+| accessibility-settings | accessibility-settings | #27 | #706 |
+| achievements | achievements | #652,#659 | #706 |
+| array-capacity | array-capacity | #661,#662 | #706 |
+| audio-bus-settings | audio-bus-settings | #16 | #706 |
+| audio-commands | audio-commands | #75 | #706 |
+| audio-device-option-button | audio-device-option-button | #500 | #706 |
+| audio-device-settings | audio-device-settings | #16 | #706 |
+| audio-files | audio-files | #102,#103,#104 | #699 |
+| audio-mixer | audio-mixer | #74 | #706 |
+| audio-player-fades-and-playlists | audio-player-fades-and-playlists | #362 | #706 |
+| audio-track-information | audio-track-information | #363 | #706 |
+| binary-table-format | binary-table-format | #528 | #706 |
+| cached-resource-paths | cached-resource-paths | #37 | #706 |
+| callable-server | callable-server | #599 | #706 |
+| camera-3d-settings | camera-3d-settings | #28 | #706 |
+| cfg | cfg | #612 | #706 |
+| children-of-a-type | children-of-a-type | #239 | #706 |
+| commands | commands | #646,#647,#650 | #706 |
+| container-separation | container-separation | #600 | #706 |
+| csv | csv | #5,#68,#279 | #706 |
+| data-edit | data-edit | #584 | #706 |
+| data-file-inspector | data-file-inspector | #278,#361 |  |
+| data-schemas | data-schemas | #277 |  |
+| data-table-grid | data-table-grid | #479,#527,#533,#553 |  |
+| data-tables | data-tables | #478,#480,#497,#526,#552,#554,#555 |  |
+| database-dock | data-docks | #481 |  |
+| dataset-dock | data-docks | #481 |  |
+| dialogue-and-cutscenes | dialogue-and-cutscenes | #486 |  |
+| dialogue-graphs | dialogue-graphs | #259 |  |
+| dialogue-speakers | dialogue-speakers | #483 |  |
+| engine-settings | engine-settings | #26 |  |
+| file-manifests | file-manifests | #7,#8 |  |
+| flex-container | flex-container | #473 |  |
+| flow-graph-debugger | flow-graph-debugger | #276 |  |
+| flow-graph-formats | flow-graph-formats | #258 |  |
+| flow-graph-playback | flow-graph-playback | #256 |  |
+| flow-graphs | flow-graphs | #255 |  |
+| font-files | font-files | #96,#365 |  |
+| graphics-presets | graphics-presets | #25 |  |
+| http-requests | http-requests | #100 |  |
+| http-server | http-server | #687 |  |
+| image-files | image-files | #101 |  |
+| ini | ini | #5,#68 |  |
+| input-icons | input-icons | #198 |  |
+| input-map-settings | input-map-settings | #18,#172,#191 |  |
+| input-settings | input-settings | #19 |  |
+| json | json | #5,#68 |  |
+| language-settings | language-settings | #17 |  |
+| large-data-tables | large-data-tables | #557 |  |
+| load-requests | load-requests | #488,#489,#490,#492 |  |
+| load-results | load-results | #70 |  |
+| loader-index | loader-index | #34,#53,#367 |  |
+| locale-channels | locale-channels | #357 |  |
+| locale-option-button | locale-option-button | #414 |  |
+| localization-catalogs | localization-catalogs | #341 |  |
+| localization-editor | localization-editor | #346 |  |
+| localization | localization | #344 |  |
+| localized-text | localized-text | #345 |  |
+| markdown | markdown-files | #617 |  |
+| mask-2d | mask2d | #627 |  |
+| node-tables | node-tables | #614 |  |
+| opus-audio | opus-audio | #195,#199 |  |
+| packed-array-views | packed-array-views | #670,#681,#682 | #706 |
+| path-prefixes | path-prefixes | #3 |  |
+| pck-packages | pck-packages | #10,#85,#86 |  |
+| performance-recorder | performance-recorder | #78,#79,#80 |  |
+| physics-intersect-rays | physics-intersect-rays | #684 |  |
+| process-memory | process-memory | #77 |  |
+| record-readers-and-writers | record-readers-and-writers | #73 |  |
+| recursive-directory-listing | recursive-directory-listing | #39 |  |
+| render-effect-settings | render-effect-settings | #24 |  |
+| render-quality-settings | render-quality-settings | #21 |  |
+| resource-database | resource-database | #9 |  |
+| resource-format-limits | resource-format-limits | #2,#367 |  |
+| resource-paths | resource-paths | #1 |  |
+| scene-formats | scene-formats | #95 |  |
+| scene-transitions | scene-transitions | #491 |  |
+| screenshots | screenshots | #237 |  |
+| seeds | seeds | #11 |  |
+| settings-servers | settings-servers | #15,#71,#189 | #699 |
+| shadow-settings | shadow-settings | #23 |  |
+| simple-resource-formats | simple-resource-formats | #35 |  |
+| sprite-sheet | sprite-sheet | #50,#51 |  |
+| sqlite | sqlite | #252 |  |
+| statistics | statistics | #651,#659 |  |
+| streaming-assets | streaming-assets | #88,#89,#90,#91 |  |
+| subtitle-display | subtitle-display | #324,#446 |  |
+| subtitle-player | subtitle-player | #260 |  |
+| subtitles-dock | subtitles-dock | #487 |  |
+| subtitles | subtitles | #227,#233,#322 |  |
+| text-files | text-files | #612 |  |
+| text-insertion | text-insertion | #342 |  |
+| text-localization | text-localization | #343 |  |
+| text-serialization | text-serialization | #5,#68,#268 |  |
+| text-to-speech | text-to-speech | #12,#76 |  |
+| texture-settings | texture-settings | #22 |  |
+| texture-streaming-settings | texture-streaming-settings | #22 |  |
+| tile-map-path-graph-debug | tile-map-path-graph-debug | #283 |  |
+| tile-map-pathfinding | tile-map-pathfinding | #282 |  |
+| tile-map-quadrants | tile-map-quadrants | #613 |  |
+| tileset-coordinate-axes | tileset-coordinate-axes | #228 |  |
+| timers | timers | #379 |  |
+| toml | toml | #36 |  |
+| truely-version | truely-version | #265 |  |
+| tts-persona-settings | tts-persona-settings | #29 |  |
+| user-class-rows-csharp | load-rows-into-your-own-classes | #591 |  |
+| user-class-rows-gdextension | load-rows-into-your-own-classes | #592 |  |
+| user-class-rows | load-rows-into-your-own-classes | #590,#591,#592 |  |
+| video-files | video-files | #105 |  |
+| viewport-registry | viewport-registry | #251 |  |
+| webm-video | webm-video | #196,#200,#201 | #699 |
+| window-settings | window-settings | #20 |  |
+| world-space-progress-bars | world-space-progress-bars | #285 |  |
+| xml | xml | #68 |  |
+| xr-settings | xr-settings | #30 |  |
+| yaml | yaml | #155 |  |
 
 Guide notes (resolved by topic, not `?`): database-dock, dataset-dock -> data-docks; mask-2d -> mask2d; markdown -> markdown-files; user-class-rows* -> load-rows-into-your-own-classes. Issue numbers below 100 in commit subjects were engine PR numbers and were dropped.
 
