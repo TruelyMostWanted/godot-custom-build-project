@@ -42,6 +42,7 @@ public partial class Test : FeatureTest
         await TestBacklog();
         await TestTls();
         await TestKeepAlive();
+        await TestLimitPerAddress();
     }
 
     private static string[] Local => new[] { "localhost", "127.0.0.1" };
@@ -55,6 +56,8 @@ public partial class Test : FeatureTest
         _server = new Godot.HttpServer();
         // These cases read until the server closes; TestKeepAlive() covers kept connections.
         _server.KeepAlive = false;
+        // The connection-limit cases open up to 50 clients from 127.0.0.1; TestLimitPerAddress() covers the limit.
+        _server.MaxConnectionsPerAddress = 0;
         _calls = 0;
         _codes = new();
         _held = new();
@@ -698,6 +701,32 @@ public partial class Test : FeatureTest
         double seconds = (Time.GetTicksMsec() - start) / 1000.0;
         Expect(seconds > 0.3 && seconds < 1.0, $"idle kept connection closed after keep_alive_timeout. Expected | Measured: 0.5 s | {seconds:F2} s");
         ExpectEqual(_codes.Count, 0, "idle close: no request_failed");
+        _server.Stop();
+    }
+
+    private async Task TestLimitPerAddress()
+    {
+        Start();
+        ExpectEqual(new Godot.HttpServer().MaxConnectionsPerAddress, 8, "max_connections_per_address default");
+        _server.ResponseTimeout = 0.0;
+        _server.MaxConnectionsPerAddress = 2;
+        StreamPeerTcp first = await Open("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        StreamPeerTcp second = await Open("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        await Wait(0.3);
+        ExpectEqual(_held.Count, 2, "two connections of 127.0.0.1 held");
+        _codes = new();
+        StreamPeerTcp third = await Open("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        StreamPeerTcp fourth = await Open("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        ExpectEqual(await Read(third, 1.0), "", "third connection above the limit: closed without a status");
+        ExpectEqual(await Read(fourth, 1.0), "", "fourth connection above the limit: closed without a status");
+        ExpectEqual(_held.Count, 2, "no handler called for the refused connections");
+        Expect(_codes.SequenceEqual(new long[] { 0 }), "request_failed passes 0 once per address and second");
+        _held[0].SendText(200, "held");
+        Expect((await Read(first, 1.0)).EndsWith("held"), "the held connections of the same address keep working");
+        string text = await Ask(Good);
+        ExpectEqual(Status(text), 200, "after one closed, the address may connect again");
+        _held[1].SendText(200, "x");
+        await Read(second, 1.0);
         _server.Stop();
     }
 }

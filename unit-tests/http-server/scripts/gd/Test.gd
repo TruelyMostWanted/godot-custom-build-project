@@ -31,12 +31,15 @@ func _run_tests() -> void:
 	await _test_backlog()
 	await _test_tls()
 	await _test_keep_alive()
+	await _test_limit_per_address()
 
 
 func _start() -> void:
 	_server = HTTPServer.new()
 	# These cases read until the server closes; _test_keep_alive() covers kept connections.
 	_server.keep_alive = false
+	# The connection-limit cases open up to 50 clients from 127.0.0.1; _test_limit_per_address() covers the limit.
+	_server.max_connections_per_address = 0
 	_calls = 0
 	_codes = []
 	_held = []
@@ -578,5 +581,30 @@ func _test_keep_alive() -> void:
 	var seconds := (Time.get_ticks_msec() - start) / 1000.0
 	expect(seconds > 0.3 and seconds < 1.0, "idle kept connection closed after keep_alive_timeout. Expected | Measured: 0.5 s | %.2f s" % seconds)
 	expect_equal(_codes, [], "idle close: no request_failed")
+	_server.stop()
+
+
+func _test_limit_per_address() -> void:
+	_start()
+	expect_equal(HTTPServer.new().max_connections_per_address, 8, "max_connections_per_address default")
+	_server.response_timeout = 0.0
+	_server.max_connections_per_address = 2
+	var first: StreamPeerTCP = await _open("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	var second: StreamPeerTCP = await _open("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	await get_tree().create_timer(0.3).timeout
+	expect_equal(_held.size(), 2, "two connections of 127.0.0.1 held")
+	_codes = []
+	var third: StreamPeerTCP = await _open("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	var fourth: StreamPeerTCP = await _open("GET /slow HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	expect_equal(await _read(third, 1.0), "", "third connection above the limit: closed without a status")
+	expect_equal(await _read(fourth, 1.0), "", "fourth connection above the limit: closed without a status")
+	expect_equal(_held.size(), 2, "no handler called for the refused connections")
+	expect_equal(_codes, [0], "request_failed passes 0 once per address and second")
+	_held[0].send_text(200, "held")
+	expect((await _read(first, 1.0)).ends_with("held"), "the held connections of the same address keep working")
+	var text: String = await _ask(GOOD)
+	expect_equal(_status(text), 200, "after one closed, the address may connect again")
+	_held[1].send_text(200, "x")
+	await _read(second, 1.0)
 	_server.stop()
 
