@@ -18,8 +18,3 @@ config/icon="res://icon.svg"
 [dotnet]
 
 project/assembly_name="GodotCustomBuildProject"
-
-[filesystem]
-
-streaming_assets/enabled=true
-streaming_assets/source_folder="res://streaming-assets/resources/streaming_assets"
