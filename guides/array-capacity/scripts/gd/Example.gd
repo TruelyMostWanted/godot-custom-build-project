@@ -5,10 +5,10 @@ extends Node
 
 func _ready() -> void:
 	# Create an untyped array with 1000 items of capacity reserved.
-	var items: Array = Array(1000)
+	var items: Array = Array.with_capacity(1000)
 	print("Untyped capacity: ", items.capacity)
 	# Create a typed Array[int] with capacity reserved.
-	var numbers: Array[int] = Array([], TYPE_INT, &"", null, 1000)
+	var numbers: Array[int] = Array.with_capacity_typed(1000, TYPE_INT, &"", null)
 	print("Typed capacity: ", numbers.capacity)
 	# Reserve before a fill loop, so the appends do not grow the array.
 	var filled: Array = []

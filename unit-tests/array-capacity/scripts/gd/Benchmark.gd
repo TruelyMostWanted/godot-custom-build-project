@@ -67,7 +67,7 @@ func _typed_append() -> int:
 
 func _typed_ctor_capacity_append() -> int:
 	var start: int = Time.get_ticks_usec()
-	var items: Array[int] = Array([], TYPE_INT, &"", null, N)
+	var items: Array[int] = Array.with_capacity_typed(N, TYPE_INT, &"", null)
 	for i in N:
 		items.append(i)
 	var elapsed: int = Time.get_ticks_usec() - start

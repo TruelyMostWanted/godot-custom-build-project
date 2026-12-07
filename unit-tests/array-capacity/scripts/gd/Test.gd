@@ -1,12 +1,12 @@
 extends FeatureTest
 
 var _values: Array = [1, 2]
-## Full API test of Array Capacity: constructors, capacity, reserve, trim_excess, duplicate, equality, typed arrays.
+## Full API test of Array Capacity: with_capacity, capacity, reserve, trim_excess, duplicate, equality, typed arrays.
 ## Same tests as scripts/cs/Test.cs, except the packed arrays (C# marshals them to T[]). No engine errors on purpose: the error cases are C# only (exceptions).
 
 
 func _run_tests() -> void:
-	_test_constructors()
+	_test_with_capacity()
 	_test_reserve()
 	_test_capacity_setter()
 	_test_trim_excess()
@@ -17,15 +17,15 @@ func _run_tests() -> void:
 	_test_packed_arrays()
 
 
-func _test_constructors() -> void:
-	var untyped: Array = Array(100)
-	expect_equal(untyped.size(), 0, "Array(capacity) is empty")
-	expect_equal(untyped.capacity, 100, "Array(capacity) reserves 100")
-	var typed: Array[int] = Array([], TYPE_INT, &"", null, 1000)
-	expect_equal(typed.size(), 0, "typed Array(base, type, class, script, capacity) is empty")
-	expect_equal(typed.capacity, 1000, "typed Array(...) reserves 1000")
-	expect(typed.is_typed(), "typed constructor keeps the type")
-	expect_equal(typed.get_typed_builtin(), TYPE_INT, "typed constructor keeps TYPE_INT")
+func _test_with_capacity() -> void:
+	var untyped: Array = Array.with_capacity(100)
+	expect_equal(untyped.size(), 0, "Array.with_capacity(100) is empty")
+	expect_equal(untyped.capacity, 100, "Array.with_capacity(100) reserves 100")
+	var typed: Array[int] = Array.with_capacity_typed(1000, TYPE_INT, &"", null)
+	expect_equal(typed.size(), 0, "with_capacity_typed is empty")
+	expect_equal(typed.capacity, 1000, "with_capacity_typed reserves 1000")
+	expect(typed.is_typed(), "with_capacity_typed sets the type")
+	expect_equal(typed.get_typed_builtin(), TYPE_INT, "with_capacity_typed sets TYPE_INT")
 
 
 func _test_reserve() -> void:
@@ -53,10 +53,10 @@ func _test_trim_excess() -> void:
 
 
 func _test_duplicate_and_equality() -> void:
-	var items: Array = Array(500)
+	var items: Array = Array.with_capacity(500)
 	var copy: Array = items.duplicate()
 	expect_equal(copy.capacity, items.capacity, "duplicate keeps capacity")
-	var one: Array = Array(500)
+	var one: Array = Array.with_capacity(500)
 	one.append(1)
 	var other: Array = [1]
 	expect(one == other, "equality ignores capacity")
@@ -64,7 +64,7 @@ func _test_duplicate_and_equality() -> void:
 
 
 func _test_typed() -> void:
-	var numbers: Array[int] = Array([], TYPE_INT, &"", null, 1000)
+	var numbers: Array[int] = Array.with_capacity_typed(1000, TYPE_INT, &"", null)
 	expect_equal(numbers.reserve(2000), OK, "typed reserve(2000) returns OK")
 	expect(numbers.is_typed(), "typed reserve keeps the type")
 	numbers.append(1)

@@ -1,5 +1,6 @@
-extends FeatureTest
+extends "res://scripts/gd/TestNative.gd"
 ## Full API test of typed rows: DataTable.load_array() into your own classes (typed cells, enums by name, setters, _set(), missing and extra columns) and DataTableArrayIndex. Same tests as scripts/cs/Test.cs.
+## Then the native C++ class of the GDExtension in native/ (scripts/gd/TestNative.gd).
 
 const FORMATS: Array[String] = ["csv", "tsv", "json", "ini", "xml", "yaml", "toml", "gdtable", "sqlite"]
 
@@ -16,6 +17,7 @@ func _run_tests() -> void:
 	_test_empty()
 	_test_hot_reload()
 	_test_errors()
+	_run_native_tests()
 
 
 func _make_items() -> Array[ShopItem]:
