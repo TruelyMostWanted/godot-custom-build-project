@@ -353,7 +353,12 @@ public partial class Test : FeatureTest
             multiMesh.SetInstanceTransform(i, new Transform3D(Basis.Identity, new Vector3(i, i * 2, i * 3)));
             multiMesh.SetInstanceColor(i, new Color(i * 0.25f, 0.5f, 0.75f, 1.0f));
         }
-        ExpectPacked(multiMesh.GetBufferPacked(), multiMesh.GetBuffer(), "MultiMesh.GetBufferPacked()");
+        // The headless checks use the dummy renderer, which keeps no MultiMesh buffer: both calls return
+        // an empty array there. With a real renderer both return 3 x 16 floats.
+        float[] copy = multiMesh.GetBuffer();
+        using PackedArray<float> view = multiMesh.GetBufferPacked();
+        ExpectEqual(view.Count, copy.Length, "MultiMesh.GetBufferPacked(): Count");
+        Expect(view.AsReadOnlySpan().SequenceEqual(copy), "MultiMesh.GetBufferPacked(): the view equals the T[] call");
     }
 
     private async Task TestHttpResponseBody()
