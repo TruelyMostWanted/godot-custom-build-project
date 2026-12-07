@@ -13,6 +13,7 @@ public partial class Test : FeatureTest
     private const double LengthTolerance = 0.2;
     private const double SeekPosition = 0.8;
     private const double MinPositionAfterSeek = 0.5;
+    private const double SeekWaitMs = 5000;
     private static readonly Vector2 VideoSize = new(64, 64);
 
     // VP9, VP9 with alpha, VP8 with alpha, VP8 with Vorbis audio. All are 1 s long and 64x64.
@@ -50,7 +51,13 @@ public partial class Test : FeatureTest
         Texture2D texture = player.GetVideoTexture();
         ExpectEqual(texture.GetSize(), VideoSize, $"{fileName}: the video texture is 64x64");
         player.StreamPosition = SeekPosition;
-        await ToSignal(GetTree().CreateTimer(0.1), SceneTreeTimer.SignalName.Timeout);
+        // wait for the decoded frame at the new position instead of a fixed time (slow under -Jobs 4)
+        double waitedMs = 0;
+        while (player.StreamPosition < MinPositionAfterSeek && waitedMs < SeekWaitMs)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            waitedMs += GetProcessDeltaTime() * 1000.0 + 1;
+        }
         Expect(player.StreamPosition >= MinPositionAfterSeek, $"{fileName}: seek moves the position forward");
         player.QueueFree();
     }

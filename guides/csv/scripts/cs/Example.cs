@@ -5,7 +5,7 @@ using Godot;
 namespace TruelyInteractive.CsvFormat;
 
 /// <summary>Minimal example of CSV: the snippets of the wiki guide, in order. Same as scripts/gd/Example.gd.</summary>
-/// <remarks>Item and ItemTable are the GDScript classes of csv/scripts/gd (copies of text-serialization).</remarks>
+/// <remarks>CsvItem and CsvItemTable are the GDScript classes of csv/scripts/gd (renamed copies of Item and ItemTable of text-serialization, so the class names stay unique in guides/).</remarks>
 public partial class Example : Node
 {
     public List<Godot.Collections.Dictionary> Units { get; } = [];
@@ -70,7 +70,7 @@ public partial class Example : Node
         entries.Add(sword);
         if (ResourceTextSerializer.CanSerialize(items, ResourceTextSerializer.Format.Csv))
             ResourceSaver.Save(items, "user://items.csv");
-        var loaded = ResourceLoader.Load("user://items.csv", "ItemTable");
+        var loaded = ResourceLoader.Load("user://items.csv", "CsvItemTable");
         var loadedEntries = loaded.Get("entries").AsGodotArray();
         GD.Print(loadedEntries[0].As<Resource>().Get("name"));
         // Reading a big file row by row

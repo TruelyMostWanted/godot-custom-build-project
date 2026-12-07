@@ -8,18 +8,22 @@
     __FEATURE_WIKI__ and __ISSUES__ in the copied files.
 .EXAMPLE
     ./tools/new-feature.ps1 -Name audio-bus-settings -Issues 16
+.EXAMPLE
+    powershell -File ./tools/new-feature.ps1 -Name csv -Issues 5,68,279
 #>
 param(
     [Parameter(Mandatory = $true)]
     [ValidatePattern('^[a-z][a-z0-9]*(-[a-z0-9]+)*$')]
     [string]$Name,
     [Parameter(Mandatory = $true)]
-    [int[]]$Issues
+    [string[]]$Issues
 )
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib.ps1')
 $root = $script:RepoRoot
+# powershell -File passes "5,68,279" as one string: split it, accept a leading '#'
+$Issues = @($Issues | ForEach-Object { $_ -split '[,\s]+' } | Where-Object { $_ } | ForEach-Object { [int]($_.TrimStart('#')) })
 $unit = Join-Path $root "unit-tests/$Name"
 $guide = Join-Path $root "guides/$Name"
 if (Test-Path $unit) { throw "Folder already exists: $unit" }

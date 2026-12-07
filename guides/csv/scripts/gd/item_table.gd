@@ -1,5 +1,5 @@
-class_name ItemTable
+class_name CsvItemTable
 extends Resource
 ## One typed array of flat records: fits CSV.
 
-@export var entries: Array[Item] = []
+@export var entries: Array[CsvItem] = []
