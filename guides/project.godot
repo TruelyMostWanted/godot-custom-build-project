@@ -14,6 +14,10 @@ config/name="Guides"
 config/description="Code samples of the wiki guides of the custom engine truelymostwanted-godot-engine, in GDScript and C#."
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 
+[audio]
+
+buses/default_bus_layout="res://audio-bus-settings/resources/bus_layout.tres"
+
 [dotnet]
 
 project/assembly_name="GuidesProject"
