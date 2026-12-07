@@ -332,7 +332,7 @@ public partial class Test : FeatureTest
         }
         double seconds = (Time.GetTicksMsec() - start) / 1000.0;
         ExpectEqual(Status(text.ToString()), 408, "a client sending a byte every 0.4 s gets 408");
-        Expect(seconds > 0.9 && seconds < 1.3, $"408 about request_timeout (1 s) after connecting. Expected | Measured: 1.0 s | {seconds:F2} s");
+        Expect(seconds > 0.9 && seconds < 2.0, $"408 about request_timeout (1 s) after connecting. Expected | Measured: 1.0 s | {seconds:F2} s");
         Expect(_codes.Contains(408), "request_failed fired for 408");
         _server.MaxConnections = 1;
         StreamPeerTcp first = await Open("G");

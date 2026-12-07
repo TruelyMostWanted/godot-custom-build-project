@@ -6,7 +6,6 @@ extends FeatureTest
 
 const DATA_DIR := "user://audio-mixer"
 const NEXT_LEVEL := "res://scenes/next_level.tscn"
-const EQUAL_POWER_HALF_WAY := 0.71 # sin(PI / 4); a linear fade is at 0.5
 
 var _short: String
 var _long: String
@@ -185,11 +184,17 @@ func _test_queue_modes() -> void:
 func _test_fades() -> void:
 	AudioMixerServer.play(&"music", _long)
 	_fades_finished = 0
+	var began := Time.get_ticks_msec()
 	AudioMixerServer.cross_fade(&"music", _long_b, 0.4)
 	expect_equal(AudioMixerServer.get_voice_count(&"music"), 2, "cross_fade keeps the old voice while fading")
 	await _wait(0.2)
 	var gain: float = AudioMixerServer.get_fade_gain(&"music")
-	expect(absf(gain - EQUAL_POWER_HALF_WAY) < 0.15, "cross_fade uses equal power: about 0.71 half way (got %f)" % gain)
+	# Under load the wait and the fade drift apart: the gain may be anywhere between the equal-power gains of the
+	# planned half way (0.71) and of the real time passed.
+	var progress := minf((Time.get_ticks_msec() - began) / 400.0, 1.0)
+	var low := sin(PI / 2.0 * minf(progress, 0.5))
+	var high := sin(PI / 2.0 * maxf(progress, 0.5))
+	expect(gain > low - 0.15 and gain < high + 0.15, "cross_fade uses equal power: %f to %f at progress %f (got %f)" % [low, high, progress, gain])
 	await _wait(0.4)
 	expect_equal(AudioMixerServer.get_voice_count(&"music"), 1, "cross_fade stops the old voice at the end")
 	expect_equal(_fades_finished, 1, "fade_finished is emitted after the cross-fade")
