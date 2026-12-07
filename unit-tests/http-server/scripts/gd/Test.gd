@@ -32,6 +32,7 @@ func _run_tests() -> void:
 	await _test_tls()
 	await _test_keep_alive()
 	await _test_limit_per_address()
+	await _test_send_file()
 
 
 func _start() -> void:
@@ -607,4 +608,59 @@ func _test_limit_per_address() -> void:
 	_held[1].send_text(200, "x")
 	await _read(second, 1.0)
 	_server.stop()
+
+
+func _test_send_file() -> void:
+	# Test data: res://resources/served.txt comes with the project; the user:// files are made here and deleted at the end.
+	var root := "user://http_server_files"
+	DirAccess.make_dir_recursive_absolute(root)
+	var big := PackedByteArray()
+	big.resize(1048576)
+	for index in big.size():
+		big[index] = index % 251
+	FileAccess.open(root + "/big.bin", FileAccess.WRITE).store_buffer(big)
+	FileAccess.open(root + "/page.html", FileAccess.WRITE).store_string("<p>page</p>")
+	FileAccess.open("user://http_server_secret.txt", FileAccess.WRITE).store_string("top secret")
+	var errors: Array = []
+	_start()
+	expect_equal(_server.file_root, "", "file_root default is empty")
+	_server.file_root = root
+	_server.add_route(HTTPClient.METHOD_GET, "/q", func(request: HTTPServerRequest, response: HTTPServerResponse) -> void:
+		errors.append(response.send_file(200, request.query.get("p", "")))
+	)
+	var text: String = await _ask("GET /q?p=page.html HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	expect_equal(_status(text), 200, "send_file() from user://: 200")
+	expect(text.contains("Content-Type: text/html; charset=utf-8"), "send_file(): Content-Type from the extension")
+	expect(text.contains("Content-Length: 11") and text.ends_with("<p>page</p>"), "send_file(): Content-Length and body")
+	var client: StreamPeerTCP = await _open("GET /q?p=big.bin HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	var received := PackedByteArray()
+	var start := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - start < 5000:
+		await get_tree().process_frame
+		client.poll()
+		if client.get_available_bytes() > 0:
+			received.append_array(client.get_data(client.get_available_bytes())[1])
+		if client.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+			break
+	var head_end := received.slice(0, 512).get_string_from_ascii().find("\r\n\r\n") + 4
+	expect(received.slice(0, head_end).get_string_from_ascii().contains("Content-Length: 1048576"), "1 MiB file: Content-Length")
+	expect_equal(received.slice(head_end), big, "1 MiB file: the same bytes arrive (written in 64 KiB chunks)")
+
+	errors = []
+	for escape in ["..%2Fhttp_server_secret.txt", "%2e%2e/http_server_secret.txt", "%2Fetc%2Fhosts", "user://http_server_secret.txt", "res://project.godot", "C:/Windows/win.ini", "a%5C..%5C..%5Chttp_server_secret.txt"]:
+		text = await _ask("GET /q?p=%s HTTP/1.1\r\nHost: localhost\r\n\r\n" % escape)
+		expect(_status(text) == 404 and not text.contains("secret"), "escape '%s': 404 and no file data" % escape)
+	expect_equal(errors, [ERR_FILE_BAD_PATH, ERR_FILE_BAD_PATH, ERR_FILE_BAD_PATH, ERR_FILE_BAD_PATH, ERR_FILE_BAD_PATH, ERR_FILE_BAD_PATH, ERR_FILE_BAD_PATH], "every escape returns ERR_FILE_BAD_PATH")
+	text = await _ask("GET /q?p=missing.txt HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	expect_equal(_status(text), 404, "missing file: 404")
+
+	_server.file_root = "res://resources"
+	text = await _ask("GET /q?p=served.txt HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	expect_equal(_status(text), 200, "send_file() from res://: 200")
+	expect(text.contains("text/plain; charset=utf-8") and text.ends_with("served from res\n"), "send_file() from res://: type and body")
+	_server.stop()
+	DirAccess.remove_absolute(root + "/big.bin")
+	DirAccess.remove_absolute(root + "/page.html")
+	DirAccess.remove_absolute(root)
+	DirAccess.remove_absolute("user://http_server_secret.txt")
 

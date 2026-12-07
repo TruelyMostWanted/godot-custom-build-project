@@ -43,6 +43,7 @@ public partial class Test : FeatureTest
         await TestTls();
         await TestKeepAlive();
         await TestLimitPerAddress();
+        await TestSendFile();
     }
 
     private static string[] Local => new[] { "localhost", "127.0.0.1" };
@@ -728,5 +729,84 @@ public partial class Test : FeatureTest
         _held[1].SendText(200, "x");
         await Read(second, 1.0);
         _server.Stop();
+    }
+
+    private async Task TestSendFile()
+    {
+        // Test data: res://resources/served.txt comes with the project; the user:// files are made here and deleted at the end.
+        const string root = "user://http_server_files";
+        DirAccess.MakeDirRecursiveAbsolute(root);
+        var big = new byte[1048576];
+        for (int index = 0; index < big.Length; index++)
+        {
+            big[index] = (byte)(index % 251);
+        }
+        using (FileAccess file = FileAccess.Open(root + "/big.bin", FileAccess.ModeFlags.Write))
+        {
+            file.StoreBuffer(big);
+        }
+        using (FileAccess file = FileAccess.Open(root + "/page.html", FileAccess.ModeFlags.Write))
+        {
+            file.StoreString("<p>page</p>");
+        }
+        using (FileAccess file = FileAccess.Open("user://http_server_secret.txt", FileAccess.ModeFlags.Write))
+        {
+            file.StoreString("top secret");
+        }
+        var errors = new List<Error>();
+        Start();
+        ExpectEqual(_server.FileRoot, "", "file_root default is empty");
+        _server.FileRoot = root;
+        _server.AddRoute(HttpClient.Method.Get, "/q", Callable.From((HttpServerRequest request, HttpServerResponse response) =>
+        {
+            string path = request.Query.TryGetValue("p", out Variant value) ? value.AsString() : "";
+            errors.Add(response.SendFile(200, path));
+        }));
+        string text = await Ask("GET /q?p=page.html HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        ExpectEqual(Status(text), 200, "send_file() from user://: 200");
+        Expect(text.Contains("Content-Type: text/html; charset=utf-8"), "send_file(): Content-Type from the extension");
+        Expect(text.Contains("Content-Length: 11") && text.EndsWith("<p>page</p>"), "send_file(): Content-Length and body");
+        StreamPeerTcp client = await Open("GET /q?p=big.bin HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        var received = new List<byte>();
+        ulong start = Time.GetTicksMsec();
+        while (Time.GetTicksMsec() - start < 5000)
+        {
+            await Frame();
+            client.Poll();
+            if (client.GetAvailableBytes() > 0)
+            {
+                received.AddRange((byte[])client.GetData(client.GetAvailableBytes())[1]);
+            }
+            if (client.GetStatus() != StreamPeerTcp.Status.Connected)
+            {
+                break;
+            }
+        }
+        byte[] all = received.ToArray();
+        string head = Encoding.ASCII.GetString(all, 0, System.Math.Min(512, all.Length));
+        int headEnd = head.IndexOf("\r\n\r\n", System.StringComparison.Ordinal) + 4;
+        Expect(head.Substring(0, headEnd).Contains("Content-Length: 1048576"), "1 MiB file: Content-Length");
+        Expect(all.Skip(headEnd).SequenceEqual(big), "1 MiB file: the same bytes arrive (written in 64 KiB chunks)");
+
+        errors.Clear();
+        string[] escapes = { "..%2Fhttp_server_secret.txt", "%2e%2e/http_server_secret.txt", "%2Fetc%2Fhosts", "user://http_server_secret.txt", "res://project.godot", "C:/Windows/win.ini", "a%5C..%5C..%5Chttp_server_secret.txt" };
+        foreach (string escape in escapes)
+        {
+            text = await Ask($"GET /q?p={escape} HTTP/1.1\r\nHost: localhost\r\n\r\n");
+            Expect(Status(text) == 404 && !text.Contains("secret"), $"escape '{escape}': 404 and no file data");
+        }
+        Expect(errors.Count == escapes.Length && errors.All(error => error == Error.FileBadPath), "every escape returns ERR_FILE_BAD_PATH");
+        text = await Ask("GET /q?p=missing.txt HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        ExpectEqual(Status(text), 404, "missing file: 404");
+
+        _server.FileRoot = "res://resources";
+        text = await Ask("GET /q?p=served.txt HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        ExpectEqual(Status(text), 200, "send_file() from res://: 200");
+        Expect(text.Contains("text/plain; charset=utf-8") && text.EndsWith("served from res\n"), "send_file() from res://: type and body");
+        _server.Stop();
+        DirAccess.RemoveAbsolute(root + "/big.bin");
+        DirAccess.RemoveAbsolute(root + "/page.html");
+        DirAccess.RemoveAbsolute(root);
+        DirAccess.RemoveAbsolute("user://http_server_secret.txt");
     }
 }
