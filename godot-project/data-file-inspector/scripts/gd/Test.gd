@@ -3,8 +3,8 @@ extends FeatureTest
 ## from the data: the counts of the summary, the parse status, the schema issues, the types of the tree and that data
 ## (and the CSV header) stay stored, editable properties. Same tests as scripts/cs/Test.cs.
 
-const UNITS := "res://csv/resources/units.csv"
-const UNITS_SCHEMA := "res://csv/resources/units_schema.tres"
+const UNITS := "res://data-file-inspector/resources/units.csv"
+const UNITS_SCHEMA := "res://data-file-inspector/resources/units_schema.tres"
 const BROKEN := "res://data-file-inspector/resources/broken.json"
 # The output of the wiki section "A data check before the game starts".
 const ISSUES := [

@@ -17,7 +17,7 @@ public partial class Example : Node
     private static void SameDataFromCode()
     {
         var units = new Csv();
-        units.Load("res://csv/resources/units.csv");
+        units.Load("res://data-file-inspector/resources/units.csv");
         GD.Print($"{units.GetRowCount()} rows, {units.GetColumnCount()} columns");
         GD.Print(string.Join(", ", units.Header));
         var enemies = GD.Load<Json>("res://json/resources/enemies.json");
@@ -28,8 +28,8 @@ public partial class Example : Node
     {
         // new Csv() and Load(path) instead of GD.Load(): the engine prints a false "Resource file not found" for a Keep File CSV.
         var units = new Csv();
-        units.Load("res://csv/resources/units.csv");
-        var schema = GD.Load<DataTableSchema>("res://csv/resources/units_schema.tres");
+        units.Load("res://data-file-inspector/resources/units.csv");
+        var schema = GD.Load<DataTableSchema>("res://data-file-inspector/resources/units_schema.tres");
         DataTableValidation result = units.Validate(schema);
         GD.Print($"{result.GetIssueCount()} issues");
         for (int i = 0; i < result.GetIssueCount(); i++)

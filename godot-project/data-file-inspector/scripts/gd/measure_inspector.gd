@@ -19,7 +19,7 @@ func _run() -> void:
 		print("Wrote the measurement files. Run the script again after the import.")
 		return
 	print("file | load ms | inspect_object() ms | until next frame ms")
-	for path in [BIG + "units_20000.csv", BIG + "deep.json", "res://csv/resources/units.csv", "res://json/resources/enemies.json", "res://xml/resources/level.xml"]:
+	for path in [BIG + "units_20000.csv", BIG + "deep.json", "res://data-file-inspector/resources/units.csv", "res://json/resources/enemies.json", "res://xml/resources/level.xml"]:
 		await _measure(path)
 
 

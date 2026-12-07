@@ -5,8 +5,8 @@ extends FeatureTest
 ## (header excluded), lines are 1-based.
 
 const RES := "res://data-schemas/resources/"
-const UNITS := "res://csv/resources/units.csv"
-const UNITS_SCHEMA := "res://csv/resources/units_schema.tres"
+const UNITS := "res://data-schemas/resources/units.csv"
+const UNITS_SCHEMA := "res://data-schemas/resources/units_schema.tres"
 const MANY_ROWS := 100000
 const JSON_RECORDS := 3000
 const JSON_MS := 2000
