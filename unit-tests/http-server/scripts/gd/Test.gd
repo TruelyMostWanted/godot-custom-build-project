@@ -30,10 +30,13 @@ func _run_tests() -> void:
 	await _test_allowed_hosts_warning()
 	await _test_backlog()
 	await _test_tls()
+	await _test_keep_alive()
 
 
 func _start() -> void:
 	_server = HTTPServer.new()
+	# These cases read until the server closes; _test_keep_alive() covers kept connections.
+	_server.keep_alive = false
 	_calls = 0
 	_codes = []
 	_held = []
@@ -524,3 +527,56 @@ func _test_tls() -> void:
 	expect_equal(_codes, [0], "silent client: request_failed passes 0")
 	expect(longest < 100000, "no frame blocks while the handshake waits. Expected | Measured: below 100 ms | %.2f ms" % (longest / 1000.0))
 	_server.stop()
+
+
+## Reads from a kept connection until `part` arrived `count` times or the server closed.
+func _read_until(client: StreamPeerTCP, part: String, count: int, seconds: float = 3.0) -> String:
+	var text := ""
+	var start := Time.get_ticks_msec()
+	while (Time.get_ticks_msec() - start) / 1000.0 < seconds and text.count(part) < count:
+		await get_tree().process_frame
+		client.poll()
+		if client.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+			break
+		var available := client.get_available_bytes()
+		if available > 0:
+			text += client.get_data(available)[1].get_string_from_utf8()
+	return text
+
+
+func _test_keep_alive() -> void:
+	_start()
+	_server.keep_alive = true
+	expect_equal(_server.keep_alive_timeout, 5.0, "keep_alive_timeout default")
+	expect_equal(_server.max_requests_per_connection, 100, "max_requests_per_connection default")
+	var client: StreamPeerTCP = await _open(GOOD)
+	var text: String = await _read_until(client, "hi", 1)
+	expect(text.contains("Connection: keep-alive"), "keep-alive: the answer says Connection: keep-alive")
+	client.put_data(GOOD.to_utf8_buffer())
+	text += await _read_until(client, "hi", 1)
+	expect_equal(text.count("HTTP/1.1 200"), 2, "keep-alive: two requests answered on one TCP connection")
+	expect_equal(client.get_status(), StreamPeerTCP.STATUS_CONNECTED, "keep-alive: the connection stays open")
+	client.disconnect_from_host()
+
+	text = await _ask("GET /hello HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n")
+	expect(text.contains("Connection: close") and text.ends_with("hi"), "client Connection: close: answered and closed")
+	text = await _ask("GET /hello HTTP/1.0\r\nHost: localhost\r\n\r\n")
+	expect(text.contains("Connection: close") and text.ends_with("hi"), "HTTP/1.0 without keep-alive: answered and closed")
+
+	_server.max_requests_per_connection = 2
+	client = await _open(GOOD + GOOD)
+	text = await _read(client)
+	expect_equal(text.count("HTTP/1.1 200"), 2, "max_requests_per_connection = 2: both pipelined requests answered")
+	expect(text.ends_with("Connection: close\r\n\r\nhi"), "max_requests_per_connection = 2: the second answer closes")
+
+	_server.keep_alive_timeout = 0.5
+	_codes = []
+	client = await _open(GOOD)
+	await _read_until(client, "hi", 1)
+	var start := Time.get_ticks_msec()
+	text = await _read(client)
+	var seconds := (Time.get_ticks_msec() - start) / 1000.0
+	expect(seconds > 0.3 and seconds < 1.0, "idle kept connection closed after keep_alive_timeout. Expected | Measured: 0.5 s | %.2f s" % seconds)
+	expect_equal(_codes, [], "idle close: no request_failed")
+	_server.stop()
+

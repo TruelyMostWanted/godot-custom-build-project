@@ -41,6 +41,7 @@ public partial class Test : FeatureTest
         await TestAllowedHostsWarning();
         await TestBacklog();
         await TestTls();
+        await TestKeepAlive();
     }
 
     private static string[] Local => new[] { "localhost", "127.0.0.1" };
@@ -52,6 +53,8 @@ public partial class Test : FeatureTest
     private void Start()
     {
         _server = new Godot.HttpServer();
+        // These cases read until the server closes; TestKeepAlive() covers kept connections.
+        _server.KeepAlive = false;
         _calls = 0;
         _codes = new();
         _held = new();
@@ -625,6 +628,76 @@ public partial class Test : FeatureTest
         Expect(seconds > 0.9 && seconds < 1.5, $"silent client closed request_timeout (1 s stands in for 10 s) after accept. Expected | Measured: 1.0 s | {seconds:F2} s");
         Expect(_codes.SequenceEqual(new long[] { 0 }), "silent client: request_failed passes 0");
         Expect(longest < 100000, $"no frame blocks while the handshake waits. Expected | Measured: below 100 ms | {longest / 1000.0:F2} ms");
+        _server.Stop();
+    }
+
+    private static int CountOf(string text, string part)
+    {
+        int count = 0;
+        for (int from = text.IndexOf(part, System.StringComparison.Ordinal); from >= 0; from = text.IndexOf(part, from + part.Length, System.StringComparison.Ordinal))
+        {
+            count++;
+        }
+        return count;
+    }
+
+    /// <summary>Reads from a kept connection until part arrived count times or the server closed.</summary>
+    private async Task<string> ReadUntil(StreamPeerTcp client, string part, int count, double seconds = 3.0)
+    {
+        var text = new StringBuilder();
+        ulong start = Time.GetTicksMsec();
+        while ((Time.GetTicksMsec() - start) / 1000.0 < seconds && CountOf(text.ToString(), part) < count)
+        {
+            await Frame();
+            client.Poll();
+            if (client.GetStatus() != StreamPeerTcp.Status.Connected)
+            {
+                break;
+            }
+            int available = client.GetAvailableBytes();
+            if (available > 0)
+            {
+                text.Append(Encoding.UTF8.GetString((byte[])client.GetData(available)[1]));
+            }
+        }
+        return text.ToString();
+    }
+
+    private async Task TestKeepAlive()
+    {
+        Start();
+        _server.KeepAlive = true;
+        ExpectEqual(_server.KeepAliveTimeout, 5.0, "keep_alive_timeout default");
+        ExpectEqual(_server.MaxRequestsPerConnection, 100, "max_requests_per_connection default");
+        StreamPeerTcp client = await Open(Good);
+        string text = await ReadUntil(client, "hi", 1);
+        Expect(text.Contains("Connection: keep-alive"), "keep-alive: the answer says Connection: keep-alive");
+        client.PutData(Encoding.UTF8.GetBytes(Good));
+        text += await ReadUntil(client, "hi", 1);
+        ExpectEqual(CountOf(text, "HTTP/1.1 200"), 2, "keep-alive: two requests answered on one TCP connection");
+        ExpectEqual(client.GetStatus(), StreamPeerTcp.Status.Connected, "keep-alive: the connection stays open");
+        client.DisconnectFromHost();
+
+        text = await Ask("GET /hello HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
+        Expect(text.Contains("Connection: close") && text.EndsWith("hi"), "client Connection: close: answered and closed");
+        text = await Ask("GET /hello HTTP/1.0\r\nHost: localhost\r\n\r\n");
+        Expect(text.Contains("Connection: close") && text.EndsWith("hi"), "HTTP/1.0 without keep-alive: answered and closed");
+
+        _server.MaxRequestsPerConnection = 2;
+        client = await Open(Good + Good);
+        text = await Read(client);
+        ExpectEqual(CountOf(text, "HTTP/1.1 200"), 2, "max_requests_per_connection = 2: both pipelined requests answered");
+        Expect(text.EndsWith("Connection: close\r\n\r\nhi"), "max_requests_per_connection = 2: the second answer closes");
+
+        _server.KeepAliveTimeout = 0.5;
+        _codes = new();
+        client = await Open(Good);
+        await ReadUntil(client, "hi", 1);
+        ulong start = Time.GetTicksMsec();
+        await Read(client);
+        double seconds = (Time.GetTicksMsec() - start) / 1000.0;
+        Expect(seconds > 0.3 && seconds < 1.0, $"idle kept connection closed after keep_alive_timeout. Expected | Measured: 0.5 s | {seconds:F2} s");
+        ExpectEqual(_codes.Count, 0, "idle close: no request_failed");
         _server.Stop();
     }
 }
