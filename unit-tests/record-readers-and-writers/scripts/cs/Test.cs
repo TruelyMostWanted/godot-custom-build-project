@@ -10,6 +10,7 @@ namespace TruelyInteractive.RecordReadersAndWriters;
 public partial class Test : FeatureTest
 {
     private static readonly string[] Extensions = { "csv", "ini", "json", "xml", "yaml", "toml" };
+    private static ShutdownSignal _shutdownSignal;
 
     protected override Task RunTests()
     {
@@ -30,10 +31,7 @@ public partial class Test : FeatureTest
         TestLoadWithoutSchema();
         TestXmlElements();
         TestCleanup();
-        // I finalize the Variants of the checks now: a Variant that is still waiting for its finalizer when Godot quits
-        // is destroyed after the native side is gone (0xC0000005 in Variant.Disposer.Finalize, see engine #73).
-        System.GC.Collect();
-        System.GC.WaitForPendingFinalizers();
+        LeavePendingVariantsAtQuit();
         return Task.CompletedTask;
     }
 
@@ -421,5 +419,47 @@ public partial class Test : FeatureTest
         ExpectEqual(Godot.FileAccess.FileExists(path), true, "cleanup: freeing a writer closes it");
         ExpectEqual(Godot.FileAccess.FileExists(path + ".tmp"), false, "cleanup: no temporary file after freeing");
         DirAccess.RemoveAbsolute(path);
+    }
+
+    // Regression check for engine #711: Variants that still wait for their finalizer when Godot quits must not crash
+    // the process (0xC0000005 in Variant.Disposer.Finalize). The gate holds the finalizer thread until Godot starts to
+    // shut down, so the Variants behind it are finalized during the native teardown unless the engine runs them first.
+    private static void LeavePendingVariantsAtQuit()
+    {
+        _shutdownSignal = new ShutdownSignal();
+        MakePendingVariants();
+        System.GC.Collect();
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void MakePendingVariants()
+    {
+        _ = new FinalizerGate();
+        for (int i = 0; i < 2000; i++)
+        {
+            JsonReader json = JsonReader.OpenBuffer("{\"a\": [1, \"b\"]}".ToUtf8Buffer());
+            Variant document = json.ParseDocument();
+            Variant text = Variant.From($"text {i}");
+            Variant item = Variant.From(new RefCounted());
+        }
+    }
+
+    private sealed partial class ShutdownSignal : RefCounted
+    {
+        public static readonly System.Threading.ManualResetEventSlim Started = new();
+
+        protected override void Dispose(bool disposing)
+        {
+            Started.Set();
+            base.Dispose(disposing);
+        }
+    }
+
+    private sealed class FinalizerGate
+    {
+        ~FinalizerGate()
+        {
+            ShutdownSignal.Started.Wait(1000);
+        }
     }
 }
