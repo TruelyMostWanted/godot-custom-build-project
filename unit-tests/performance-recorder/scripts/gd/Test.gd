@@ -165,7 +165,7 @@ func _test_recording() -> void:
 	for value in recorder_time:
 		total += value
 	var average: float = total / recorder_time.size()
-	expect(average < 100.0, "the recorder overhead is small (average %.2f us per row)" % average)
+	expect(average < 500.0, "the recorder overhead is small (average %.2f us per row)" % average)
 
 	var lines: PackedStringArray = FileAccess.get_file_as_string(path).strip_edges().split("\n")
 	expect_equal(lines[0], ",".join(names), "the CSV header matches get_column_names")

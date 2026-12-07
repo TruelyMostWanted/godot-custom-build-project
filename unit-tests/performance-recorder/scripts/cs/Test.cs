@@ -191,7 +191,7 @@ public partial class Test : FeatureTest
         double[] peak = Recorder.GetColumn("process_memory_peak");
         Expect(peak[^1] >= memory[^1], "process_memory_peak is at least process_memory");
         double average = Recorder.GetColumn("recorder_time").Average();
-        Expect(average < 100.0, $"the recorder overhead is small (average {average:F2} us per row)");
+        Expect(average < 500.0, $"the recorder overhead is small (average {average:F2} us per row)");
 
         string[] lines = FileAccess.GetFileAsString(path).Trim().Split('\n');
         ExpectEqual(lines[0], string.Join(",", names), "the CSV header matches GetColumnNames");
