@@ -638,15 +638,15 @@ func _test_send_file() -> void:
 	while Time.get_ticks_msec() - start < 5000:
 		await get_tree().process_frame
 		client.poll()
-		if client.get_available_bytes() > 0:
-			received.append_array(client.get_data(client.get_available_bytes())[1])
 		if client.get_status() != StreamPeerTCP.STATUS_CONNECTED:
 			break
+		if client.get_available_bytes() > 0:
+			received.append_array(client.get_data(client.get_available_bytes())[1])
 	var head_end := received.slice(0, 512).get_string_from_ascii().find("\r\n\r\n") + 4
 	expect(received.slice(0, head_end).get_string_from_ascii().contains("Content-Length: 1048576"), "1 MiB file: Content-Length")
 	expect_equal(received.slice(head_end), big, "1 MiB file: the same bytes arrive (written in 64 KiB chunks)")
 
-	errors = []
+	errors.clear()
 	for escape in ["..%2Fhttp_server_secret.txt", "%2e%2e/http_server_secret.txt", "%2Fetc%2Fhosts", "user://http_server_secret.txt", "res://project.godot", "C:/Windows/win.ini", "a%5C..%5C..%5Chttp_server_secret.txt"]:
 		text = await _ask("GET /q?p=%s HTTP/1.1\r\nHost: localhost\r\n\r\n" % escape)
 		expect(_status(text) == 404 and not text.contains("secret"), "escape '%s': 404 and no file data" % escape)

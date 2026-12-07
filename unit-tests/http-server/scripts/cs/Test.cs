@@ -773,13 +773,13 @@ public partial class Test : FeatureTest
         {
             await Frame();
             client.Poll();
-            if (client.GetAvailableBytes() > 0)
-            {
-                received.AddRange((byte[])client.GetData(client.GetAvailableBytes())[1]);
-            }
             if (client.GetStatus() != StreamPeerTcp.Status.Connected)
             {
                 break;
+            }
+            if (client.GetAvailableBytes() > 0)
+            {
+                received.AddRange((byte[])client.GetData(client.GetAvailableBytes())[1]);
             }
         }
         byte[] all = received.ToArray();
