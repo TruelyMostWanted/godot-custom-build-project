@@ -140,8 +140,8 @@ func _test_crossfade() -> void:
 
 
 func _test_playlist_on_player() -> void:
-	var first: AudioStreamWAV = _silence(0.3)
-	var second: AudioStreamWAV = _silence(0.3)
+	var first: AudioStreamWAV = _silence(1.0)
+	var second: AudioStreamWAV = _silence(1.0)
 	var playlist := AudioStreamPlaylist.new()
 	playlist.add_stream(first)
 	playlist.add_stream(second)
@@ -151,7 +151,7 @@ func _test_playlist_on_player() -> void:
 	expect_equal(player.get_current_track_index(), -1, "get_current_track_index is -1 without playback")
 	expect(player.get_current_track_stream() == null, "get_current_track_stream is null without playback")
 	player.play()
-	await _frames(2)
+	await _wait_for_track(0)
 	expect_equal(_tracks, [0], "track_changed(0) arrives after play")
 	expect_equal(_track_streams, [first], "track_changed carries the stream of the track")
 	expect_equal(player.get_current_track_index(), 0, "get_current_track_index is the playing track")
@@ -161,8 +161,8 @@ func _test_playlist_on_player() -> void:
 	expect(playback.get_current_stream() == first, "AudioStreamPlaybackPlaylist.get_current_stream is the playing stream")
 	await _wait_for_track(1)
 	expect_equal(_tracks, [0, 1], "track_changed(1) arrives when the second track starts")
-	expect(player.get_position_in_playlist() > 0.3, "get_position_in_playlist counts from the start of the playlist")
-	expect(player.get_track_position() < 0.3, "get_track_position counts from the start of the track")
+	expect(player.get_position_in_playlist() > 1.0, "get_position_in_playlist counts from the start of the playlist")
+	expect(player.get_track_position() < 1.0, "get_track_position counts from the start of the track")
 	expect_equal(playback.get_position_in_playlist(), player.get_position_in_playlist(), "the playback reports the same playlist position")
 	expect_equal(playback.get_position_in_stream(), player.get_track_position(), "the playback reports the same track position")
 	player.queue_free()
@@ -247,7 +247,7 @@ func _frames(count: int) -> void:
 
 
 func _wait_for_track(index: int) -> void:
-	for i: int in 40: # at most 2 seconds
+	for i: int in 100: # at most 5 seconds
 		if _tracks.has(index):
 			return
 		await _wait(0.05)

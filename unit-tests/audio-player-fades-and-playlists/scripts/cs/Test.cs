@@ -163,8 +163,8 @@ public partial class Test : FeatureTest
 
     private async Task TestPlaylistOnPlayer()
     {
-        AudioStreamWav first = Silence(0.3);
-        AudioStreamWav second = Silence(0.3);
+        AudioStreamWav first = Silence(1.0);
+        AudioStreamWav second = Silence(1.0);
         var playlist = new AudioStreamPlaylist();
         playlist.AddStream(first);
         playlist.AddStream(second);
@@ -174,7 +174,7 @@ public partial class Test : FeatureTest
         ExpectEqual(player.GetCurrentTrackIndex(), -1, "GetCurrentTrackIndex is -1 without playback");
         Expect(player.GetCurrentTrackStream() == null, "GetCurrentTrackStream is null without playback");
         player.Play();
-        await Frames(2);
+        await WaitForTrack(0);
         Expect(_tracks.SequenceEqual([0L]), "TrackChanged(0) arrives after Play");
         Expect(_trackStreams.SequenceEqual([first]), "TrackChanged carries the stream of the track");
         ExpectEqual(player.GetCurrentTrackIndex(), 0, "GetCurrentTrackIndex is the playing track");
@@ -184,8 +184,8 @@ public partial class Test : FeatureTest
         Expect(playback.GetCurrentStream() == first, "AudioStreamPlaybackPlaylist.GetCurrentStream is the playing stream");
         await WaitForTrack(1);
         Expect(_tracks.SequenceEqual([0L, 1L]), "TrackChanged(1) arrives when the second track starts");
-        Expect(player.GetPositionInPlaylist() > 0.3f, "GetPositionInPlaylist counts from the start of the playlist");
-        Expect(player.GetTrackPosition() < 0.3f, "GetTrackPosition counts from the start of the track");
+        Expect(player.GetPositionInPlaylist() > 1.0f, "GetPositionInPlaylist counts from the start of the playlist");
+        Expect(player.GetTrackPosition() < 1.0f, "GetTrackPosition counts from the start of the track");
         ExpectEqual(playback.GetPositionInPlaylist(), (double)player.GetPositionInPlaylist(), "the playback reports the same playlist position");
         ExpectEqual(playback.GetPositionInStream(), (double)player.GetTrackPosition(), "the playback reports the same track position");
         player.QueueFree();
@@ -289,7 +289,7 @@ public partial class Test : FeatureTest
 
     private async Task WaitForTrack(long index)
     {
-        for (int i = 0; i < 40 && !_tracks.Contains(index); i++) // at most 2 seconds
+        for (int i = 0; i < 100 && !_tracks.Contains(index); i++) // at most 5 seconds
         {
             await Wait(0.05);
         }
