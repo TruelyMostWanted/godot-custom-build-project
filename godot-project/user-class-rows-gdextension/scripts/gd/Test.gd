@@ -6,13 +6,8 @@ const FORMATS: Array[String] = ["csv", "tsv", "json", "ini", "xml", "yaml", "tom
 const CLASS := &"ShopItemNative"
 
 
-# Test.gd drives this script: it must not start and quit on its own.
-func _ready() -> void:
-	pass
-
-
 func _run_tests() -> void:
-	if not expect(ClassDB.class_exists(CLASS), "ShopItemNative is registered (run native/build.ps1 first)"):
+	if not expect(ClassDB.class_exists(CLASS), "ShopItemNative is registered (run build.ps1 first)"):
 		return
 	_test_formats()
 	_test_each_into()

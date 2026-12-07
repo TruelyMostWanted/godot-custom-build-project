@@ -24,7 +24,7 @@ Push-Location api
 Pop-Location
 scons platform=windows arch=x86_64 target=$Target gdextension_dir=api
 if ($LASTEXITCODE -ne 0) { throw 'scons failed' }
-$library = "res://native/bin/user_class_rows.windows.$Target.x86_64.dll"
+$library = "res://user-class-rows-gdextension/bin/user_class_rows.windows.$Target.x86_64.dll"
 @"
 [configuration]
 entry_symbol = "user_class_rows_init"

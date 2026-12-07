@@ -16,11 +16,6 @@ func _run_tests() -> void:
 	_test_empty()
 	_test_hot_reload()
 	_test_errors()
-	var native: FeatureTest = preload("res://scripts/gd/TestNative.gd").new()
-	await native._run_tests()
-	_passed += native._passed
-	_failed += native._failed
-	native.free()
 
 
 func _make_items() -> Array[ShopItem]:
