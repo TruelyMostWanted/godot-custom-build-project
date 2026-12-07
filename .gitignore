@@ -27,4 +27,6 @@ godot-exports/*
 !godot-exports/.gitkeep
 
 # Test translations of the language settings checks (binary, made from .tres in a clean project)
-!godot-project/language-settings/resources/*.translation
+!unit-tests/language-settings/resources/*.translation
+!guides/language-settings/resources/*.translation
+!unit-tests/locale-channels/resources/*.translation

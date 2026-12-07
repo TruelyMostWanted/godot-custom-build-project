@@ -38,7 +38,7 @@ godot-custom-build-project/
 
 ## Guides and unit tests (migration in progress, #696)
 
-44 guides are migrated: `settings-servers`, `webm-video`, `audio-files` (#699), `threaded-saving` (#692), 21 more (#706) and 19 more (#708, `data-docks` holds two folders); the rows of `MIGRATION.md` mark them.
+64 guides are migrated: `settings-servers`, `webm-video`, `audio-files` (#699), `threaded-saving` (#692), 21 more (#706), 19 more (#708, `data-docks` holds two folders) and 20 more (#709); the rows of `MIGRATION.md` mark them.
 Every other folder is still in `godot-project/` and runs with the old `godot-project/checks/run-checks.ps1`.
 
 ```
