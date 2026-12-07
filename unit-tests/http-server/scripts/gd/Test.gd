@@ -29,6 +29,7 @@ func _run_tests() -> void:
 	await _test_stop_and_free_in_handler()
 	await _test_allowed_hosts_warning()
 	await _test_backlog()
+	await _test_tls()
 
 
 func _start() -> void:
@@ -438,4 +439,88 @@ func _test_backlog() -> void:
 	expect(connected > 0, "clients connect while 32 are held, no crash")
 	for response in _held:
 		response.send_text(200, "x")
+	_server.stop()
+
+
+## HTTPS GET with HTTPClient (certificate not checked); returns [status, body], status 0 on failure.
+func _https_get(path: String) -> Array:
+	var client := HTTPClient.new()
+	client.connect_to_host("127.0.0.1", _port, TLSOptions.client_unsafe())
+	var start := Time.get_ticks_msec()
+	var sent := false
+	var body := PackedByteArray()
+	while Time.get_ticks_msec() - start < 5000:
+		await get_tree().process_frame
+		client.poll()
+		var status := client.get_status()
+		if status == HTTPClient.STATUS_CONNECTED and not sent:
+			client.request(HTTPClient.METHOD_GET, path, ["Host: localhost"])
+			sent = true
+		elif status == HTTPClient.STATUS_BODY:
+			body.append_array(client.read_response_body_chunk())
+		elif sent and status == HTTPClient.STATUS_CONNECTED:
+			break
+		elif status in [HTTPClient.STATUS_CANT_CONNECT, HTTPClient.STATUS_CONNECTION_ERROR, HTTPClient.STATUS_TLS_HANDSHAKE_ERROR, HTTPClient.STATUS_DISCONNECTED] and sent:
+			break
+	var code := client.get_response_code()
+	client.close()
+	return [code, body.get_string_from_utf8()]
+
+
+func _test_tls() -> void:
+	var secure_flags: Array = []
+	var on_secure := func(request: HTTPServerRequest, response: HTTPServerResponse) -> void:
+		secure_flags.append(request.secure)
+		response.send_text(200, "secure: %s" % request.secure)
+	_start()
+	_server.add_route(HTTPClient.METHOD_GET, "/secure", on_secure)
+	await _ask("GET /secure HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	expect_equal(secure_flags, [false], "plain HTTP: request.secure is false")
+	_server.stop()
+
+	var crypto := Crypto.new()
+	var key := crypto.generate_rsa(2048)
+	var certificate := crypto.generate_self_signed_certificate(key, "CN=localhost")
+	_server = HTTPServer.new()
+	_codes = []
+	_server.request_failed.connect(func(_address: String, status: int) -> void: _codes.append(status))
+	_server.add_route(HTTPClient.METHOD_GET, "/secure", on_secure)
+	expect_equal(_server.listen(0, "127.0.0.1", TLSOptions.server(key, certificate)), OK, "listen() with TLSOptions.server(): OK")
+	_port = _server.get_local_port()
+	var start := Time.get_ticks_msec()
+	var answer: Array = await _https_get("/secure")
+	var seconds := (Time.get_ticks_msec() - start) / 1000.0
+	expect_equal(answer[0], 200, "HTTPS GET with a self-signed certificate: 200")
+	expect_equal(answer[1], "secure: true", "HTTPS GET: body")
+	expect_equal(secure_flags, [false, true], "HTTPS: request.secure is true")
+	print("  INFO  one HTTPS request (handshake, Connection: close) took %.3f s including frame waits" % seconds)
+
+	var text: String = await _ask("GET /secure HTTP/1.1\r\nHost: localhost\r\n\r\n")
+	expect_equal(text, "", "plain HTTP on the TLS port: closed without an answer")
+	expect(_codes.has(0), "plain HTTP on the TLS port: request_failed passes 0")
+	answer = await _https_get("/secure")
+	expect_equal(answer[0], 200, "after plain HTTP the next HTTPS client is served")
+
+	_server.request_timeout = 1.0
+	_codes = []
+	var client: StreamPeerTCP = await _open("")
+	var last := Time.get_ticks_usec()
+	var longest := 0
+	start = Time.get_ticks_msec()
+	text = ""
+	while Time.get_ticks_msec() - start < 3000:
+		await get_tree().process_frame
+		var now := Time.get_ticks_usec()
+		longest = maxi(longest, now - last)
+		last = now
+		client.poll()
+		if client.get_status() != StreamPeerTCP.STATUS_CONNECTED:
+			break
+		if client.get_available_bytes() > 0:
+			text += client.get_data(client.get_available_bytes())[1].get_string_from_utf8()
+	seconds = (Time.get_ticks_msec() - start) / 1000.0
+	expect_equal(text, "", "silent client on the TLS port: no status written")
+	expect(seconds > 0.9 and seconds < 1.5, "silent client closed request_timeout (1 s stands in for 10 s) after accept. Expected | Measured: 1.0 s | %.2f s" % seconds)
+	expect_equal(_codes, [0], "silent client: request_failed passes 0")
+	expect(longest < 100000, "no frame blocks while the handshake waits. Expected | Measured: below 100 ms | %.2f ms" % (longest / 1000.0))
 	_server.stop()

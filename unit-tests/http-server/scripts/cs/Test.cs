@@ -40,6 +40,7 @@ public partial class Test : FeatureTest
         await TestStopAndFreeInHandler();
         await TestAllowedHostsWarning();
         await TestBacklog();
+        await TestTls();
     }
 
     private static string[] Local => new[] { "localhost", "127.0.0.1" };
@@ -520,6 +521,110 @@ public partial class Test : FeatureTest
         {
             response.SendText(200, "x");
         }
+        _server.Stop();
+    }
+
+    /// <summary>HTTPS GET with HttpClient (certificate not checked); returns the status (0 on failure) and the body.</summary>
+    private async Task<(int Code, string Body)> HttpsGet(string path)
+    {
+        var client = new HttpClient();
+        client.ConnectToHost("127.0.0.1", _port, TlsOptions.ClientUnsafe());
+        ulong start = Time.GetTicksMsec();
+        bool sent = false;
+        var body = new List<byte>();
+        while (Time.GetTicksMsec() - start < 5000)
+        {
+            await Frame();
+            client.Poll();
+            HttpClient.Status status = client.GetStatus();
+            if (status == HttpClient.Status.Connected && !sent)
+            {
+                client.Request(HttpClient.Method.Get, path, new[] { "Host: localhost" });
+                sent = true;
+            }
+            else if (status == HttpClient.Status.Body)
+            {
+                body.AddRange(client.ReadResponseBodyChunk());
+            }
+            else if (sent && status == HttpClient.Status.Connected)
+            {
+                break;
+            }
+            else if (sent && (status == HttpClient.Status.CantConnect || status == HttpClient.Status.ConnectionError || status == HttpClient.Status.TlsHandshakeError || status == HttpClient.Status.Disconnected))
+            {
+                break;
+            }
+        }
+        int code = client.GetResponseCode();
+        client.Close();
+        return (code, Encoding.UTF8.GetString(body.ToArray()));
+    }
+
+    private async Task TestTls()
+    {
+        var secureFlags = new List<bool>();
+        void OnSecure(HttpServerRequest request, HttpServerResponse response)
+        {
+            secureFlags.Add(request.Secure);
+            response.SendText(200, $"secure: {(request.Secure ? "true" : "false")}");
+        }
+        Start();
+        _server.AddRoute(HttpClient.Method.Get, "/secure", Callable.From<HttpServerRequest, HttpServerResponse>(OnSecure));
+        await Ask("GET /secure HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        Expect(secureFlags.SequenceEqual(new[] { false }), "plain HTTP: request.secure is false");
+        _server.Stop();
+
+        var crypto = new Crypto();
+        CryptoKey key = crypto.GenerateRsa(2048);
+        X509Certificate certificate = crypto.GenerateSelfSignedCertificate(key, "CN=localhost");
+        _server = new Godot.HttpServer();
+        _codes = new();
+        _server.RequestFailed += (address, status) => _codes.Add(status);
+        _server.AddRoute(HttpClient.Method.Get, "/secure", Callable.From<HttpServerRequest, HttpServerResponse>(OnSecure));
+        ExpectEqual(_server.Listen(0, "127.0.0.1", TlsOptions.Server(key, certificate)), Error.Ok, "listen() with TLSOptions.server(): OK");
+        _port = _server.GetLocalPort();
+        ulong start = Time.GetTicksMsec();
+        (int code, string body) = await HttpsGet("/secure");
+        double seconds = (Time.GetTicksMsec() - start) / 1000.0;
+        ExpectEqual(code, 200, "HTTPS GET with a self-signed certificate: 200");
+        ExpectEqual(body, "secure: true", "HTTPS GET: body");
+        Expect(secureFlags.SequenceEqual(new[] { false, true }), "HTTPS: request.secure is true");
+        GD.Print($"  INFO  one HTTPS request (handshake, Connection: close) took {seconds:F3} s including frame waits");
+
+        string text = await Ask("GET /secure HTTP/1.1\r\nHost: localhost\r\n\r\n");
+        ExpectEqual(text, "", "plain HTTP on the TLS port: closed without an answer");
+        Expect(_codes.Contains(0), "plain HTTP on the TLS port: request_failed passes 0");
+        (code, _) = await HttpsGet("/secure");
+        ExpectEqual(code, 200, "after plain HTTP the next HTTPS client is served");
+
+        _server.RequestTimeout = 1.0;
+        _codes = new();
+        StreamPeerTcp client = await Open("");
+        ulong last = Time.GetTicksUsec();
+        ulong longest = 0;
+        start = Time.GetTicksMsec();
+        var received = new StringBuilder();
+        while (Time.GetTicksMsec() - start < 3000)
+        {
+            await Frame();
+            ulong now = Time.GetTicksUsec();
+            longest = System.Math.Max(longest, now - last);
+            last = now;
+            client.Poll();
+            if (client.GetStatus() != StreamPeerTcp.Status.Connected)
+            {
+                break;
+            }
+            if (client.GetAvailableBytes() > 0)
+            {
+                received.Append(Encoding.UTF8.GetString((byte[])client.GetData(client.GetAvailableBytes())[1]));
+            }
+        }
+        seconds = (Time.GetTicksMsec() - start) / 1000.0;
+        ExpectEqual(received.ToString(), "", "silent client on the TLS port: no status written");
+        Expect(seconds > 0.9 && seconds < 1.5, $"silent client closed request_timeout (1 s stands in for 10 s) after accept. Expected | Measured: 1.0 s | {seconds:F2} s");
+        Expect(_codes.SequenceEqual(new long[] { 0 }), "silent client: request_failed passes 0");
+        Expect(longest < 100000, $"no frame blocks while the handshake waits. Expected | Measured: below 100 ms | {longest / 1000.0:F2} ms");
         _server.Stop();
     }
 }
