@@ -44,27 +44,27 @@ Source: origin/main of godot-custom-build-project; guides from wiki page names; 
 | font-files | font-files | #96,#365 | #708 |
 | graphics-presets | graphics-presets | #25 | #708 |
 | http-requests | http-requests | #100 | #708 |
-| http-server | http-server | #687 |  |
+| http-server | http-server | #687 | #709 |
 | image-files | image-files | #101 | #708 |
-| ini | ini | #5,#68 |  |
-| input-icons | input-icons | #198 |  |
-| input-map-settings | input-map-settings | #18,#172,#191 |  |
-| input-settings | input-settings | #19 |  |
-| json | json | #5,#68 |  |
-| language-settings | language-settings | #17 |  |
-| large-data-tables | large-data-tables | #557 |  |
-| load-requests | load-requests | #488,#489,#490,#492 |  |
-| load-results | load-results | #70 |  |
-| loader-index | loader-index | #34,#53,#367 |  |
-| locale-channels | locale-channels | #357 |  |
-| locale-option-button | locale-option-button | #414 |  |
-| localization-catalogs | localization-catalogs | #341 |  |
-| localization-editor | localization-editor | #346 |  |
-| localization | localization | #344 |  |
-| localized-text | localized-text | #345 |  |
-| markdown | markdown-files | #617 |  |
-| mask-2d | mask2d | #627 |  |
-| node-tables | node-tables | #614 |  |
+| ini | ini | #5,#68 | #709 |
+| input-icons | input-icons | #198 | #709 |
+| input-map-settings | input-map-settings | #18,#172,#191 | #709 |
+| input-settings | input-settings | #19 | #709 |
+| json | json | #5,#68 | #709 |
+| language-settings | language-settings | #17 | #709 |
+| large-data-tables | large-data-tables | #557 | #709 |
+| load-requests | load-requests | #488,#489,#490,#492 | #709 |
+| load-results | load-results | #70 | #709 |
+| loader-index | loader-index | #34,#53,#367 | #709 |
+| locale-channels | locale-channels | #357 | #709 |
+| locale-option-button | locale-option-button | #414 | #709 |
+| localization-catalogs | localization-catalogs | #341 | #709 |
+| localization-editor | localization-editor | #346 | #709 |
+| localization | localization | #344 | #709 |
+| localized-text | localized-text | #345 | #709 |
+| markdown | markdown-files | #617 | #709 |
+| mask-2d | mask2d | #627 | #709 |
+| node-tables | node-tables | #614 | #709 |
 | opus-audio | opus-audio | #195,#199 |  |
 | packed-array-views | packed-array-views | #670,#681,#682 | #706 |
 | path-prefixes | path-prefixes | #3 |  |
