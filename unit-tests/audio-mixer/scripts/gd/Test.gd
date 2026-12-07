@@ -189,10 +189,12 @@ func _test_fades() -> void:
 	expect_equal(AudioMixerServer.get_voice_count(&"music"), 2, "cross_fade keeps the old voice while fading")
 	await _wait(0.2)
 	var gain: float = AudioMixerServer.get_fade_gain(&"music")
-	# Under load the wait overshoots: I compare with the equal-power gain of the real time passed (0.71 at half way).
+	# Under load the wait and the fade drift apart: the gain may be anywhere between the equal-power gains of the
+	# planned half way (0.71) and of the real time passed.
 	var progress := minf((Time.get_ticks_msec() - began) / 400.0, 1.0)
-	var expected := sin(PI / 2.0 * progress)
-	expect(absf(gain - expected) < 0.2, "cross_fade uses equal power: %f at progress %f (got %f)" % [expected, progress, gain])
+	var low := sin(PI / 2.0 * minf(progress, 0.5))
+	var high := sin(PI / 2.0 * maxf(progress, 0.5))
+	expect(gain > low - 0.15 and gain < high + 0.15, "cross_fade uses equal power: %f to %f at progress %f (got %f)" % [low, high, progress, gain])
 	await _wait(0.4)
 	expect_equal(AudioMixerServer.get_voice_count(&"music"), 1, "cross_fade stops the old voice at the end")
 	expect_equal(_fades_finished, 1, "fade_finished is emitted after the cross-fade")

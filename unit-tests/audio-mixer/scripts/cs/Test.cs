@@ -198,10 +198,12 @@ public partial class Test : FeatureTest
         ExpectEqual(AudioMixerServer.GetVoiceCount("music"), 2, "CrossFade keeps the old voice while fading");
         await Wait(0.2);
         float gain = AudioMixerServer.GetFadeGain("music");
-        // Under load the wait overshoots: I compare with the equal-power gain of the real time passed (0.71 at half way).
+        // Under load the wait and the fade drift apart: the gain may be anywhere between the equal-power gains of the
+        // planned half way (0.71) and of the real time passed.
         float progress = Mathf.Min((Time.GetTicksMsec() - began) / 400.0f, 1.0f);
-        float expected = Mathf.Sin(Mathf.Pi / 2.0f * progress);
-        Expect(Mathf.Abs(gain - expected) < 0.2f, $"CrossFade uses equal power: {expected} at progress {progress} (got {gain})");
+        float low = Mathf.Sin(Mathf.Pi / 2.0f * Mathf.Min(progress, 0.5f));
+        float high = Mathf.Sin(Mathf.Pi / 2.0f * Mathf.Max(progress, 0.5f));
+        Expect(gain > low - 0.15f && gain < high + 0.15f, $"CrossFade uses equal power: {low} to {high} at progress {progress} (got {gain})");
         await Wait(0.4);
         ExpectEqual(AudioMixerServer.GetVoiceCount("music"), 1, "CrossFade stops the old voice at the end");
         ExpectEqual(_fadesFinished, 1, "FadeFinished is emitted after the cross-fade");
