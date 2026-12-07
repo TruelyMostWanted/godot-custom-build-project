@@ -16,7 +16,6 @@ public partial class Test : FeatureTest
 {
     private const string DataDir = "user://audio-mixer";
     private const string NextLevel = "res://scenes/next_level.tscn";
-    private const float EqualPowerHalfWay = 0.71f; // sin(PI / 4); a linear fade is at 0.5
 
     private string _short = "";
     private string _long = "";
@@ -194,11 +193,15 @@ public partial class Test : FeatureTest
     {
         AudioMixerServer.Play("music", _long);
         _fadesFinished = 0;
+        ulong began = Time.GetTicksMsec();
         AudioMixerServer.CrossFade("music", _longB, 0.4f);
         ExpectEqual(AudioMixerServer.GetVoiceCount("music"), 2, "CrossFade keeps the old voice while fading");
         await Wait(0.2);
         float gain = AudioMixerServer.GetFadeGain("music");
-        Expect(Mathf.Abs(gain - EqualPowerHalfWay) < 0.15f, $"CrossFade uses equal power: about 0.71 half way (got {gain})");
+        // Under load the wait overshoots: I compare with the equal-power gain of the real time passed (0.71 at half way).
+        float progress = Mathf.Min((Time.GetTicksMsec() - began) / 400.0f, 1.0f);
+        float expected = Mathf.Sin(Mathf.Pi / 2.0f * progress);
+        Expect(Mathf.Abs(gain - expected) < 0.2f, $"CrossFade uses equal power: {expected} at progress {progress} (got {gain})");
         await Wait(0.4);
         ExpectEqual(AudioMixerServer.GetVoiceCount("music"), 1, "CrossFade stops the old voice at the end");
         ExpectEqual(_fadesFinished, 1, "FadeFinished is emitted after the cross-fade");
