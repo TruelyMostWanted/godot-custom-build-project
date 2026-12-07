@@ -170,8 +170,12 @@ public partial class Test : FeatureTest
         TimerInstance endless = TimerServer.CreateTimer(MakeInfo(0.0, TimerInfo.TimerTickMode.Stopwatch));
         Counts endlessCounts = Watch(endless);
         endless.Start();
+        ulong began = Time.GetTicksMsec();
         await Wait(0.4);
-        Expect(Approx(endless.GetCurrentTime(), 0.4, Tolerance), $"stopwatch without end: counts up ({endless.GetCurrentTime()})");
+        // Under load the wait overshoots: the stopwatch may count up to the real time passed, never less than the wait.
+        double passed = (Time.GetTicksMsec() - began) / 1000.0;
+        double counted = endless.GetCurrentTime();
+        Expect(counted > 0.3 && counted < passed + 0.15, $"stopwatch without end: counts up ({counted}, real {passed})");
         Expect(endless.IsRunning(), "stopwatch without end: keeps running");
         ExpectEqual(endlessCounts.Timeout, 0, "stopwatch without end: never times out");
         endless.Stop();

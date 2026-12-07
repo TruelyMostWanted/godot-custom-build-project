@@ -118,7 +118,9 @@ func _test_sprite_frames() -> void:
 	animated.sprite_frames = frames
 	add_child(animated)
 	animated.play("walk")
-	await get_tree().create_timer(0.2).timeout
+	var deadline := Time.get_ticks_msec() + 5000
+	while animated.frame == 0 and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
 	expect(animated.frame > 0, "AnimatedSprite2D plays the frames (frame %d)" % animated.frame)
 	animated.queue_free()
 

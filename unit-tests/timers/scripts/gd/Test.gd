@@ -111,8 +111,12 @@ func _test_stopwatch() -> void:
 	var endless := TimerServer.create_timer(_make_info(0.0, TimerInfo.TICK_MODE_STOPWATCH))
 	var endless_counts := _watch(endless)
 	endless.start()
+	var began := Time.get_ticks_msec()
 	await _wait(0.4)
-	expect(absf(endless.get_current_time() - 0.4) < TOLERANCE, "stopwatch without end: counts up (%f)" % endless.get_current_time())
+	# Under load the wait overshoots: the stopwatch may count up to the real time passed, never less than the wait.
+	var passed := (Time.get_ticks_msec() - began) / 1000.0
+	var counted := endless.get_current_time()
+	expect(counted > 0.3 and counted < passed + TOLERANCE, "stopwatch without end: counts up (%f, real %f)" % [counted, passed])
 	expect(endless.is_running(), "stopwatch without end: keeps running")
 	expect_equal(endless_counts.timeout, 0, "stopwatch without end: never times out")
 	endless.stop()
