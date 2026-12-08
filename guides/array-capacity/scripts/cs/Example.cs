@@ -12,7 +12,7 @@ public partial class Example : Node
         var items = Array.WithCapacity(1000);
         GD.Print($"Untyped capacity: {items.Capacity}");
         // Create a typed Array of int with capacity reserved.
-        var numbers = Array<int>.WithCapacity(1000);
+        var numbers = Array.WithCapacity<int>(1000);
         // Reserve before a fill loop, so the appends do not grow the array.
         var filled = new Array();
         filled.Reserve(1000);
