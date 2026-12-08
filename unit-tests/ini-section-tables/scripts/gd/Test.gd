@@ -3,6 +3,8 @@ extends FeatureTest
 ## Same tests as scripts/cs/Test.cs.
 
 const ROOT := "user://ini-section-tables/gd/"
+const MASTER := "[Audiobus.Master]\n; master volume\nvolume_db = 0.0\nmuted=false\n; end of master\n\n"
+const COMMENTED := "; audio settings\n" + MASTER + "; the music bus\n[Audiobus.Music]\nvolume_db=-6.0\n; music is loud\nmuted=true\n\n; the window\n[Window]\n; size\nwidth=1280\n"
 const AUDIO := "; audio\n[Audiobus.Master]\nvolume_db=0.0\n\n[Audiobus.Music]\nvolume_db=-6.0\nmuted=true\n\n; the window\n[Window]\nwidth=1280\n"
 
 
@@ -13,6 +15,7 @@ func _run_tests() -> void:
 	_test_one_section()
 	_test_list()
 	_test_write_one_table()
+	_test_save_keeps_comments()
 	DirAccess.remove_absolute(ROOT + "audio.ini")
 	DirAccess.remove_absolute(ROOT + "items.ini")
 
@@ -86,3 +89,28 @@ func _test_write_one_table() -> void:
 	again.table_name = &"Audiobus"
 	again.load(path)
 	expect_equal(again.get_value("Master", &"volume_db"), -3.0, "the written value reads back")
+
+
+func _test_save_keeps_comments() -> void:
+	var path := ROOT + "audio.ini"
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string(COMMENTED)
+	file.close()
+	var buses := DataTable.new()
+	buses.table_name = &"Audiobus"
+	buses.load(path)
+	expect_equal(buses.save(path), OK, "save() without a change")
+	expect_equal(FileAccess.get_file_as_string(path), COMMENTED, "an unchanged table keeps the file byte for byte")
+	buses.set_cell(1, buses.find_column(&"volume_db"), -3.0)
+	buses.set_cell(1, buses.find_column(&"muted"), false)
+	buses.save(path)
+	var expected := COMMENTED.replace("volume_db=-6.0", "volume_db=-3.0").replace("muted=true", "muted=false")
+	expect_equal(FileAccess.get_file_as_string(path), expected, "changed values change their lines only, the comments inside the table stay")
+	buses.add_row({"Key": "Sfx", "volume_db": -1.0})
+	buses.save(path)
+	expected = expected.replace("muted=false\n\n; the window", "muted=false\n\n[Audiobus.Sfx]\nvolume_db=-1.0\n\n; the window")
+	expect_equal(FileAccess.get_file_as_string(path), expected, "a new row adds its section only")
+	buses.remove_rows(0)
+	buses.save(path)
+	expected = expected.replace(MASTER, "")
+	expect_equal(FileAccess.get_file_as_string(path), expected, "a removed row takes its section, the other comments stay")

@@ -8,6 +8,8 @@ namespace TruelyInteractive.IniSectionTables;
 public partial class Test : FeatureTest
 {
     private const string Root = "user://ini-section-tables/cs/";
+    private const string Master = "[Audiobus.Master]\n; master volume\nvolume_db = 0.0\nmuted=false\n; end of master\n\n";
+    private const string Commented = "; audio settings\n" + Master + "; the music bus\n[Audiobus.Music]\nvolume_db=-6.0\n; music is loud\nmuted=true\n\n; the window\n[Window]\n; size\nwidth=1280\n";
     private const string Audio = "; audio\n[Audiobus.Master]\nvolume_db=0.0\n\n[Audiobus.Music]\nvolume_db=-6.0\nmuted=true\n\n; the window\n[Window]\nwidth=1280\n";
 
     protected override Task RunTests()
@@ -18,6 +20,7 @@ public partial class Test : FeatureTest
         TestOneSection();
         TestList();
         TestWriteOneTable();
+        TestSaveKeepsComments();
         DirAccess.RemoveAbsolute(Root + "audio.ini");
         DirAccess.RemoveAbsolute(Root + "items.ini");
         return Task.CompletedTask;
@@ -101,5 +104,32 @@ public partial class Test : FeatureTest
         again.TableName = "Audiobus";
         again.Load(path);
         ExpectEqual(again.GetValue("Master", "volume_db").AsDouble(), -3.0, "the written value reads back");
+    }
+
+    private void TestSaveKeepsComments()
+    {
+        string path = Root + "audio.ini";
+        using (var file = FileAccess.Open(path, FileAccess.ModeFlags.Write))
+        {
+            file.StoreString(Commented);
+        }
+        var buses = new DataTable();
+        buses.TableName = "Audiobus";
+        buses.Load(path);
+        ExpectEqual(buses.Save(path), Error.Ok, "Save() without a change");
+        ExpectEqual(FileAccess.GetFileAsString(path), Commented, "an unchanged table keeps the file byte for byte");
+        buses.SetCell(1, buses.FindColumn("volume_db"), -3.0);
+        buses.SetCell(1, buses.FindColumn("muted"), false);
+        buses.Save(path);
+        string expected = Commented.Replace("volume_db=-6.0", "volume_db=-3.0").Replace("muted=true", "muted=false");
+        ExpectEqual(FileAccess.GetFileAsString(path), expected, "changed values change their lines only, the comments inside the table stay");
+        buses.AddRow(new Godot.Collections.Dictionary { { "Key", "Sfx" }, { "volume_db", -1.0 } });
+        buses.Save(path);
+        expected = expected.Replace("muted=false\n\n; the window", "muted=false\n\n[Audiobus.Sfx]\nvolume_db=-1.0\n\n; the window");
+        ExpectEqual(FileAccess.GetFileAsString(path), expected, "a new row adds its section only");
+        buses.RemoveRows(0);
+        buses.Save(path);
+        expected = expected.Replace(Master, "");
+        ExpectEqual(FileAccess.GetFileAsString(path), expected, "a removed row takes its section, the other comments stay");
     }
 }
