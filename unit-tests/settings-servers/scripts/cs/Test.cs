@@ -335,16 +335,28 @@ public partial class Test : FeatureTest
         domain.SetValue("Quality", 2);
         ExpectEqual(domain.ApplyWithConfirmation(0.2), Error.Ok, "ApplyWithConfirmation");
         Expect(domain.IsConfirmationPending(), "a confirmation is pending");
-        Expect(domain.GetConfirmationTimeLeft() > 0.0, "GetConfirmationTimeLeft counts down");
         ExpectEqual(Events(), "confirmation_requested 0.2", "ConfirmationRequested carries the time");
         ExpectEqual(domain.GetAppliedValue("Quality").AsInt32(), 2, "the new value is applied while waiting");
-        await ToSignal(GetTree().CreateTimer(0.6), SceneTreeTimer.SignalName.Timeout);
+        // The deadline is real time and the domain checks it once per frame: wait for the state, at most 5 seconds.
+        ulong waited = Time.GetTicksMsec();
+        while (domain.IsConfirmationPending() && Time.GetTicksMsec() - waited < 5000)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
         Expect(!domain.IsConfirmationPending(), "the confirmation timed out");
         ExpectEqual(domain.GetValue("Quality").AsInt32(), DefaultQuality, "without ConfirmChanges the old value comes back");
         ExpectEqual(_events.Last(), "confirmation_finished False", "a timeout emits ConfirmationFinished(false)");
         ExpectEqual(domain.GetConfirmationTimeLeft(), 0.0, "no time left without a confirmation");
         domain.SetValue("Quality", 0);
         domain.ApplyWithConfirmation(5.0);
+        double left = domain.GetConfirmationTimeLeft();
+        ulong asked = Time.GetTicksMsec();
+        while (Time.GetTicksMsec() - asked < 20)
+        {
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        }
+        double later = domain.GetConfirmationTimeLeft();
+        Expect(later > 0.0 && later < left, $"GetConfirmationTimeLeft counts down ({left}, then {later})");
         domain.ConfirmChanges();
         ExpectEqual(domain.GetAppliedValue("Quality").AsInt32(), 0, "ConfirmChanges keeps the new value");
         ExpectEqual(_events.Last(), "confirmation_finished True", "ConfirmChanges emits ConfirmationFinished(true)");
