@@ -184,18 +184,26 @@ func _test_queue_modes() -> void:
 func _test_fades() -> void:
 	AudioMixerServer.play(&"music", _long)
 	_fades_finished = 0
-	var began := Time.get_ticks_msec()
+	# The mixer advances fades in AudioServer.update(), after the process step of each frame, by the real time since
+	# its previous update. Ticks taken at process_frame fall between two updates, so they bound the fade's elapsed
+	# time even when a frame stalls under load.
+	await get_tree().process_frame
+	var before_start := Time.get_ticks_usec()
+	await get_tree().process_frame
+	var start := Time.get_ticks_usec()
 	AudioMixerServer.cross_fade(&"music", _long_b, 0.4)
 	expect_equal(AudioMixerServer.get_voice_count(&"music"), 2, "cross_fade keeps the old voice while fading")
-	await _wait(0.2)
+	var previous := start
+	var now := start
+	while now - start < 200000:
+		await get_tree().process_frame
+		previous = now
+		now = Time.get_ticks_usec()
 	var gain: float = AudioMixerServer.get_fade_gain(&"music")
-	# Under load the wait and the fade drift apart: the gain may be anywhere between the equal-power gains of the
-	# planned half way (0.71) and of the real time passed.
-	var progress := minf((Time.get_ticks_msec() - began) / 400.0, 1.0)
-	var low := sin(PI / 2.0 * minf(progress, 0.5))
-	var high := sin(PI / 2.0 * maxf(progress, 0.5))
-	expect(gain > low - 0.15 and gain < high + 0.15, "cross_fade uses equal power: %f to %f at progress %f (got %f)" % [low, high, progress, gain])
-	await _wait(0.4)
+	var low := sin(PI / 2.0 * minf((previous - start) / 400000.0, 1.0))
+	var high := sin(PI / 2.0 * minf((now - before_start) / 400000.0, 1.0))
+	expect(gain > low - 0.01 and gain < high + 0.01, "cross_fade uses equal power: %f to %f (got %f)" % [low, high, gain])
+	await _wait_for_fade_end()
 	expect_equal(AudioMixerServer.get_voice_count(&"music"), 1, "cross_fade stops the old voice at the end")
 	expect_equal(_fades_finished, 1, "fade_finished is emitted after the cross-fade")
 	AudioMixerServer.fade_out(&"music", 0.3)
@@ -336,6 +344,13 @@ func _post(event: DisplayServer.TTSUtteranceEvent, id: int) -> void:
 
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
+
+
+func _wait_for_fade_end() -> void:
+	for i: int in 100: # at most 5 seconds
+		if not AudioMixerServer.is_fading(&"music"):
+			return
+		await _wait(0.05)
 
 
 func _frames(count: int) -> void:

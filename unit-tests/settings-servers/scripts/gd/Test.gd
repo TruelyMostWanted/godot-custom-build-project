@@ -295,16 +295,24 @@ func _test_confirmation() -> void:
 	domain.set_value(&"quality", 2)
 	expect_equal(domain.apply_with_confirmation(0.2), OK, "apply_with_confirmation")
 	expect(domain.is_confirmation_pending(), "a confirmation is pending")
-	expect(domain.get_confirmation_time_left() > 0.0, "get_confirmation_time_left counts down")
 	expect_equal(_events, [["confirmation_requested", 0.2]], "confirmation_requested carries the time")
 	expect_equal(domain.get_applied_value(&"quality"), 2, "the new value is applied while waiting")
-	await get_tree().create_timer(0.6).timeout
+	# The deadline is real time and the domain checks it once per frame: wait for the state, at most 5 seconds.
+	var waited := Time.get_ticks_msec()
+	while domain.is_confirmation_pending() and Time.get_ticks_msec() - waited < 5000:
+		await get_tree().process_frame
 	expect(not domain.is_confirmation_pending(), "the confirmation timed out")
 	expect_equal(domain.get_value(&"quality"), DEFAULT_QUALITY, "without confirm_changes the old value comes back")
 	expect_equal(_events.back(), ["confirmation_finished", false], "a timeout emits confirmation_finished(false)")
 	expect_equal(domain.get_confirmation_time_left(), 0.0, "no time left without a confirmation")
 	domain.set_value(&"quality", 0)
 	domain.apply_with_confirmation(5.0)
+	var left := domain.get_confirmation_time_left()
+	var asked := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - asked < 20:
+		await get_tree().process_frame
+	var later := domain.get_confirmation_time_left()
+	expect(later > 0.0 and later < left, "get_confirmation_time_left counts down (%f, then %f)" % [left, later])
 	domain.confirm_changes()
 	expect_equal(domain.get_applied_value(&"quality"), 0, "confirm_changes keeps the new value")
 	expect_equal(_events.back(), ["confirmation_finished", true], "confirm_changes emits confirmation_finished(true)")
