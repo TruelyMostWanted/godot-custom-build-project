@@ -31,6 +31,9 @@ public partial class Example : Node
         var copy = Ini.Deserialize(text, "IniItem");
         GD.Print(loaded.Get("name"), " ", copy.Get("name"));
         GD.Print(text);
+
+        // Tables of an INI file
+        ReadTables();
         GetTree().Quit();
     }
 
@@ -47,5 +50,18 @@ public partial class Example : Node
         settings.ValueStyle = Ini.ValueSyntax.Plain;
         settings.Save("user://settings.ini");
         GD.Print(FileAccess.GetFileAsString("user://settings.ini"));
+    }
+
+    private static void ReadTables()
+    {
+        using (var file = FileAccess.Open("user://audio.ini", FileAccess.ModeFlags.Write))
+        {
+            file.StoreString("[Audiobus.Master]\nvolume_db=0.0\n\n[Audiobus.Music]\nvolume_db=-6.0\n\n[Window]\nwidth=1280\n");
+        }
+        GD.Print(DataTable.GetFileTableNames("user://audio.ini"));
+        var buses = new DataTable();
+        buses.TableName = "Audiobus";
+        buses.Load("user://audio.ini");
+        GD.Print(buses.GetValue("Music", "volume_db"));
     }
 }

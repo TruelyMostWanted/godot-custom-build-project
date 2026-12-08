@@ -27,6 +27,9 @@ func _ready() -> void:
 	var copy := INI.deserialize(text, &"IniItem") as IniItem
 	print(loaded.name, " ", copy.name)
 	print(text)
+
+	# Tables of an INI file
+	_read_tables()
 	get_tree().quit()
 
 
@@ -42,3 +45,14 @@ func _apply_settings() -> void:
 	settings.value_style = INI.VALUE_SYNTAX_PLAIN
 	settings.save("user://settings.ini")
 	print(FileAccess.get_file_as_string("user://settings.ini"))
+
+
+func _read_tables() -> void:
+	var file := FileAccess.open("user://audio.ini", FileAccess.WRITE)
+	file.store_string("[Audiobus.Master]\nvolume_db=0.0\n\n[Audiobus.Music]\nvolume_db=-6.0\n\n[Window]\nwidth=1280\n")
+	file.close()
+	print(DataTable.get_file_table_names("user://audio.ini"))
+	var buses := DataTable.new()
+	buses.table_name = &"Audiobus"
+	buses.load("user://audio.ini")
+	print(buses.get_value("Music", &"volume_db"))
