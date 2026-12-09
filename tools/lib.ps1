@@ -29,13 +29,13 @@ function Get-FeatureIssues([string]$ProjectDir) {
 }
 
 function Get-UnitTestProjects {
-    $root = Join-Path $script:RepoRoot 'unit-tests'
+    $root = Join-Path $script:RepoRoot 'unit-test-projects'
     if (-not (Test-Path $root)) { return @() }
     return @(Get-ChildItem -Path $root -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'feature.cfg') })
 }
 
 function Get-GuideFolders {
-    $root = Join-Path $script:RepoRoot 'guides'
+    $root = Join-Path $script:RepoRoot 'minimal-test-projects'
     if (-not (Test-Path $root)) { return @() }
     return @(Get-ChildItem -Path $root -Directory | Where-Object { Test-Path (Join-Path $_.FullName 'scenes') })
 }

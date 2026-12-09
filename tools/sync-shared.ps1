@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-    Copies shared/checks (the source of FeatureTest) to addons/truely_checks of every unit-test project.
+    Copies tools/shared/checks (the source of FeatureTest) to addons/truely_checks of every unit-test project.
 .DESCRIPTION
     Every project owns a copy, so it opens alone and needs no symlink. run-checks.ps1 fails when a copy differs
-    from the source (hash over paths and contents). Change shared/checks, then run this script.
+    from the source (hash over paths and contents). Change tools/shared/checks, then run this script.
 .EXAMPLE
     ./tools/sync-shared.ps1
 .EXAMPLE
@@ -15,7 +15,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'lib.ps1')
-$source = Join-Path $script:RepoRoot 'shared/checks'
+$source = Join-Path $script:RepoRoot 'tools/shared/checks'
 $sourceHash = Get-TreeHash $source
 $drift = 0
 foreach ($project in Get-UnitTestProjects) {
@@ -23,7 +23,7 @@ foreach ($project in Get-UnitTestProjects) {
     $same = (Test-Path $copy) -and ((Get-TreeHash $copy) -eq $sourceHash)
     if ($same) { continue }
     if ($Check) {
-        Write-Host "DRIFT $($project.Name): addons/truely_checks differs from shared/checks" -ForegroundColor Red
+        Write-Host "DRIFT $($project.Name): addons/truely_checks differs from tools/shared/checks" -ForegroundColor Red
         $drift++
         continue
     }
