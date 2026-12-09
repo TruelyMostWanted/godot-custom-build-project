@@ -34,6 +34,11 @@ func _ready() -> void:
 	# Voices: FlowGraphPlayer.voice_player voices waiting lines by itself
 	player.voice_player = ^"Voice"
 
+	# Subtitle file per line: a text-only file with several speakers, timed and spoken per segment
+	line.subtitle_path = "res://dialogue/shop_intro.srt"
+	player.subtitle_player = ^"Subtitles"
+	print("Subtitle file: ", line.subtitle_path)
+
 	# Choices and options
 	var buy := DialogueOption.new()
 	buy.port = &"buy"
