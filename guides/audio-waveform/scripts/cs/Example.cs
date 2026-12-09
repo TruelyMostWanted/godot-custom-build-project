@@ -32,6 +32,19 @@ public partial class Example : Node
         }
         GD.Print("Length: ", data.GetLength(), " s, loudest peak: ", data.GetMax(0.0f, data.GetLength()));
 
+        // Showing the waveform as a texture.
+        var texture = new AudioWaveformTexture();
+        texture.Stream = music.Stream;
+        texture.Width = 256;
+        texture.Height = 64;
+        texture.Mode = AudioWaveformTexture.DrawMode.Volume;
+        texture.Color = Colors.Orange;
+        var icon = new TextureRect();
+        icon.Texture = texture;
+        AddChild(icon);
+        await ToSignal(texture, Resource.SignalName.Changed);
+        GD.Print("Texture ready: ", texture.GetSize());
+
         GetTree().Quit();
     }
 }

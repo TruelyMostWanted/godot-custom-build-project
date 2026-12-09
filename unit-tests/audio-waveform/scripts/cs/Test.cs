@@ -5,7 +5,7 @@ using TruelyInteractive.Checks;
 
 namespace TruelyInteractive.AudioWaveform;
 
-/// <summary>Full API test of the Audio Waveform (AudioWaveform, AudioWaveformData). Same tests as scripts/gd/Test.gd.</summary>
+/// <summary>Full API test of the Audio Waveform (AudioWaveform, AudioWaveformData, AudioWaveformTexture). Same tests as scripts/gd/Test.gd.</summary>
 public partial class Test : FeatureTest
 {
     private readonly List<double> _clicked = new();
@@ -15,6 +15,7 @@ public partial class Test : FeatureTest
         await TestData();
         TestControl();
         TestEmptyState();
+        await TestTexture();
     }
 
     // Mono PCM16 at the mix rate: the first half is silent, the second half a constant 0.5.
@@ -109,6 +110,57 @@ public partial class Test : FeatureTest
         GetViewport().PushInput(click);
         Expect(_clicked.Count == 0, "a stream without a length gives no click and no error");
         waveform.QueueFree();
+    }
+
+    // 100 x 101 px, red on black, over the 1 s stream: silence first, then a constant 0.5.
+    private async Task TestTexture()
+    {
+        var texture = new AudioWaveformTexture();
+        texture.Stream = MakeStream(1.0f);
+        texture.Width = 100;
+        texture.Height = 101;
+        texture.Color = Colors.Red;
+        texture.BackgroundColor = Colors.Black;
+        ExpectEqual(texture.GetSize(), new Vector2(100, 101), "the size is width x height");
+        Expect(texture.GetImage() == null, "no image until the peaks are ready");
+        await ToSignal(texture, Resource.SignalName.Changed);
+        Image image = texture.GetImage();
+        ExpectEqual(image.GetSize(), new Vector2I(100, 101), "the image has the size of the texture");
+        ExpectEqual(image.GetPixel(10, 50), Colors.Red, "silence draws the centre line");
+        ExpectEqual(image.GetPixel(90, 25), Colors.Red, "0.5 draws the row at 0.5");
+        ExpectEqual(image.GetPixel(90, 50), Colors.Black, "0.5 does not draw the centre line");
+
+        texture.Mode = AudioWaveformTexture.DrawMode.Volume;
+        ExpectEqual(texture.Mode, AudioWaveformTexture.DrawMode.Volume, "mode is stored");
+        await ToSignal(texture, Resource.SignalName.Changed);
+        ExpectEqual(texture.GetImage().GetPixel(90, 75), Colors.Red, "volume fills up to the RMS");
+        ExpectEqual(texture.GetImage().GetPixel(90, 25), Colors.Black, "volume is empty above the RMS");
+
+        texture.Mode = AudioWaveformTexture.DrawMode.Waveform;
+        texture.BeginTime = 0.5f;
+        texture.EndTime = 1.0f;
+        ExpectEqual(texture.BeginTime, 0.5f, "begin_time is stored");
+        ExpectEqual(texture.EndTime, 1.0f, "end_time is stored");
+        await ToSignal(texture, Resource.SignalName.Changed);
+        ExpectEqual(texture.GetImage().GetPixel(10, 25), Colors.Red, "begin_time and end_time show the loud half only");
+
+        texture.BeginTime = 0.0f;
+        texture.EndTime = 0.0f;
+        texture.Channels = AudioWaveformTexture.ChannelLayout.Separate;
+        ExpectEqual(texture.Channels, AudioWaveformTexture.ChannelLayout.Separate, "channels is stored");
+        await ToSignal(texture, Resource.SignalName.Changed);
+        ExpectEqual(texture.GetImage().GetPixel(10, 25), Colors.Red, "the left band has its centre line");
+        ExpectEqual(texture.GetImage().GetPixel(10, 75), Colors.Red, "the right band has its centre line");
+        ExpectEqual(texture.GetImage().GetPixel(10, 50), Colors.Black, "the bands are apart");
+
+        var empty = new AudioWaveformTexture();
+        empty.Width = 8;
+        empty.Height = 9;
+        empty.BackgroundColor = Colors.Blue;
+        empty.Mode = AudioWaveformTexture.DrawMode.Volume;
+        empty.Stream = new AudioStreamGenerator();
+        await ToSignal(empty, Resource.SignalName.Changed);
+        ExpectEqual(empty.GetImage().GetPixel(4, 4), Colors.Blue, "a stream without a length draws the background only");
     }
 
     private void OnPositionClicked(double time)

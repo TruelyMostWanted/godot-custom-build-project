@@ -27,4 +27,17 @@ func _ready() -> void:
 		await data.generated
 	print("Length: ", data.get_length(), " s, loudest peak: ", data.get_max(0.0, data.get_length()))
 
+	# Showing the waveform as a texture.
+	var texture := AudioWaveformTexture.new()
+	texture.stream = music.stream
+	texture.width = 256
+	texture.height = 64
+	texture.mode = AudioWaveformTexture.MODE_VOLUME
+	texture.color = Color.ORANGE
+	var icon := TextureRect.new()
+	icon.texture = texture
+	add_child(icon)
+	await texture.changed
+	print("Texture ready: ", texture.get_size())
+
 	get_tree().quit()

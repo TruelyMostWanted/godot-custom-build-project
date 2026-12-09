@@ -1,5 +1,5 @@
 extends FeatureTest
-## Full API test of the Audio Waveform (AudioWaveform, AudioWaveformData): peaks, source rule, time window, click, empty state. Same tests as scripts/cs/Test.cs.
+## Full API test of the Audio Waveform (AudioWaveform, AudioWaveformData, AudioWaveformTexture): peaks, source rule, time window, click, empty state. Same tests as scripts/cs/Test.cs.
 
 var _clicked: Array[float] = []
 
@@ -12,6 +12,7 @@ func _run_tests() -> void:
 	await _test_data()
 	_test_control()
 	_test_empty_state()
+	await _test_texture()
 
 
 # Mono PCM16 at the mix rate: the first half is silent, the second half a constant 0.5.
@@ -99,3 +100,53 @@ func _test_empty_state() -> void:
 	get_viewport().push_input(click)
 	expect(_clicked.is_empty(), "a stream without a length gives no click and no error")
 	waveform.queue_free()
+
+
+# 100 x 101 px, red on black, over the 1 s stream: silence first, then a constant 0.5.
+func _test_texture() -> void:
+	var texture := AudioWaveformTexture.new()
+	texture.stream = _make_stream(1.0)
+	texture.width = 100
+	texture.height = 101
+	texture.color = Color.RED
+	texture.background_color = Color.BLACK
+	expect_equal(texture.get_size(), Vector2(100, 101), "the size is width x height")
+	expect(texture.get_image() == null, "no image until the peaks are ready")
+	await texture.changed
+	var image := texture.get_image()
+	expect_equal(image.get_size(), Vector2i(100, 101), "the image has the size of the texture")
+	expect_equal(image.get_pixel(10, 50), Color.RED, "silence draws the centre line")
+	expect_equal(image.get_pixel(90, 25), Color.RED, "0.5 draws the row at 0.5")
+	expect_equal(image.get_pixel(90, 50), Color.BLACK, "0.5 does not draw the centre line")
+
+	texture.mode = AudioWaveformTexture.MODE_VOLUME
+	expect_equal(texture.mode, AudioWaveformTexture.MODE_VOLUME, "mode is stored")
+	await texture.changed
+	expect_equal(texture.get_image().get_pixel(90, 75), Color.RED, "volume fills up to the RMS")
+	expect_equal(texture.get_image().get_pixel(90, 25), Color.BLACK, "volume is empty above the RMS")
+
+	texture.mode = AudioWaveformTexture.MODE_WAVEFORM
+	texture.begin_time = 0.5
+	texture.end_time = 1.0
+	expect_equal(texture.begin_time, 0.5, "begin_time is stored")
+	expect_equal(texture.end_time, 1.0, "end_time is stored")
+	await texture.changed
+	expect_equal(texture.get_image().get_pixel(10, 25), Color.RED, "begin_time and end_time show the loud half only")
+
+	texture.begin_time = 0.0
+	texture.end_time = 0.0
+	texture.channels = AudioWaveformTexture.CHANNELS_SEPARATE
+	expect_equal(texture.channels, AudioWaveformTexture.CHANNELS_SEPARATE, "channels is stored")
+	await texture.changed
+	expect_equal(texture.get_image().get_pixel(10, 25), Color.RED, "the left band has its centre line")
+	expect_equal(texture.get_image().get_pixel(10, 75), Color.RED, "the right band has its centre line")
+	expect_equal(texture.get_image().get_pixel(10, 50), Color.BLACK, "the bands are apart")
+
+	var empty := AudioWaveformTexture.new()
+	empty.width = 8
+	empty.height = 9
+	empty.background_color = Color.BLUE
+	empty.mode = AudioWaveformTexture.MODE_VOLUME
+	empty.stream = AudioStreamGenerator.new()
+	await empty.changed
+	expect_equal(empty.get_image().get_pixel(4, 4), Color.BLUE, "a stream without a length draws the background only")
