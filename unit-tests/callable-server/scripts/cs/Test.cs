@@ -142,7 +142,9 @@ public partial class Test : FeatureTest
 
     private void TestProjectSetting()
     {
-        Expect(ProjectSettings.HasSetting("application/callable_server/names"), "declared names setting exists");
+        Expect(ProjectSettings.HasSetting("application/callable_server/declared_call_names"), "declared names setting exists");
+        ExpectEqual(((string[])ProjectSettings.GetSetting("application/callable_server/declared_call_names")).Length, 0, "no call name is declared by default");
+        Expect(!ProjectSettings.HasSetting("application/callable_server/names"), "the old key is moved at load");
     }
 
     private void TestExpectedErrors()

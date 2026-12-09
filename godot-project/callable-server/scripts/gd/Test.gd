@@ -140,7 +140,9 @@ func _test_callable_button() -> void:
 
 
 func _test_project_setting() -> void:
-	expect(ProjectSettings.has_setting("application/callable_server/names"), "declared names setting exists")
+	expect(ProjectSettings.has_setting("application/callable_server/declared_call_names"), "declared names setting exists")
+	expect_equal(ProjectSettings.get_setting("application/callable_server/declared_call_names"), PackedStringArray(), "no call name is declared by default")
+	expect(not ProjectSettings.has_setting("application/callable_server/names"), "the old key is moved at load")
 
 
 func _test_expected_errors() -> void:
