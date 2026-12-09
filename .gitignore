@@ -22,11 +22,7 @@ obj/
 *.user
 *.DotSettings.user
 
-# Exports (only the folder is versioned)
-godot-exports/*
-!godot-exports/.gitkeep
-
 # Test translations of the language settings checks (binary, made from .tres in a clean project)
-!unit-tests/language-settings/resources/*.translation
-!guides/language-settings/resources/*.translation
-!unit-tests/locale-channels/resources/*.translation
+!unit-test-projects/language-settings/resources/*.translation
+!minimal-test-projects/language-settings/resources/*.translation
+!unit-test-projects/locale-channels/resources/*.translation
