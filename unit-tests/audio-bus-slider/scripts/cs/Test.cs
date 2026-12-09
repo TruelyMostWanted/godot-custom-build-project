@@ -18,14 +18,14 @@ public partial class Test : FeatureTest
         TestOutsideChange();
         TestUnknownBus();
         TestMute();
-        AudioServer.RemoveBus(AudioServer.BusCount - 1);
-        // The test bus leaves no stored record behind for the next run.
+        // The test bus leaves no stored record behind; removed first, so the layout change warns about no missing bus.
         int record = AudioBusSettingsServer.Singleton.FindRecord("SliderMusic");
         if (record >= 0)
         {
             AudioBusSettingsServer.Singleton.RemoveRecord(record);
             AudioBusSettingsServer.Singleton.Save();
         }
+        AudioServer.RemoveBus(AudioServer.BusCount - 1);
         return Task.CompletedTask;
     }
 
