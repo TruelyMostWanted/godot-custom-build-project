@@ -380,6 +380,20 @@ func _test_data_table() -> void:
 	expect_equal(first.display_name, "Slayer", "the other cells are applied")
 	expect_equal(first.conditions.size(), 2, "the old conditions stay")
 	expect_equal(first.conditions[0].statistic, &"kills", "the old condition is unchanged")
+	table.set_cell(0, conditions, "kills > 3")
+	var count: int = achievements.entries.size()
+	table.add_row()
+	table.add_row()
+	expect_equal(achievements.set_from_data_table(table), OK, "empty new rows are accepted")
+	expect_equal(achievements.entries.size(), count, "empty new rows are skipped")
+	table.add_row({ "id": "fresh", "conditions": "kills >>> 1" })
+	expect_equal(achievements.set_from_data_table(table), ERR_PARSE_ERROR, "a new achievement with a bad condition is reported")
+	expect_equal(achievements.entries.size(), count, "a new achievement with a bad condition is not added")
+	table.set_cell(table.get_row_count() - 1, conditions, "")
+	expect_equal(achievements.set_from_data_table(table), OK, "a row with only an id is accepted")
+	var fresh: Achievement = achievements.entries[count]
+	expect_equal(fresh.display_name, "", "an empty cell is an empty text")
+	expect_equal(fresh.category, "", "an empty category is an empty text")
 
 
 func _test_project_settings() -> void:

@@ -411,6 +411,20 @@ public partial class Test : FeatureTest
         ExpectEqual(first.DisplayName, "Slayer", "the other cells are applied");
         ExpectEqual(first.Conditions.Count, 2, "the old conditions stay");
         ExpectEqual((string)first.Conditions[0].Statistic, "kills", "the old condition is unchanged");
+        table.SetCell(0, conditions, "kills > 3");
+        int count = achievements.Entries.Count;
+        table.AddRow();
+        table.AddRow();
+        ExpectEqual(achievements.SetFromDataTable(table), Error.Ok, "empty new rows are accepted");
+        ExpectEqual(achievements.Entries.Count, count, "empty new rows are skipped");
+        table.AddRow(new Godot.Collections.Dictionary { { "id", "fresh" }, { "conditions", "kills >>> 1" } });
+        ExpectEqual(achievements.SetFromDataTable(table), Error.ParseError, "a new achievement with a bad condition is reported");
+        ExpectEqual(achievements.Entries.Count, count, "a new achievement with a bad condition is not added");
+        table.SetCell(table.GetRowCount() - 1, conditions, "");
+        ExpectEqual(achievements.SetFromDataTable(table), Error.Ok, "a row with only an id is accepted");
+        Achievement fresh = achievements.Entries[count];
+        ExpectEqual(fresh.DisplayName, "", "an empty cell is an empty text");
+        ExpectEqual(fresh.Category, "", "an empty category is an empty text");
     }
 
     private void TestProjectSettings()
