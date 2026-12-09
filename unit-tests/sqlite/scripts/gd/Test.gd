@@ -30,6 +30,7 @@ func _run_tests() -> void:
 	_test_shipped_database()
 	_test_schema()
 	_test_resource_file()
+	_test_save_formats()
 	_remove_db()
 
 
@@ -248,3 +249,24 @@ func _test_resource_file() -> void:
 	loaded.close()
 	var empty := SQLiteDatabase.new()
 	expect_equal(empty.open(), ERR_INVALID_PARAMETER, "open without a path needs a loaded file")
+
+
+func _test_save_formats() -> void:
+	var database := SQLiteDatabase.new()
+	var extensions := ResourceSaver.get_recognized_extensions(database)
+	expect(extensions.has("db"), "the save dialog offers .db")
+	expect(extensions.has("sqlite"), "the save dialog offers .sqlite")
+	expect(extensions.has("sqlite3"), "the save dialog offers .sqlite3")
+	expect(not extensions.has("tres"), "the save dialog does not offer .tres")
+	expect(not extensions.has("res"), "the save dialog does not offer .res")
+	var tres_path := "user://sqlite_save_format.tres"
+	expect(ResourceSaver.save(database, tres_path) != OK, "saving as .tres is refused")
+	expect(not FileAccess.file_exists(tres_path), "no .tres file is written")
+	var new_path := "user://sqlite_save_format.db"
+	expect_equal(ResourceSaver.save(database, new_path), OK, "saving as .db creates the database file")
+	expect(FileAccess.file_exists(new_path), "the new database file exists")
+	var created: SQLiteDatabase = load(new_path)
+	expect_equal(created.open(new_path), OK, "the new database file opens")
+	expect_equal(created.execute("CREATE TABLE t (id INTEGER);"), OK, "a table can be created in the new database")
+	created.close()
+	DirAccess.remove_absolute(new_path)
