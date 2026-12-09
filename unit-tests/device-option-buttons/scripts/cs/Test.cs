@@ -101,7 +101,7 @@ public partial class Test : FeatureTest
         Expect(_selected.Count == 1 && (int)_selected[0] == (int)GpuOptionButton.GpuIndexAutomatic, "gpu_selected gives the index");
         WindowSettingsServer.SetGpuIndex(1);
         ExpectEqual(WindowSettingsServer.GetGpuIndex(), 1, "the GPU is a window setting");
-        Expect(WindowSettingsServer.GetRestartRequiredNames().Contains("gpu_index"), "a new GPU needs a restart");
+        Expect(WindowSettingsServer.Singleton.GetRestartRequiredNames().Contains("gpu_index"), "a new GPU needs a restart");
         WindowSettingsServer.SetGpuIndex((int)GpuOptionButton.GpuIndexAutomatic);
         gpus.QueueFree();
     }
