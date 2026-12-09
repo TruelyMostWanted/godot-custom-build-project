@@ -83,7 +83,7 @@ func _test_options_defaults() -> void:
 	expect_equal(options.cost_data_layer, "", "cost_data_layer defaults to empty")
 	expect_equal(options.blocked_data_layer, "", "blocked_data_layer defaults to empty")
 	expect_equal(options.neighbors_data_layer, "path_neighbors", "neighbors_data_layer defaults to the project setting")
-	expect_equal(ProjectSettings.get_setting("tile_map/path_graph/neighbors_data_layer"), "path_neighbors", "the project setting names the exits layer")
+	expect_equal(ProjectSettings.get_setting("navigation/path_graph/neighbors_data_layer"), "path_neighbors", "the project setting names the exits layer")
 	expect(not options.auto_update, "auto_update defaults to false")
 	expect_equal(TileMapPathGraphOptions.NEIGHBOR_MODE_SIDES_AND_CORNERS, 1, "NEIGHBOR_MODE_SIDES_AND_CORNERS is 1")
 	expect_equal(TileMapPathGraphOptions.NEIGHBOR_MODE_MAX, 2, "NEIGHBOR_MODE_MAX is 2")

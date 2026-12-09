@@ -112,7 +112,7 @@ public partial class Test : FeatureTest
         ExpectEqual(options.CostDataLayer, "", "CostDataLayer defaults to empty");
         ExpectEqual(options.BlockedDataLayer, "", "BlockedDataLayer defaults to empty");
         ExpectEqual(options.NeighborsDataLayer, "path_neighbors", "NeighborsDataLayer defaults to the project setting");
-        ExpectEqual((string)ProjectSettings.GetSetting("tile_map/path_graph/neighbors_data_layer"), "path_neighbors", "the project setting names the exits layer");
+        ExpectEqual((string)ProjectSettings.GetSetting("navigation/path_graph/neighbors_data_layer"), "path_neighbors", "the project setting names the exits layer");
         Expect(!options.AutoUpdate, "AutoUpdate defaults to false");
         ExpectEqual((int)TileMapPathGraphOptions.NeighborModeEnum.SidesAndCorners, 1, "NeighborModeEnum.SidesAndCorners is 1");
         ExpectEqual((int)TileMapPathGraphOptions.NeighborModeEnum.Max, 2, "NeighborModeEnum.Max is 2");
