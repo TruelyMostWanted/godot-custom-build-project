@@ -34,6 +34,7 @@ public partial class Test : FeatureTest
         TestArrays();
         TestFilterAndNested();
         TestNestedDeep();
+        TestNestedMixed();
         TestPlainClasses();
         TestPlainClassEdgeCases();
         TestTableGrid();
@@ -191,6 +192,63 @@ public partial class Test : FeatureTest
         ExpectEqual(loaded[1].Item.Name, "Shield", "level one is created from the declared class");
         ExpectEqual(loaded[1].Item.Data.Price, 30L, "level two is created from the declared class of level one");
         DirAccess.RemoveAbsolute(path);
+    }
+
+    // Resources in files and sub-resources in one column: each row comes back in its own form (engine #497).
+    private void TestNestedMixed()
+    {
+        const string dataPath = "user://data_tables_price_mixed_cs.tres";
+        var inFile = new PriceData { Price = 99, Currency = "file" };
+        ExpectEqual(ResourceSaver.Save(inFile, dataPath), Error.Ok, "mixed: the resource in a file is saved");
+        inFile.TakeOverPath(dataPath);
+        foreach (bool fileFirst in new[] { true, false })
+        {
+            var entries = new Array<ItemEntry>();
+            for (int index = 0; index < 2; index++)
+            {
+                bool isFile = (index == 0) == fileFirst;
+                PriceData data = isFile ? inFile : new PriceData { Price = 10 * (index + 1), Currency = "C" + index };
+                entries.Add(new ItemEntry { Name = "Item " + index, Data = data });
+            }
+            string first = fileFirst ? "file" : "embedded";
+            foreach (string extension in new[] { "json", "csv", "ini", "cfg", "xml" })
+            {
+                string path = "user://data_tables_price_mixed_cs." + extension;
+                string context = $"mixed, {first} first, {extension}";
+                ExpectEqual(DataTable.SaveArray((Godot.Collections.Array)entries, path), Error.Ok, context + ": SaveArray");
+                Expect(!FileAccess.GetFileAsString(path).Contains("res://{"), context + ": no record is written as a path");
+                var loaded = new Array<ItemEntry>();
+                ExpectEqual(DataTable.LoadArray(path, (Godot.Collections.Array)loaded), Error.Ok, context + ": LoadArray");
+                ExpectPriceMixed(loaded, fileFirst, dataPath, context);
+                DirAccess.RemoveAbsolute(path);
+            }
+            DataTable table = DataTable.CreateFromArray((Godot.Collections.Array)entries);
+            var filled = new Array<ItemEntry>();
+            ExpectEqual(table.FillArray((Godot.Collections.Array)filled), Error.Ok, $"mixed, {first} first, DataTable: FillArray");
+            ExpectPriceMixed(filled, fileFirst, dataPath, $"mixed, {first} first, DataTable");
+        }
+        DirAccess.RemoveAbsolute(dataPath);
+    }
+
+    private void ExpectPriceMixed(Array<ItemEntry> loaded, bool fileFirst, string dataPath, string context)
+    {
+        if (!ExpectEqual(loaded.Count, 2, context + ": one element per row"))
+        {
+            return;
+        }
+        for (int index = 0; index < 2; index++)
+        {
+            PriceData data = loaded[index].Data;
+            string row = $"{context}: row {index}";
+            if ((index == 0) == fileFirst)
+            {
+                Expect(data != null && data.ResourcePath == dataPath, row + " keeps the resource in a file");
+                continue;
+            }
+            Expect(data != null && data.ResourcePath == "", row + " is a sub-resource again");
+            ExpectEqual(data?.Price ?? -1L, 10L * (index + 1), row + " keeps the price");
+            ExpectEqual(data?.Currency ?? "", "C" + index, row + " keeps the currency");
+        }
     }
 
     private void TestPlainClasses()
