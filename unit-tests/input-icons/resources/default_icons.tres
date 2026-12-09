@@ -52,6 +52,6 @@ mouse_button_icons = {
 "WheelDown": SubResource("DPITexture_9"),
 "WheelLeft": SubResource("DPITexture_10"),
 "WheelRight": SubResource("DPITexture_11"),
-"XButton1": SubResource("DPITexture_12"),
-"XButton2": SubResource("DPITexture_13")
+"Extra1": SubResource("DPITexture_12"),
+"Extra2": SubResource("DPITexture_13")
 }
