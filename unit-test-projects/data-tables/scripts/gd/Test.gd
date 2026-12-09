@@ -710,13 +710,13 @@ func _test_table_container() -> void:
 	expect(not box.get_grid().editable, "editable is forwarded to the grid")
 	box.editable = true
 
-	# Toolbar buttons: add and remove by default, a custom button comes after the built-in ones.
+	# Toolbar buttons: add and remove by default, a custom button comes after the built-in ones, the search field stays last.
 	expect_equal(box.toolbar_buttons, DataTableContainer.TOOLBAR_ADD_ROW | DataTableContainer.TOOLBAR_REMOVE_ROWS, "add and remove rows by default")
 	box.toolbar_buttons = DataTableContainer.TOOLBAR_ADD_ROW | DataTableContainer.TOOLBAR_REMOVE_ROWS | DataTableContainer.TOOLBAR_UNDO | DataTableContainer.TOOLBAR_REDO
 	expect_equal(box.toolbar_buttons, 15, "toolbar_buttons sets the built-in buttons")
 	var custom := Button.new()
 	box.get_toolbar().add_child(custom)
-	expect(box.get_toolbar().get_child(-1) == custom, "a custom button comes after the built-in ones")
+	expect(box.get_toolbar().get_child(-2) == custom, "a custom button comes after the built-in ones, right before the search field")
 
 	# Empty text and status message.
 	var empty := DataTable.new()
