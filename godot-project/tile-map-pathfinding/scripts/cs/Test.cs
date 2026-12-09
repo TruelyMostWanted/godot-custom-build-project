@@ -48,6 +48,7 @@ public partial class Test : FeatureTest
         TestEmptyCells();
         TestVirtuals();
         TestNeighbors();
+        TestAutoUpdate();
         return Task.CompletedTask;
     }
 
@@ -110,6 +111,9 @@ public partial class Test : FeatureTest
         Expect(options.EmptyCellsBlocked, "EmptyCellsBlocked defaults to true");
         ExpectEqual(options.CostDataLayer, "", "CostDataLayer defaults to empty");
         ExpectEqual(options.BlockedDataLayer, "", "BlockedDataLayer defaults to empty");
+        ExpectEqual(options.NeighborsDataLayer, "path_neighbors", "NeighborsDataLayer defaults to the project setting");
+        ExpectEqual((string)ProjectSettings.GetSetting("tile_map/path_graph/neighbors_data_layer"), "path_neighbors", "the project setting names the exits layer");
+        Expect(!options.AutoUpdate, "AutoUpdate defaults to false");
         ExpectEqual((int)TileMapPathGraphOptions.NeighborModeEnum.SidesAndCorners, 1, "NeighborModeEnum.SidesAndCorners is 1");
         ExpectEqual((int)TileMapPathGraphOptions.NeighborModeEnum.Max, 2, "NeighborModeEnum.Max is 2");
         ExpectEqual(_options.BlockedDataLayer, "blocked", "the sample options .tres loads");
@@ -317,6 +321,55 @@ public partial class Test : FeatureTest
         grid.SetPointNeighbors(new Vector2I(1, 0), AStarGrid2D.Neighbors.NeighborsAll & ~AStarGrid2D.Neighbors.NeighborRight);
         Expect(grid.GetIdPath(new Vector2I(0, 0), new Vector2I(2, 0)).Count == 0, "AStarGrid2D: a point is not left towards a cleared neighbor");
         ExpectEqual(grid.GetIdPath(new Vector2I(2, 0), new Vector2I(0, 0)).Count, 3, "AStarGrid2D: the way back is open");
+    }
+
+    // #512: the default layer "path_neighbors" and AutoUpdate through the deferred pass of the TileMapLayer.
+    private void TestAutoUpdate()
+    {
+        // The default layer name is found without setting it.
+        TileSet tileSet = MakeTileSet(TileSet.TileShapeEnum.Square, TileSet.TileLayoutEnum.Stacked, false);
+        tileSet.AddCustomDataLayer();
+        tileSet.SetCustomDataLayerName(2, "path_neighbors");
+        tileSet.SetCustomDataLayerType(2, Variant.Type.Int);
+        var atlas = (TileSetAtlasSource)tileSet.GetSource(0);
+        var fence = TileMapPathGraph.Neighbors.NeighborsAll & ~TileMapPathGraph.Neighbors.Neighbor0;
+        atlas.GetTileData(Mud, 0).SetCustomData("path_neighbors", (int)fence);
+        TileMapLayer layer = MakeLayer(tileSet, new Rect2I(0, 0, 5, 3));
+        AddChild(layer);
+        layer.UpdateInternals();
+        var options = new TileMapPathGraphOptions { BlockedDataLayer = "blocked", AutoUpdate = true };
+        TileMapPathGraph graph = TileMapPathGraph.Create(layer, options);
+        int updates = 0;
+        graph.Updated += () => updates++;
+        ExpectEqual(graph.GetCellPath(new Vector2I(0, 1), new Vector2I(4, 1)).Count, 5, "AutoUpdate: open row before painting");
+
+        // A batch of SetCell() calls is one pass: one update, no UpdateCells() call.
+        for (int y = 0; y < 3; y++)
+        {
+            layer.SetCell(new Vector2I(2, y), 0, Wall);
+        }
+        layer.UpdateInternals();
+        Expect(graph.IsCellBlocked(new Vector2I(2, 1)), "AutoUpdate: the painted wall is blocked");
+        Expect(graph.GetCellPath(new Vector2I(0, 1), new Vector2I(4, 1)).Count == 0, "AutoUpdate: the path avoids the painted wall");
+        ExpectEqual(updates, 1, "AutoUpdate: one Updated per pass");
+        layer.UpdateInternals();
+        ExpectEqual(updates, 1, "AutoUpdate: a pass without a change does nothing");
+
+        // A fence tile painted into the map closes its exit through the default data layer.
+        layer.SetCell(new Vector2I(2, 1), 0, Mud);
+        layer.UpdateInternals();
+        ExpectEqual(graph.GetCellNeighbors(new Vector2I(2, 1)), fence, "AutoUpdate: the fence tile mask is read");
+        Expect(graph.GetCellPath(new Vector2I(2, 1), new Vector2I(4, 1)).Count == 0, "AutoUpdate: the fence can't be left to the right");
+
+        // Off: the graph stays as it is until UpdateCells().
+        options.AutoUpdate = false;
+        layer.SetCell(new Vector2I(2, 1), 0, Wall);
+        layer.UpdateInternals();
+        Expect(!graph.IsCellBlocked(new Vector2I(2, 1)), "AutoUpdate off: the graph is not touched");
+        graph.UpdateCells(new Array<Vector2I> { new Vector2I(2, 1) });
+        Expect(graph.IsCellBlocked(new Vector2I(2, 1)), "AutoUpdate off: UpdateCells() still works");
+        layer.Free();
+        Expect(graph.GetLayer() == null, "AutoUpdate: the graph lets go of a freed layer");
     }
 
     private void OnUpdated()
