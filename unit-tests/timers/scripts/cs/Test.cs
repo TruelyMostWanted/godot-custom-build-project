@@ -7,14 +7,14 @@ using TruelyInteractive.Checks;
 namespace TruelyInteractive.Timers;
 
 /// <summary>
-/// Full API test of Timers (Timer, TimerInfo, TimerInstance, TimerServer). Same tests as scripts/gd/Test.gd.
+/// Full API test of Timers (Timer, TimerInfo, TimerInstance, TimeServer). Same tests as scripts/gd/Test.gd.
 /// Time advances in real frames, so timers are short (0.1 to 0.5 s) and tests use tolerances.
 /// </summary>
 public partial class Test : FeatureTest
 {
     private const double Tolerance = 0.15;
 
-    /// <summary>True when Timer nodes run on TimerServer (project setting, read at startup). The checks pass in both states.</summary>
+    /// <summary>True when Timer nodes run on TimeServer (project setting, read at startup). The checks pass in both states.</summary>
     private bool _on;
 
     /// <summary>Signal counters of one timer (a Timer node or a TimerInstance).</summary>
@@ -33,8 +33,8 @@ public partial class Test : FeatureTest
 
     protected override async Task RunTests()
     {
-        _on = (bool)ProjectSettings.GetSetting("application/run/timer_nodes_use_timer_server", false);
-        Expect(Engine.HasSingleton("TimerServer"), "TimerServer is a registered singleton");
+        _on = (bool)ProjectSettings.GetSetting("application/run/timer_nodes_use_time_server", false);
+        Expect(Engine.HasSingleton("TimeServer"), "TimeServer is a registered singleton");
         Expect(ClassDB.ClassExists("TimerInfo"), "TimerInfo is registered");
         Expect(ClassDB.ClassExists("TimerInstance"), "TimerInstance is registered");
         await TestCountdownAndLoop();
@@ -127,7 +127,7 @@ public partial class Test : FeatureTest
 
     private async Task TestCountdownAndLoop()
     {
-        TimerInstance instance = TimerServer.CreateTimer(MakeInfo(0.3));
+        TimerInstance instance = TimeServer.CreateTimer(MakeInfo(0.3));
         Counts counts = Watch(instance);
         Expect(instance.IsStopped(), "countdown: new timer is stopped");
         Expect(!instance.IsRunning(), "countdown: new timer is not running");
@@ -146,7 +146,7 @@ public partial class Test : FeatureTest
         ExpectEqual(instance.GetTimeLeft(), 0.0, "countdown: time_left is 0 after timeout");
 
         // Loop: keeps running and fires again.
-        TimerInstance looping = TimerServer.CreateTimer(MakeInfo(0.15, TimerInfo.TimerTickMode.Countdown, true));
+        TimerInstance looping = TimeServer.CreateTimer(MakeInfo(0.15, TimerInfo.TimerTickMode.Countdown, true));
         Counts loopCounts = Watch(looping);
         looping.Start();
         await Wait(0.6);
@@ -157,7 +157,7 @@ public partial class Test : FeatureTest
         Expect(looping.IsStopped(), "loop: is_stopped after stop");
 
         // restart
-        TimerInstance restarted = TimerServer.CreateTimer(MakeInfo(5.0));
+        TimerInstance restarted = TimeServer.CreateTimer(MakeInfo(5.0));
         restarted.Start();
         await Wait(0.2);
         restarted.Restart();
@@ -167,7 +167,7 @@ public partial class Test : FeatureTest
 
     private async Task TestStopwatch()
     {
-        TimerInstance endless = TimerServer.CreateTimer(MakeInfo(0.0, TimerInfo.TimerTickMode.Stopwatch));
+        TimerInstance endless = TimeServer.CreateTimer(MakeInfo(0.0, TimerInfo.TimerTickMode.Stopwatch));
         Counts endlessCounts = Watch(endless);
         endless.Start();
         ulong began = Time.GetTicksMsec();
@@ -183,7 +183,7 @@ public partial class Test : FeatureTest
         await Wait(0.1);
         Expect(Approx(endless.GetCurrentTime(), finalTime), "stopwatch: keeps the final time after stop");
 
-        TimerInstance limited = TimerServer.CreateTimer(MakeInfo(0.3, TimerInfo.TimerTickMode.Stopwatch));
+        TimerInstance limited = TimeServer.CreateTimer(MakeInfo(0.3, TimerInfo.TimerTickMode.Stopwatch));
         Counts limitedCounts = Watch(limited);
         limited.Start();
         await Wait(0.1);
@@ -196,7 +196,7 @@ public partial class Test : FeatureTest
 
     private async Task TestPauseAndTime()
     {
-        TimerInstance instance = TimerServer.CreateTimer(MakeInfo(2.0));
+        TimerInstance instance = TimeServer.CreateTimer(MakeInfo(2.0));
         Counts counts = Watch(instance);
         instance.Start();
         await Wait(0.2);
@@ -228,7 +228,7 @@ public partial class Test : FeatureTest
         instance.Stop();
 
         // Stopwatch: shown time is elapsed time.
-        TimerInstance stopwatch = TimerServer.CreateTimer(MakeInfo(0.0, TimerInfo.TimerTickMode.Stopwatch));
+        TimerInstance stopwatch = TimeServer.CreateTimer(MakeInfo(0.0, TimerInfo.TimerTickMode.Stopwatch));
         stopwatch.Start();
         stopwatch.Pause();
         stopwatch.SetCurrentTime(10.0);
@@ -244,7 +244,7 @@ public partial class Test : FeatureTest
         // TimerInfo.time_scale speeds one timer up.
         TimerInfo fastInfo = MakeInfo(0.8);
         fastInfo.TimeScale = 4.0;
-        TimerInstance fast = TimerServer.CreateTimer(fastInfo);
+        TimerInstance fast = TimeServer.CreateTimer(fastInfo);
         Counts fastCounts = Watch(fast);
         fast.Start();
         await Wait(0.5);
@@ -253,17 +253,17 @@ public partial class Test : FeatureTest
         // Physics clock.
         TimerInfo physicsInfo = MakeInfo(0.2);
         physicsInfo.ProcessCallback = TimerInfo.TimerProcessCallback.Physics;
-        TimerInstance physics = TimerServer.CreateTimer(physicsInfo);
+        TimerInstance physics = TimeServer.CreateTimer(physicsInfo);
         Counts physicsCounts = Watch(physics);
         physics.Start();
         await Wait(0.6);
         ExpectEqual(physicsCounts.Timeout, 1, "physics clock: timeout");
 
         // ignore_time_scale: Engine.time_scale slows the scaled timer only.
-        TimerInstance scaled = TimerServer.CreateTimer(MakeInfo(0.2));
+        TimerInstance scaled = TimeServer.CreateTimer(MakeInfo(0.2));
         TimerInfo unscaledInfo = MakeInfo(0.2);
         unscaledInfo.IgnoreTimeScale = true;
-        TimerInstance unscaled = TimerServer.CreateTimer(unscaledInfo);
+        TimerInstance unscaled = TimeServer.CreateTimer(unscaledInfo);
         Counts scaledCounts = Watch(scaled);
         Counts unscaledCounts = Watch(unscaled);
         Engine.TimeScale = 0.1;
@@ -281,7 +281,7 @@ public partial class Test : FeatureTest
         TimerInfo info = MakeInfo(1.0);
         info.TickInterval = 0.1;
         info.Alerts = new double[] { 0.7, 0.3 };
-        TimerInstance instance = TimerServer.CreateTimer(info);
+        TimerInstance instance = TimeServer.CreateTimer(info);
         Counts counts = Watch(instance);
         instance.Start();
         await Wait(0.45);
@@ -343,41 +343,41 @@ public partial class Test : FeatureTest
 
     private void TestServerLookupAndAll()
     {
-        int count = TimerServer.GetTimerCount();
+        int count = TimeServer.GetTimerCount();
         TimerInfo info = MakeInfo(5.0);
         info.TimerName = "lookup-timer";
-        TimerInstance instance = TimerServer.CreateTimer(info);
-        ExpectEqual(TimerServer.GetTimerCount(), count + 1, "get_timer_count grows");
-        ExpectEqual(TimerServer.GetTimer("lookup-timer"), instance.GetRid(), "get_timer finds the timer by name");
-        Expect(TimerServer.GetTimers().Contains(instance.GetRid()), "get_timers lists the timer");
-        Expect(TimerServer.TimerIsValid(instance.GetRid()), "timer_is_valid");
-        Expect(TimerServer.TimerGetObject(instance.GetRid()) == instance, "timer_get_object returns the TimerInstance");
-        ExpectEqual(TimerServer.TimerGetName(instance.GetRid()), (StringName)"lookup-timer", "timer_get_name");
-        ExpectEqual((int)TimerServer.TimerEvent.Timeout, 6, "TimerEvent.Timeout is the last event");
+        TimerInstance instance = TimeServer.CreateTimer(info);
+        ExpectEqual(TimeServer.GetTimerCount(), count + 1, "get_timer_count grows");
+        ExpectEqual(TimeServer.GetTimer("lookup-timer"), instance.GetRid(), "get_timer finds the timer by name");
+        Expect(TimeServer.GetTimers().Contains(instance.GetRid()), "get_timers lists the timer");
+        Expect(TimeServer.TimerIsValid(instance.GetRid()), "timer_is_valid");
+        Expect(TimeServer.TimerGetObject(instance.GetRid()) == instance, "timer_get_object returns the TimerInstance");
+        ExpectEqual(TimeServer.TimerGetName(instance.GetRid()), (StringName)"lookup-timer", "timer_get_name");
+        ExpectEqual((int)TimeServer.TimerEvent.Timeout, 6, "TimerEvent.Timeout is the last event");
 
         // RID endpoints.
-        Rid rid = TimerServer.TimerCreate();
-        TimerServer.TimerSetTotalTime(rid, 4.0);
-        TimerServer.TimerSetTickMode(rid, TimerInfo.TimerTickMode.Countdown);
-        Expect(Approx(TimerServer.TimerGetTotalTime(rid), 4.0), "RID endpoint: total time");
-        TimerServer.TimerStart(rid);
-        Expect(TimerServer.TimerIsRunning(rid), "RID endpoint: running");
-        TimerServer.TimerSetPaused(rid, true);
-        Expect(TimerServer.TimerIsPaused(rid), "RID endpoint: paused");
-        TimerServer.TimerSetPaused(rid, false);
-        TimerServer.TimerAddTime(rid, 1.0);
-        Expect(TimerServer.TimerGetTimeLeft(rid) > 4.5, "RID endpoint: add_time");
-        TimerServer.TimerStop(rid);
-        Expect(!TimerServer.TimerIsRunning(rid), "RID endpoint: stopped");
-        TimerServer.FreeRid(rid);
-        Expect(!TimerServer.TimerIsValid(rid), "free_rid invalidates the RID");
+        Rid rid = TimeServer.TimerCreate();
+        TimeServer.TimerSetTotalTime(rid, 4.0);
+        TimeServer.TimerSetTickMode(rid, TimerInfo.TimerTickMode.Countdown);
+        Expect(Approx(TimeServer.TimerGetTotalTime(rid), 4.0), "RID endpoint: total time");
+        TimeServer.TimerStart(rid);
+        Expect(TimeServer.TimerIsRunning(rid), "RID endpoint: running");
+        TimeServer.TimerSetPaused(rid, true);
+        Expect(TimeServer.TimerIsPaused(rid), "RID endpoint: paused");
+        TimeServer.TimerSetPaused(rid, false);
+        TimeServer.TimerAddTime(rid, 1.0);
+        Expect(TimeServer.TimerGetTimeLeft(rid) > 4.5, "RID endpoint: add_time");
+        TimeServer.TimerStop(rid);
+        Expect(!TimeServer.TimerIsRunning(rid), "RID endpoint: stopped");
+        TimeServer.FreeRid(rid);
+        Expect(!TimeServer.TimerIsValid(rid), "free_rid invalidates the RID");
 
         // pause_all / resume_all / stop_all act on instances, and on Timer nodes only when they run on the server.
         Timer timer = AddTimer();
         Counts nodeCounts = Watch(timer);
         timer.Start(5.0);
         instance.Start();
-        TimerServer.PauseAll();
+        TimeServer.PauseAllTimers();
         Expect(instance.IsPaused(), "pause_all pauses the instance");
         if (_on)
         {
@@ -391,10 +391,10 @@ public partial class Test : FeatureTest
             Expect(!timer.Paused, "pause_all does not pause the Timer node on Godot's own path");
             ExpectEqual(nodeCounts.PauseChanged, 0, "pause_all: node emits no pause_changed");
         }
-        TimerServer.ResumeAll();
+        TimeServer.ResumeAllTimers();
         Expect(!timer.IsPaused(), "resume_all leaves the node running");
         Expect(!instance.IsPaused(), "resume_all resumes the instance");
-        TimerServer.StopAll();
+        TimeServer.StopAllTimers();
         Expect(instance.IsStopped(), "stop_all stops the instance");
         if (_on)
         {
@@ -413,7 +413,7 @@ public partial class Test : FeatureTest
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static Rid StartAndDrop(Counts counts)
     {
-        TimerInstance instance = TimerServer.CreateTimer(MakeInfo(0.2));
+        TimerInstance instance = TimeServer.CreateTimer(MakeInfo(0.2));
         Rid rid = instance.GetRid();
         instance.Started += () => counts.Started++;
         instance.Timeout += () => counts.Timeout++;
@@ -427,7 +427,7 @@ public partial class Test : FeatureTest
         Rid rid = StartAndDrop(counts);
         GC.Collect();
         GC.WaitForPendingFinalizers();
-        Expect(TimerServer.TimerIsValid(rid), "running TimerInstance stays alive without a reference");
+        Expect(TimeServer.TimerIsValid(rid), "running TimerInstance stays alive without a reference");
         await Wait(0.5);
         ExpectEqual(counts.Timeout, 1, "dropped running TimerInstance still times out");
         // In C#, the wrapper holds the last reference until it is collected; its finalizer thread frees the RID
@@ -435,20 +435,20 @@ public partial class Test : FeatureTest
         GC.Collect();
         GC.WaitForPendingFinalizers();
         await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
-        Expect(!TimerServer.TimerIsValid(rid), "TimerInstance is freed after it ends");
+        Expect(!TimeServer.TimerIsValid(rid), "TimerInstance is freed after it ends");
     }
 
     private void TestFormatTime()
     {
-        ExpectEqual(TimerServer.FormatTime(75.4), "01:15", "format_time default");
-        ExpectEqual(TimerServer.FormatTime(4503.25), "75:03", "format_time: largest unit carries the amount");
-        ExpectEqual(TimerServer.FormatTime(3723.456, "{h}:{mm}:{ss}.{cs}"), "1:02:03.45", "format_time hours");
-        ExpectEqual(TimerServer.FormatTime(3723.456, "{s}.{ms}"), "3723.456", "format_time seconds and milliseconds");
-        ExpectEqual(TimerServer.FormatTime(59.99, "{mm}:{ss}"), "00:59", "format_time truncates");
-        ExpectEqual(TimerServer.FormatTime(59.01, "{mm}:{ss}", true), "01:00", "format_time rounds up");
-        ExpectEqual(TimerServer.FormatTime(0.2, "{s}", true), "1", "format_time rounds up to 1");
-        ExpectEqual(TimerServer.FormatTime(-3.0, "{s}"), "0", "format_time clamps negative");
-        TimerInstance instance = TimerServer.CreateTimer(MakeInfo(2.0));
+        ExpectEqual(TimeServer.FormatTime(75.4), "01:15", "format_time default");
+        ExpectEqual(TimeServer.FormatTime(4503.25), "75:03", "format_time: largest unit carries the amount");
+        ExpectEqual(TimeServer.FormatTime(3723.456, "{h}:{mm}:{ss}.{cs}"), "1:02:03.45", "format_time hours");
+        ExpectEqual(TimeServer.FormatTime(3723.456, "{s}.{ms}"), "3723.456", "format_time seconds and milliseconds");
+        ExpectEqual(TimeServer.FormatTime(59.99, "{mm}:{ss}"), "00:59", "format_time truncates");
+        ExpectEqual(TimeServer.FormatTime(59.01, "{mm}:{ss}", true), "01:00", "format_time rounds up");
+        ExpectEqual(TimeServer.FormatTime(0.2, "{s}", true), "1", "format_time rounds up to 1");
+        ExpectEqual(TimeServer.FormatTime(-3.0, "{s}"), "0", "format_time clamps negative");
+        TimerInstance instance = TimeServer.CreateTimer(MakeInfo(2.0));
         ExpectEqual(instance.GetTimeText(), "00:02", "TimerInstance.get_time_text");
     }
 

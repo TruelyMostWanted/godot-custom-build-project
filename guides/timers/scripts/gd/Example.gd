@@ -51,26 +51,26 @@ func _ready() -> void:
 	# Show the time as text.
 	$Label.text = $RoundTimer.get_time_text() # "02:00"
 	$Label.text = $RoundTimer.get_time_text("{m}:{ss}.{cs}") # "2:00.00"
-	print(TimerServer.format_time(4503.0, "{mm}:{ss}")) # "75:03"
+	print(TimeServer.format_time(4503.0, "{mm}:{ss}")) # "75:03"
 
 	# Code timers.
 	var cooldown_info := TimerInfo.new()
 	cooldown_info.total_time = 2.0
-	var cooldown := TimerServer.create_timer(cooldown_info)
+	var cooldown := TimeServer.create_timer(cooldown_info)
 	cooldown.start()
 	await cooldown.timeout
 	print("Ready again.")
 
 	# Use the RID API from GDExtension.
-	var rid := TimerServer.timer_create()
-	TimerServer.timer_set_total_time(rid, 0.1)
-	TimerServer.timer_set_callback(rid, func(event, time):
-		if event == TimerServer.TIMER_EVENT_TIMEOUT:
+	var rid := TimeServer.timer_create()
+	TimeServer.timer_set_total_time(rid, 0.1)
+	TimeServer.timer_set_callback(rid, func(event, time):
+		if event == TimeServer.TIMER_EVENT_TIMEOUT:
 			print("RID timer ended"))
-	TimerServer.timer_start(rid)
+	TimeServer.timer_start(rid)
 	await get_tree().create_timer(0.3).timeout
 	# Later:
-	TimerServer.free_rid(rid)
+	TimeServer.free_rid(rid)
 
 	# Pause menu: pause, resume and stop all.
 	_on_pause_menu_opened()
@@ -83,9 +83,9 @@ func _ready() -> void:
 	clock_info.process_mode = TimerInfo.PROCESS_MODE_ALWAYS # Runs while the game is paused.
 	clock_info.ignore_time_scale = true # Ignores Engine.time_scale.
 	clock_info.process_callback = TimerInfo.PROCESS_CALLBACK_PHYSICS
-	TimerServer.create_timer(clock_info).start()
+	TimeServer.create_timer(clock_info).start()
 
-	TimerServer.stop_all()
+	TimeServer.stop_all_timers()
 	get_tree().quit()
 
 
@@ -94,12 +94,12 @@ func _on_timeout() -> void:
 
 
 func _on_pause_menu_opened() -> void:
-	TimerServer.pause_all()
+	TimeServer.pause_all_timers()
 
 
 func _on_pause_menu_closed() -> void:
-	TimerServer.resume_all()
+	TimeServer.resume_all_timers()
 
 
 func _on_level_exit() -> void:
-	TimerServer.stop_all()
+	TimeServer.stop_all_timers()

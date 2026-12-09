@@ -1,7 +1,7 @@
 extends Node
 ## Benchmark (not part of the pass/fail checks): cost of running timers.
 ## For N in [1000, 10000, 100000]: N Timer nodes that never fire (wait_time 1000), N Timer nodes that fire
-## (loop, wait_time spread 0.1..1.0 s) and, only when the engine has TimerServer, the same two variants as
+## (loop, wait_time spread 0.1..1.0 s) and, only when the engine has TimeServer, the same two variants as
 ## TimerInstance code timers. Per variant: creation time, average wall time per frame over 300 frames
 ## (after 30 warm-up frames) minus a 0-timer baseline, and the change of MEMORY_STATIC. Prints one Markdown
 ## table and quits.
@@ -26,9 +26,9 @@ var _rows: PackedStringArray = []
 
 
 func _ready() -> void:
-	var has_server := ClassDB.class_exists("TimerServer")
-	var on_server: bool = ProjectSettings.get_setting("application/run/timer_nodes_use_timer_server", false)
-	print("Timer benchmark, engine %s, TimerServer: %s, Timer nodes on TimerServer: %s" % [Engine.get_version_info().string, has_server, on_server])
+	var has_server := ClassDB.class_exists("TimeServer")
+	var on_server: bool = ProjectSettings.get_setting("application/run/timer_nodes_use_time_server", false)
+	print("Timer benchmark, engine %s, TimeServer: %s, Timer nodes on TimeServer: %s" % [Engine.get_version_info().string, has_server, on_server])
 	OS.low_processor_usage_mode_sleep_usec = 0
 	_baseline = await _measure_frames()
 	for n in COUNTS:
@@ -90,7 +90,7 @@ func _create_nodes(count: int, firing: bool) -> void:
 
 
 func _create_instances(count: int, firing: bool) -> void:
-	var server := Engine.get_singleton("TimerServer")
+	var server := Engine.get_singleton("TimeServer")
 	_instances.resize(count)
 	for i in count:
 		var info: Resource = ClassDB.instantiate("TimerInfo")

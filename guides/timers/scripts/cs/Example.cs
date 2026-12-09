@@ -49,27 +49,27 @@ public partial class Example : Node
         // Show the time as text.
         GetNode<Label>("Label").Text = round.GetTimeText(); // "02:00"
         GetNode<Label>("Label").Text = round.GetTimeText("{m}:{ss}.{cs}"); // "2:00.00"
-        GD.Print(TimerServer.FormatTime(4503.0, "{mm}:{ss}")); // "75:03"
+        GD.Print(TimeServer.FormatTime(4503.0, "{mm}:{ss}")); // "75:03"
 
         // Code timers.
         var cooldownInfo = new TimerInfo { TotalTime = 2.0 };
-        var cooldown = TimerServer.CreateTimer(cooldownInfo);
+        var cooldown = TimeServer.CreateTimer(cooldownInfo);
         cooldown.Start();
         await ToSignal(cooldown, TimerInstance.SignalName.Timeout);
         GD.Print("Ready again.");
 
         // Use the RID API from GDExtension.
-        Rid rid = TimerServer.TimerCreate();
-        TimerServer.TimerSetTotalTime(rid, 0.1);
-        TimerServer.TimerSetCallback(rid, Callable.From((int ev, double time) =>
+        Rid rid = TimeServer.TimerCreate();
+        TimeServer.TimerSetTotalTime(rid, 0.1);
+        TimeServer.TimerSetCallback(rid, Callable.From((int ev, double time) =>
         {
-            if (ev == (int)TimerServer.TimerEvent.Timeout)
+            if (ev == (int)TimeServer.TimerEvent.Timeout)
                 GD.Print("RID timer ended");
         }));
-        TimerServer.TimerStart(rid);
+        TimeServer.TimerStart(rid);
         await ToSignal(GetTree().CreateTimer(0.3), SceneTreeTimer.SignalName.Timeout);
         // Later:
-        TimerServer.FreeRid(rid);
+        TimeServer.FreeRid(rid);
 
         // Pause menu: pause, resume and stop all.
         OnPauseMenuOpened();
@@ -84,17 +84,17 @@ public partial class Example : Node
             IgnoreTimeScale = true, // Ignores Engine.time_scale.
             ProcessCallback = TimerInfo.TimerProcessCallback.Physics,
         };
-        TimerServer.CreateTimer(clockInfo).Start();
+        TimeServer.CreateTimer(clockInfo).Start();
 
-        TimerServer.StopAll();
+        TimeServer.StopAllTimers();
         GetTree().Quit();
     }
 
     private void OnTimeout() => GD.Print("Three seconds passed.");
 
-    private void OnPauseMenuOpened() => TimerServer.PauseAll();
+    private void OnPauseMenuOpened() => TimeServer.PauseAllTimers();
 
-    private void OnPauseMenuClosed() => TimerServer.ResumeAll();
+    private void OnPauseMenuClosed() => TimeServer.ResumeAllTimers();
 
-    private void OnLevelExit() => TimerServer.StopAll();
+    private void OnLevelExit() => TimeServer.StopAllTimers();
 }

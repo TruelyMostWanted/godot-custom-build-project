@@ -1,16 +1,16 @@
 extends FeatureTest
-## Full API test of Timers (Timer, TimerInfo, TimerInstance, TimerServer). Same tests as scripts/cs/Test.cs.
+## Full API test of Timers (Timer, TimerInfo, TimerInstance, TimeServer). Same tests as scripts/cs/Test.cs.
 ## Time advances in real frames, so timers are short (0.1 to 0.5 s) and tests use tolerances.
 
 const TOLERANCE := 0.15
 
-## True when Timer nodes run on TimerServer (project setting, read at startup). The checks pass in both states.
+## True when Timer nodes run on TimeServer (project setting, read at startup). The checks pass in both states.
 var on: bool = false
 
 
 func _run_tests() -> void:
-	on = ProjectSettings.get_setting("application/run/timer_nodes_use_timer_server", false)
-	expect(Engine.has_singleton("TimerServer"), "TimerServer is a registered singleton")
+	on = ProjectSettings.get_setting("application/run/timer_nodes_use_time_server", false)
+	expect(Engine.has_singleton("TimeServer"), "TimeServer is a registered singleton")
 	expect(ClassDB.class_exists("TimerInfo"), "TimerInfo is registered")
 	expect(ClassDB.class_exists("TimerInstance"), "TimerInstance is registered")
 	await _test_countdown_and_loop()
@@ -69,7 +69,7 @@ func _add_timer(info: TimerInfo = null) -> Timer:
 
 
 func _test_countdown_and_loop() -> void:
-	var instance := TimerServer.create_timer(_make_info(0.3))
+	var instance := TimeServer.create_timer(_make_info(0.3))
 	var counts := _watch(instance)
 	expect(instance.is_stopped(), "countdown: new timer is stopped")
 	expect(not instance.is_running(), "countdown: new timer is not running")
@@ -88,7 +88,7 @@ func _test_countdown_and_loop() -> void:
 	expect_equal(instance.get_time_left(), 0.0, "countdown: time_left is 0 after timeout")
 
 	# Loop: keeps running and fires again.
-	var looping := TimerServer.create_timer(_make_info(0.15, TimerInfo.TICK_MODE_COUNTDOWN, true))
+	var looping := TimeServer.create_timer(_make_info(0.15, TimerInfo.TICK_MODE_COUNTDOWN, true))
 	var loop_counts := _watch(looping)
 	looping.start()
 	await _wait(0.6)
@@ -99,7 +99,7 @@ func _test_countdown_and_loop() -> void:
 	expect(looping.is_stopped(), "loop: is_stopped after stop")
 
 	# restart
-	var restarted := TimerServer.create_timer(_make_info(5.0))
+	var restarted := TimeServer.create_timer(_make_info(5.0))
 	restarted.start()
 	await _wait(0.2)
 	restarted.restart()
@@ -108,7 +108,7 @@ func _test_countdown_and_loop() -> void:
 
 
 func _test_stopwatch() -> void:
-	var endless := TimerServer.create_timer(_make_info(0.0, TimerInfo.TICK_MODE_STOPWATCH))
+	var endless := TimeServer.create_timer(_make_info(0.0, TimerInfo.TICK_MODE_STOPWATCH))
 	var endless_counts := _watch(endless)
 	endless.start()
 	var began := Time.get_ticks_msec()
@@ -124,7 +124,7 @@ func _test_stopwatch() -> void:
 	await _wait(0.1)
 	expect(is_equal_approx(endless.get_current_time(), final_time), "stopwatch: keeps the final time after stop")
 
-	var limited := TimerServer.create_timer(_make_info(0.3, TimerInfo.TICK_MODE_STOPWATCH))
+	var limited := TimeServer.create_timer(_make_info(0.3, TimerInfo.TICK_MODE_STOPWATCH))
 	var limited_counts := _watch(limited)
 	limited.start()
 	await _wait(0.1)
@@ -136,7 +136,7 @@ func _test_stopwatch() -> void:
 
 
 func _test_pause_and_time() -> void:
-	var instance := TimerServer.create_timer(_make_info(2.0))
+	var instance := TimeServer.create_timer(_make_info(2.0))
 	var counts := _watch(instance)
 	instance.start()
 	await _wait(0.2)
@@ -168,7 +168,7 @@ func _test_pause_and_time() -> void:
 	instance.stop()
 
 	# Stopwatch: shown time is elapsed time.
-	var stopwatch := TimerServer.create_timer(_make_info(0.0, TimerInfo.TICK_MODE_STOPWATCH))
+	var stopwatch := TimeServer.create_timer(_make_info(0.0, TimerInfo.TICK_MODE_STOPWATCH))
 	stopwatch.start()
 	stopwatch.pause()
 	stopwatch.set_current_time(10.0)
@@ -183,7 +183,7 @@ func _test_time_scale_and_clocks() -> void:
 	# TimerInfo.time_scale speeds one timer up.
 	var fast_info := _make_info(0.8)
 	fast_info.time_scale = 4.0
-	var fast := TimerServer.create_timer(fast_info)
+	var fast := TimeServer.create_timer(fast_info)
 	var fast_counts := _watch(fast)
 	fast.start()
 	await _wait(0.5)
@@ -192,17 +192,17 @@ func _test_time_scale_and_clocks() -> void:
 	# Physics clock.
 	var physics_info := _make_info(0.2)
 	physics_info.process_callback = TimerInfo.PROCESS_CALLBACK_PHYSICS
-	var physics := TimerServer.create_timer(physics_info)
+	var physics := TimeServer.create_timer(physics_info)
 	var physics_counts := _watch(physics)
 	physics.start()
 	await _wait(0.6)
 	expect_equal(physics_counts.timeout, 1, "physics clock: timeout")
 
 	# ignore_time_scale: Engine.time_scale slows the scaled timer only.
-	var scaled := TimerServer.create_timer(_make_info(0.2))
+	var scaled := TimeServer.create_timer(_make_info(0.2))
 	var unscaled_info := _make_info(0.2)
 	unscaled_info.ignore_time_scale = true
-	var unscaled := TimerServer.create_timer(unscaled_info)
+	var unscaled := TimeServer.create_timer(unscaled_info)
 	var scaled_counts := _watch(scaled)
 	var unscaled_counts := _watch(unscaled)
 	Engine.time_scale = 0.1
@@ -219,7 +219,7 @@ func _test_ticks_and_alerts() -> void:
 	var info := _make_info(1.0)
 	info.tick_interval = 0.1
 	info.alerts = PackedFloat64Array([0.7, 0.3])
-	var instance := TimerServer.create_timer(info)
+	var instance := TimeServer.create_timer(info)
 	var counts := _watch(instance)
 	instance.start()
 	await _wait(0.45)
@@ -275,42 +275,42 @@ func _test_timer_info_on_node() -> void:
 
 
 func _test_server_lookup_and_all() -> void:
-	var count := TimerServer.get_timer_count()
+	var count := TimeServer.get_timer_count()
 	var info := _make_info(5.0)
 	info.timer_name = &"lookup-timer"
-	var instance := TimerServer.create_timer(info)
-	expect_equal(TimerServer.get_timer_count(), count + 1, "get_timer_count grows")
-	expect_equal(TimerServer.get_timer(&"lookup-timer"), instance.get_rid(), "get_timer finds the timer by name")
-	expect(TimerServer.get_timers().has(instance.get_rid()), "get_timers lists the timer")
-	expect(TimerServer.timer_is_valid(instance.get_rid()), "timer_is_valid")
-	expect(TimerServer.timer_get_object(instance.get_rid()) == instance, "timer_get_object returns the TimerInstance")
-	expect_equal(TimerServer.timer_get_name(instance.get_rid()), &"lookup-timer", "timer_get_name")
+	var instance := TimeServer.create_timer(info)
+	expect_equal(TimeServer.get_timer_count(), count + 1, "get_timer_count grows")
+	expect_equal(TimeServer.get_timer(&"lookup-timer"), instance.get_rid(), "get_timer finds the timer by name")
+	expect(TimeServer.get_timers().has(instance.get_rid()), "get_timers lists the timer")
+	expect(TimeServer.timer_is_valid(instance.get_rid()), "timer_is_valid")
+	expect(TimeServer.timer_get_object(instance.get_rid()) == instance, "timer_get_object returns the TimerInstance")
+	expect_equal(TimeServer.timer_get_name(instance.get_rid()), &"lookup-timer", "timer_get_name")
 
-	expect_equal(int(TimerServer.TIMER_EVENT_TIMEOUT), 6, "TimerEvent.Timeout is the last event")
+	expect_equal(int(TimeServer.TIMER_EVENT_TIMEOUT), 6, "TimerEvent.Timeout is the last event")
 
 	# RID endpoints.
-	var rid := TimerServer.timer_create()
-	TimerServer.timer_set_total_time(rid, 4.0)
-	TimerServer.timer_set_tick_mode(rid, TimerInfo.TICK_MODE_COUNTDOWN)
-	expect(is_equal_approx(TimerServer.timer_get_total_time(rid), 4.0), "RID endpoint: total time")
-	TimerServer.timer_start(rid)
-	expect(TimerServer.timer_is_running(rid), "RID endpoint: running")
-	TimerServer.timer_set_paused(rid, true)
-	expect(TimerServer.timer_is_paused(rid), "RID endpoint: paused")
-	TimerServer.timer_set_paused(rid, false)
-	TimerServer.timer_add_time(rid, 1.0)
-	expect(TimerServer.timer_get_time_left(rid) > 4.5, "RID endpoint: add_time")
-	TimerServer.timer_stop(rid)
-	expect(not TimerServer.timer_is_running(rid), "RID endpoint: stopped")
-	TimerServer.free_rid(rid)
-	expect(not TimerServer.timer_is_valid(rid), "free_rid invalidates the RID")
+	var rid := TimeServer.timer_create()
+	TimeServer.timer_set_total_time(rid, 4.0)
+	TimeServer.timer_set_tick_mode(rid, TimerInfo.TICK_MODE_COUNTDOWN)
+	expect(is_equal_approx(TimeServer.timer_get_total_time(rid), 4.0), "RID endpoint: total time")
+	TimeServer.timer_start(rid)
+	expect(TimeServer.timer_is_running(rid), "RID endpoint: running")
+	TimeServer.timer_set_paused(rid, true)
+	expect(TimeServer.timer_is_paused(rid), "RID endpoint: paused")
+	TimeServer.timer_set_paused(rid, false)
+	TimeServer.timer_add_time(rid, 1.0)
+	expect(TimeServer.timer_get_time_left(rid) > 4.5, "RID endpoint: add_time")
+	TimeServer.timer_stop(rid)
+	expect(not TimeServer.timer_is_running(rid), "RID endpoint: stopped")
+	TimeServer.free_rid(rid)
+	expect(not TimeServer.timer_is_valid(rid), "free_rid invalidates the RID")
 
 	# pause_all / resume_all / stop_all act on instances, and on Timer nodes only when they run on the server.
 	var timer := _add_timer()
 	var node_counts := _watch(timer)
 	timer.start(5.0)
 	instance.start()
-	TimerServer.pause_all()
+	TimeServer.pause_all_timers()
 	expect(instance.is_paused(), "pause_all pauses the instance")
 	if on:
 		expect(timer.paused, "pause_all pauses the Timer node")
@@ -320,10 +320,10 @@ func _test_server_lookup_and_all() -> void:
 	else:
 		expect(not timer.paused, "pause_all does not pause the Timer node on Godot's own path")
 		expect_equal(node_counts.pause_changed, 0, "pause_all: node emits no pause_changed")
-	TimerServer.resume_all()
+	TimeServer.resume_all_timers()
 	expect(not timer.is_paused(), "resume_all leaves the node running")
 	expect(not instance.is_paused(), "resume_all resumes the instance")
-	TimerServer.stop_all()
+	TimeServer.stop_all_timers()
 	expect(instance.is_stopped(), "stop_all stops the instance")
 	if on:
 		expect(timer.is_stopped(), "stop_all stops the node")
@@ -336,33 +336,33 @@ func _test_server_lookup_and_all() -> void:
 
 
 func _test_instance_alive() -> void:
-	var instance := TimerServer.create_timer(_make_info(0.2))
+	var instance := TimeServer.create_timer(_make_info(0.2))
 	var rid := instance.get_rid()
 	var counts := _watch(instance)
 	instance.start()
 	instance = null
-	expect(TimerServer.timer_is_valid(rid), "running TimerInstance stays alive without a reference")
+	expect(TimeServer.timer_is_valid(rid), "running TimerInstance stays alive without a reference")
 	await _wait(0.5)
 	expect_equal(counts.timeout, 1, "dropped running TimerInstance still times out")
-	expect(not TimerServer.timer_is_valid(rid), "TimerInstance is freed after it ends")
+	expect(not TimeServer.timer_is_valid(rid), "TimerInstance is freed after it ends")
 
 	# A stopped instance without a reference is freed at once.
-	var idle := TimerServer.create_timer(_make_info(1.0))
+	var idle := TimeServer.create_timer(_make_info(1.0))
 	var idle_rid := idle.get_rid()
 	idle = null
-	expect(not TimerServer.timer_is_valid(idle_rid), "stopped TimerInstance is freed with its last reference")
+	expect(not TimeServer.timer_is_valid(idle_rid), "stopped TimerInstance is freed with its last reference")
 
 
 func _test_format_time() -> void:
-	expect_equal(TimerServer.format_time(75.4), "01:15", "format_time default")
-	expect_equal(TimerServer.format_time(4503.25), "75:03", "format_time: largest unit carries the amount")
-	expect_equal(TimerServer.format_time(3723.456, "{h}:{mm}:{ss}.{cs}"), "1:02:03.45", "format_time hours")
-	expect_equal(TimerServer.format_time(3723.456, "{s}.{ms}"), "3723.456", "format_time seconds and milliseconds")
-	expect_equal(TimerServer.format_time(59.99, "{mm}:{ss}"), "00:59", "format_time truncates")
-	expect_equal(TimerServer.format_time(59.01, "{mm}:{ss}", true), "01:00", "format_time rounds up")
-	expect_equal(TimerServer.format_time(0.2, "{s}", true), "1", "format_time rounds up to 1")
-	expect_equal(TimerServer.format_time(-3.0, "{s}"), "0", "format_time clamps negative")
-	var instance := TimerServer.create_timer(_make_info(2.0))
+	expect_equal(TimeServer.format_time(75.4), "01:15", "format_time default")
+	expect_equal(TimeServer.format_time(4503.25), "75:03", "format_time: largest unit carries the amount")
+	expect_equal(TimeServer.format_time(3723.456, "{h}:{mm}:{ss}.{cs}"), "1:02:03.45", "format_time hours")
+	expect_equal(TimeServer.format_time(3723.456, "{s}.{ms}"), "3723.456", "format_time seconds and milliseconds")
+	expect_equal(TimeServer.format_time(59.99, "{mm}:{ss}"), "00:59", "format_time truncates")
+	expect_equal(TimeServer.format_time(59.01, "{mm}:{ss}", true), "01:00", "format_time rounds up")
+	expect_equal(TimeServer.format_time(0.2, "{s}", true), "1", "format_time rounds up to 1")
+	expect_equal(TimeServer.format_time(-3.0, "{s}"), "0", "format_time clamps negative")
+	var instance := TimeServer.create_timer(_make_info(2.0))
 	expect_equal(instance.get_time_text(), "00:02", "TimerInstance.get_time_text")
 
 
