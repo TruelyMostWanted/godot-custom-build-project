@@ -41,6 +41,7 @@ func _run_tests() -> void:
 	_test_settings()
 	await _test_time_source()
 	_test_dock_tools()
+	_test_save_extensions()
 
 
 func _test_constants() -> void:
@@ -519,3 +520,10 @@ func _test_save_formats() -> void:
 	var tres_path := "user://subtitle_save_format.tres"
 	expect(ResourceSaver.save(subtitle, tres_path) != OK, "saving as .tres is refused")
 	expect(not FileAccess.file_exists(tres_path), "no .tres file is written")
+# The save dialog offers only the subtitle extensions (#752).
+func _test_save_extensions() -> void:
+	var extensions: PackedStringArray = ResourceSaver.get_recognized_extensions(Subtitle.new())
+	expect("srt" in extensions, "Subtitle offers .srt")
+	expect("vtt" in extensions, "Subtitle offers .vtt")
+	expect(not "tres" in extensions, "Subtitle offers no .tres")
+	expect(not "res" in extensions, "Subtitle offers no .res")

@@ -32,6 +32,7 @@ func _run_tests() -> void:
 	_test_resource_file()
 	_test_save_formats()
 	_remove_db()
+	_test_save_extensions()
 
 
 func _remove_db() -> void:
@@ -270,3 +271,10 @@ func _test_save_formats() -> void:
 	expect_equal(created.execute("CREATE TABLE t (id INTEGER);"), OK, "a table can be created in the new database")
 	created.close()
 	DirAccess.remove_absolute(new_path)
+# The save dialog offers only the database extensions (#752).
+func _test_save_extensions() -> void:
+	var extensions: PackedStringArray = ResourceSaver.get_recognized_extensions(SQLiteDatabase.new())
+	for extension: String in ["db", "sqlite", "sqlite3", "db3"]:
+		expect(extension in extensions, "SQLiteDatabase offers .%s" % extension)
+	expect(not "tres" in extensions, "SQLiteDatabase offers no .tres")
+	expect(not "res" in extensions, "SQLiteDatabase offers no .res")

@@ -52,6 +52,7 @@ public partial class Test : FeatureTest
         TestOwnClock();
         TestSettings();
         await TestTimeSource();
+        TestSaveExtensions();
     }
 
     private void TestConstants()
@@ -558,5 +559,13 @@ public partial class Test : FeatureTest
         var tresPath = "user://subtitle_save_format.tres";
         Expect(ResourceSaver.Save(subtitle, tresPath) != Error.Ok, "saving as .tres is refused");
         Expect(!FileAccess.FileExists(tresPath), "no .tres file is written");
+    // The save dialog offers only the subtitle extensions (#752).
+    private void TestSaveExtensions()
+    {
+        string[] extensions = ResourceSaver.GetRecognizedExtensions(new Subtitle());
+        Expect(extensions.Contains("srt"), "Subtitle offers .srt");
+        Expect(extensions.Contains("vtt"), "Subtitle offers .vtt");
+        Expect(!extensions.Contains("tres"), "Subtitle offers no .tres");
+        Expect(!extensions.Contains("res"), "Subtitle offers no .res");
     }
 }

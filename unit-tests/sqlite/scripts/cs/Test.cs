@@ -38,6 +38,7 @@ public partial class Test : FeatureTest
         TestSchema();
         TestResourceFile();
         TestSaveFormats();
+        TestSaveExtensions();
         RemoveDb();
         return Task.CompletedTask;
     }
@@ -303,5 +304,15 @@ public partial class Test : FeatureTest
         ExpectEqual(created.Execute("CREATE TABLE t (id INTEGER);"), Error.Ok, "a table can be created in the new database");
         created.Close();
         DirAccess.RemoveAbsolute(newPath);
+    // The save dialog offers only the database extensions (#752).
+    private void TestSaveExtensions()
+    {
+        string[] extensions = ResourceSaver.GetRecognizedExtensions(new SQLiteDatabase());
+        foreach (string extension in new[] { "db", "sqlite", "sqlite3", "db3" })
+        {
+            Expect(extensions.Contains(extension), $"SQLiteDatabase offers .{extension}");
+        }
+        Expect(!extensions.Contains("tres"), "SQLiteDatabase offers no .tres");
+        Expect(!extensions.Contains("res"), "SQLiteDatabase offers no .res");
     }
 }

@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using TruelyInteractive.Checks;
@@ -33,6 +34,7 @@ public partial class Test : FeatureTest
         }
         TestInvalidFiles();
         TestResFiles();
+        TestSaveExtensions();
     }
 
     private static void CopyToUser(string fileName, string extension)
@@ -118,5 +120,22 @@ public partial class Test : FeatureTest
         Expect(GD.Load(Res + "/clip.ogv") is VideoStreamTheora, "res:// .ogv without import loads");
         Expect(GD.Load(Res + "/kept_clip.ogv") is VideoStreamTheora, ".ogv with import mode Keep File loads");
         Expect(GD.Load(Res + "/testsrc.webm") is VideoStreamWebm, "res:// .webm loads");
+    }
+
+    // ResourceSaver in code keeps .tres and .res for Godot's video streams; only the editor's save dialog lists none (#752).
+    private void TestSaveExtensions()
+    {
+        foreach (string className in new[] { "VideoStreamTheora", "VideoStreamWebm" })
+        {
+            var resource = (Resource)ClassDB.Instantiate(className);
+            string[] extensions = ResourceSaver.GetRecognizedExtensions(resource);
+            Expect(extensions.Contains("tres"), $"{className} keeps .tres in code");
+            Expect(extensions.Contains("res"), $"{className} keeps .res in code");
+            string path = $"user://own-format-{className}.tres";
+            ExpectEqual(ResourceSaver.Save(resource, path), Error.Ok, $"{className} is saved as .tres");
+            Resource loaded = ResourceLoader.Load(path, "", ResourceLoader.CacheMode.Ignore);
+            Expect(loaded != null && loaded.IsClass(className), $"a .tres of {className} loads again");
+            DirAccess.RemoveAbsolute(path);
+        }
     }
 }
