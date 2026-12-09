@@ -12,12 +12,12 @@ func _run_tests() -> void:
 	_test_outside_change()
 	_test_unknown_bus()
 	_test_mute()
-	AudioServer.remove_bus(AudioServer.bus_count - 1)
-	# The test bus leaves no stored record behind for the next run.
+	# The test bus leaves no stored record behind; removed first, so the layout change warns about no missing bus.
 	var record := AudioBusSettingsServer.find_record("SliderMusic")
 	if record >= 0:
 		AudioBusSettingsServer.remove_record(record)
 		AudioBusSettingsServer.save()
+	AudioServer.remove_bus(AudioServer.bus_count - 1)
 
 
 func _bus() -> int:
