@@ -1,11 +1,11 @@
 extends FeatureTest
-## Full API test of Statistics (Statistic, StatisticsServer, StatisticLabel, StatisticsView). Same tests as scripts/cs/Test.cs.
+## Full API test of Statistics (Statistic, StatisticsServer, StatisticLabel, StatisticsView). Same tests as scripts/cs/Test.cs. Data table: a doubled id and a bad condition text print an error.
 ## Engine errors printed on purpose, once each: unknown id, duplicate Statistics id, null Statistics, unknown unload, increment_only.
 
 const SAVE_PATH: String = "user://statistics_test.cfg"
 const MISSING_PATH: String = "user://statistics_missing.cfg"
 const JSON_PATH: String = "user://statistics_test.json"
-const AUTO_SAVE_SETTING: String = "statistics/auto_save"
+const AUTO_SAVE_SETTING: String = "analytics/statistics/auto_save"
 
 var _changes: Array = []
 var _loaded_ids: Array = []
@@ -32,6 +32,7 @@ func _run_tests() -> void:
 	_test_load_missing()
 	_test_label()
 	_test_view()
+	_test_data_table()
 	_test_project_settings()
 	_cleanup()
 
@@ -390,13 +391,41 @@ func _test_view() -> void:
 	view.free()
 
 
+func _test_data_table() -> void:
+	var source: Statistics = Statistics.new()
+	var kills: Statistic = Statistic.new()
+	kills.id = &"kills"
+	kills.display_name = "Kills"
+	kills.min_value = 0.0
+	kills.increment_only = true
+	var distance: Statistic = Statistic.new()
+	distance.id = &"distance"
+	distance.value_type = Statistic.TYPE_FLOAT
+	distance.max_value = 100.5
+	source.entries = [kills, distance]
+	var table: DataTable = source.to_data_table()
+	expect_equal(table.get_row_count(), 2, "to_data_table has one row per statistic")
+	expect_equal(table.get_cell(1, table.find_column("value_type")), "float", "value_type is shown by name")
+	expect(not table.has_cell(0, table.find_column("max_value")), "an open limit has no cell")
+	var target: Statistics = Statistics.new()
+	expect_equal(target.set_from_data_table(table), OK, "set_from_data_table accepts its own table")
+	expect_equal(target.to_json(), source.to_json(), "the round trip loses nothing")
+	table.set_cell(0, table.find_column("display_name"), "Enemies")
+	expect_equal(target.set_from_data_table(table), OK, "an edited table is accepted")
+	expect_equal(target.entries[0].display_name, "Enemies", "the edit arrives in the entry")
+	table.add_row()
+	table.set_cell(2, table.find_column("id"), "kills")
+	expect_equal(target.set_from_data_table(table), ERR_INVALID_DATA, "a doubled id is refused")
+	expect_equal(target.entries.size(), 2, "a refused table changes nothing")
+
+
 func _test_project_settings() -> void:
-	expect_equal(ProjectSettings.get_setting("statistics/enabled"), false, "enabled defaults to false")
-	expect_equal(ProjectSettings.get_setting("statistics/definitions"), "", "definitions defaults to empty")
-	expect_equal(ProjectSettings.get_setting("statistics/values"), "user://statistics.cfg", "values defaults to user://statistics.cfg")
+	expect_equal(ProjectSettings.get_setting("analytics/statistics/enabled"), false, "enabled defaults to false")
+	expect_equal(ProjectSettings.get_setting("analytics/statistics/definitions"), "", "definitions defaults to empty")
+	expect_equal(ProjectSettings.get_setting("analytics/statistics/values"), "user://statistics.cfg", "values defaults to user://statistics.cfg")
 	expect_equal(ProjectSettings.get_setting(AUTO_SAVE_SETTING), 0, "auto_save defaults to On Unlock")
-	expect_equal(ProjectSettings.get_setting("statistics/auto_save_interval"), 60.0, "auto_save_interval defaults to 60")
-	expect_equal(ProjectSettings.get_setting("statistics/auto_load_packs"), false, "auto_load_packs defaults to false")
+	expect_equal(ProjectSettings.get_setting("analytics/statistics/auto_save_interval"), 60.0, "auto_save_interval defaults to 60")
+	expect_equal(ProjectSettings.get_setting("analytics/statistics/auto_load_packs"), false, "auto_load_packs defaults to false")
 	ProjectSettings.set_setting(AUTO_SAVE_SETTING, StatisticsServer.AUTO_SAVE_INTERVAL)
 	expect_equal(ProjectSettings.get_setting(AUTO_SAVE_SETTING), 1, "auto_save can be set to Interval")
 	ProjectSettings.set_setting(AUTO_SAVE_SETTING, StatisticsServer.AUTO_SAVE_ON_UNLOCK)

@@ -47,6 +47,7 @@ public partial class Test : FeatureTest
         TestView();
         TestPopup();
         await TestPopupFit();
+        TestDataTable();
         TestProjectSettings();
         TestSavePathsAndSignals();
         Cleanup();
@@ -385,14 +386,55 @@ public partial class Test : FeatureTest
         parent.Free();
     }
 
+    private void TestDataTable()
+    {
+        var achievements = new Godot.Achievements();
+        var first = new Achievement { Id = "slayer", MatchMode = Achievement.Match.Any };
+        var one = new AchievementCondition { Statistic = "games_played", Value = 1 };
+        var two = new AchievementCondition { Statistic = "meatpack/kills", Compare = AchievementCondition.Comparison.GreaterThan, Value = 10 };
+        first.Conditions = new Array<AchievementCondition> { one, two };
+        achievements.Entries = new Array<Achievement> { first };
+        DataTable table = achievements.ToDataTable();
+        int conditions = table.FindColumn("conditions");
+        ExpectEqual((string)table.GetCell(0, conditions), "games_played >= 1; meatpack/kills > 10", "conditions are one text");
+        ExpectEqual((string)table.GetCell(0, table.FindColumn("match_mode")), "any", "match_mode is shown by name");
+        ExpectEqual(achievements.SetFromDataTable(table), Error.Ok, "set_from_data_table accepts its own table");
+        Expect(achievements.Entries[0] == first, "a row with an existing id updates that achievement");
+        ExpectEqual(first.Conditions.Count, 2, "the conditions are parsed back");
+        table.SetCell(0, conditions, "kills != 3; distance <= 2.5");
+        ExpectEqual(achievements.SetFromDataTable(table), Error.Ok, "an edited condition text is accepted");
+        ExpectEqual(first.Conditions[0].Compare, AchievementCondition.Comparison.NotEqual, "!= is NOT_EQUAL");
+        ExpectEqual(first.Conditions[1].Value, 2.5, "the value is read back");
+        table.SetCell(0, conditions, "kills >>> 3");
+        table.SetCell(0, table.FindColumn("display_name"), "Slayer");
+        ExpectEqual(achievements.SetFromDataTable(table), Error.ParseError, "a bad condition text is reported");
+        ExpectEqual(first.DisplayName, "Slayer", "the other cells are applied");
+        ExpectEqual(first.Conditions.Count, 2, "the old conditions stay");
+        ExpectEqual((string)first.Conditions[0].Statistic, "kills", "the old condition is unchanged");
+        table.SetCell(0, conditions, "kills > 3");
+        int count = achievements.Entries.Count;
+        table.AddRow();
+        table.AddRow();
+        ExpectEqual(achievements.SetFromDataTable(table), Error.Ok, "empty new rows are accepted");
+        ExpectEqual(achievements.Entries.Count, count, "empty new rows are skipped");
+        table.AddRow(new Godot.Collections.Dictionary { { "id", "fresh" }, { "conditions", "kills >>> 1" } });
+        ExpectEqual(achievements.SetFromDataTable(table), Error.ParseError, "a new achievement with a bad condition is reported");
+        ExpectEqual(achievements.Entries.Count, count, "a new achievement with a bad condition is not added");
+        table.SetCell(table.GetRowCount() - 1, conditions, "");
+        ExpectEqual(achievements.SetFromDataTable(table), Error.Ok, "a row with only an id is accepted");
+        Achievement fresh = achievements.Entries[count];
+        ExpectEqual(fresh.DisplayName, "", "an empty cell is an empty text");
+        ExpectEqual(fresh.Category, "", "an empty category is an empty text");
+    }
+
     private void TestProjectSettings()
     {
-        Expect(!(bool)ProjectSettings.GetSetting("achievements/enabled"), "enabled defaults to false");
-        ExpectEqual((string)ProjectSettings.GetSetting("achievements/definitions"), "", "definitions defaults to empty");
-        ExpectEqual((string)ProjectSettings.GetSetting("achievements/states"), "user://achievements.cfg", "states defaults to user://achievements.cfg");
-        ExpectEqual((int)ProjectSettings.GetSetting("achievements/auto_save"), (int)AchievementsServer.AutoSave.OnUnlock, "auto_save defaults to On Unlock");
-        ExpectEqual((double)ProjectSettings.GetSetting("achievements/auto_save_interval"), 60.0, "auto_save_interval defaults to 60");
-        Expect(!(bool)ProjectSettings.GetSetting("achievements/auto_load_packs"), "auto_load_packs defaults to false");
+        Expect(!(bool)ProjectSettings.GetSetting("analytics/achievements/enabled"), "enabled defaults to false");
+        ExpectEqual((string)ProjectSettings.GetSetting("analytics/achievements/definitions"), "", "definitions defaults to empty");
+        ExpectEqual((string)ProjectSettings.GetSetting("analytics/achievements/states"), "user://achievements.cfg", "states defaults to user://achievements.cfg");
+        ExpectEqual((int)ProjectSettings.GetSetting("analytics/achievements/auto_save"), (int)AchievementsServer.AutoSave.OnUnlock, "auto_save defaults to On Unlock");
+        ExpectEqual((double)ProjectSettings.GetSetting("analytics/achievements/auto_save_interval"), 60.0, "auto_save_interval defaults to 60");
+        Expect(!(bool)ProjectSettings.GetSetting("analytics/achievements/auto_load_packs"), "auto_load_packs defaults to false");
     }
 
     private void TestSavePathsAndSignals()
