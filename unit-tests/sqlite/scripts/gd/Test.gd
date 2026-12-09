@@ -31,6 +31,7 @@ func _run_tests() -> void:
 	_test_schema()
 	_test_resource_file()
 	_remove_db()
+	_test_save_extensions()
 
 
 func _remove_db() -> void:
@@ -248,3 +249,12 @@ func _test_resource_file() -> void:
 	loaded.close()
 	var empty := SQLiteDatabase.new()
 	expect_equal(empty.open(), ERR_INVALID_PARAMETER, "open without a path needs a loaded file")
+
+
+# The save dialog offers only the database extensions (#752).
+func _test_save_extensions() -> void:
+	var extensions: PackedStringArray = ResourceSaver.get_recognized_extensions(SQLiteDatabase.new())
+	for extension: String in ["db", "sqlite", "sqlite3", "db3"]:
+		expect(extension in extensions, "SQLiteDatabase offers .%s" % extension)
+	expect(not "tres" in extensions, "SQLiteDatabase offers no .tres")
+	expect(not "res" in extensions, "SQLiteDatabase offers no .res")

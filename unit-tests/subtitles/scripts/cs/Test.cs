@@ -51,6 +51,7 @@ public partial class Test : FeatureTest
         TestOwnClock();
         TestSettings();
         await TestTimeSource();
+        TestSaveExtensions();
     }
 
     private void TestConstants()
@@ -544,5 +545,15 @@ public partial class Test : FeatureTest
         Expect(subtitle.SetFromDataTable(sparse) == Error.Ok, "SetFromDataTable(): accepts a table with fewer columns");
         Expect(subtitle.GetSegment(0).Kind == SubtitleSegment.KindEnum.OnScreenText, "SetFromDataTable(): a kind out of range is clamped");
         Expect(subtitle.GetSegment(0).EndTime == 0.0, "SetFromDataTable(): a missing column keeps the default");
+    }
+
+    // The save dialog offers only the subtitle extensions (#752).
+    private void TestSaveExtensions()
+    {
+        string[] extensions = ResourceSaver.GetRecognizedExtensions(new Subtitle());
+        Expect(extensions.Contains("srt"), "Subtitle offers .srt");
+        Expect(extensions.Contains("vtt"), "Subtitle offers .vtt");
+        Expect(!extensions.Contains("tres"), "Subtitle offers no .tres");
+        Expect(!extensions.Contains("res"), "Subtitle offers no .res");
     }
 }

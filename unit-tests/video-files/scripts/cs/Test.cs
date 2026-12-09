@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using TruelyInteractive.Checks;
@@ -33,6 +34,7 @@ public partial class Test : FeatureTest
         }
         TestInvalidFiles();
         TestResFiles();
+        TestSaveExtensions();
     }
 
     private static void CopyToUser(string fileName, string extension)
@@ -118,5 +120,20 @@ public partial class Test : FeatureTest
         Expect(GD.Load(Res + "/clip.ogv") is VideoStreamTheora, "res:// .ogv without import loads");
         Expect(GD.Load(Res + "/kept_clip.ogv") is VideoStreamTheora, ".ogv with import mode Keep File loads");
         Expect(GD.Load(Res + "/testsrc.webm") is VideoStreamWebm, "res:// .webm loads");
+    }
+
+    // The save dialog offers no .tres or .res for a stream that has no saver of its own format (#752).
+    private void TestSaveExtensions()
+    {
+        foreach (string className in new[] { "VideoStreamTheora", "VideoStreamWebm" })
+        {
+            var resource = (Resource)ClassDB.Instantiate(className);
+            string[] extensions = ResourceSaver.GetRecognizedExtensions(resource);
+            Expect(!extensions.Contains("tres"), $"{className} offers no .tres");
+            Expect(!extensions.Contains("res"), $"{className} offers no .res");
+            const string path = "user://own-format-refused.tres";
+            Expect(ResourceSaver.Save(resource, path) != Error.Ok, $"{className} is not saved as .tres");
+            Expect(!FileAccess.FileExists(path), $"no .tres file is written for {className}");
+        }
     }
 }

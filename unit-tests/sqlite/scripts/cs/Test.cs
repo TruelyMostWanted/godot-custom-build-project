@@ -37,6 +37,7 @@ public partial class Test : FeatureTest
         TestShippedDatabase();
         TestSchema();
         TestResourceFile();
+        TestSaveExtensions();
         RemoveDb();
         return Task.CompletedTask;
     }
@@ -280,5 +281,17 @@ public partial class Test : FeatureTest
         loaded.Close();
         var empty = new SQLiteDatabase();
         ExpectEqual(empty.Open(), Error.InvalidParameter, "Open without a path needs a loaded file");
+    }
+
+    // The save dialog offers only the database extensions (#752).
+    private void TestSaveExtensions()
+    {
+        string[] extensions = ResourceSaver.GetRecognizedExtensions(new SQLiteDatabase());
+        foreach (string extension in new[] { "db", "sqlite", "sqlite3", "db3" })
+        {
+            Expect(extensions.Contains(extension), $"SQLiteDatabase offers .{extension}");
+        }
+        Expect(!extensions.Contains("tres"), "SQLiteDatabase offers no .tres");
+        Expect(!extensions.Contains("res"), "SQLiteDatabase offers no .res");
     }
 }

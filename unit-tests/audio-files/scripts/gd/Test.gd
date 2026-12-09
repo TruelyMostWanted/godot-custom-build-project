@@ -23,7 +23,7 @@ func _run_tests() -> void:
 	_test_invalid_file()
 	_test_importer_precedence()
 	await _test_threaded()
-
+	_test_save_extensions()
 
 # A stereo stream of FRAMES frames: 2 bytes per frame and channel for 16 bits, 1 for 8 bits.
 func _make_wav(format: AudioStreamWAV.Format) -> AudioStreamWAV:
@@ -148,3 +148,23 @@ func _load_threaded(path: String, expected_class: String) -> void:
 	expect_equal(ResourceLoader.load_threaded_get_status(path), ResourceLoader.THREAD_LOAD_LOADED, "the threaded load of %s finishes" % path.get_file())
 	var stream: Resource = ResourceLoader.load_threaded_get(path)
 	expect_equal(stream.get_class(), expected_class, "load_threaded_get returns %s" % expected_class)
+
+
+# The save dialog offers no .tres or .res for a stream that has no saver of its own format (#752).
+func _test_save_extensions() -> void:
+	for class_name_text: String in ["AudioStreamMP3", "AudioStreamOggVorbis", "AudioStreamOpus"]:
+		var resource: Resource = ClassDB.instantiate(class_name_text)
+		var extensions: PackedStringArray = ResourceSaver.get_recognized_extensions(resource)
+		expect(not "tres" in extensions, "%s offers no .tres" % class_name_text)
+		expect(not "res" in extensions, "%s offers no .res" % class_name_text)
+		var path: String = "user://own-format-refused.tres"
+		expect(ResourceSaver.save(resource, path) != OK, "%s is not saved as .tres" % class_name_text)
+		expect(not FileAccess.file_exists(path), "no .tres file is written for %s" % class_name_text)
+	var wav: AudioStreamWAV = AudioStreamWAV.new()
+	var wav_extensions: PackedStringArray = ResourceSaver.get_recognized_extensions(wav)
+	expect_equal(wav_extensions, PackedStringArray(["wav"]), "AudioStreamWAV offers only .wav")
+	for generated: String in ["AudioStreamGenerator", "AudioStreamPlaylist", "AudioStreamRandomizer"]:
+		var stream: Resource = ClassDB.instantiate(generated)
+		var generated_extensions: PackedStringArray = ResourceSaver.get_recognized_extensions(stream)
+		expect("tres" in generated_extensions, "%s keeps .tres" % generated)
+		expect("res" in generated_extensions, "%s keeps .res" % generated)

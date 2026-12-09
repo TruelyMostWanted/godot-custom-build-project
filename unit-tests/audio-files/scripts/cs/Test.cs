@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using TruelyInteractive.Checks;
@@ -32,6 +33,7 @@ public partial class Test : FeatureTest
         TestInvalidFile();
         TestImporterPrecedence();
         await TestThreaded();
+        TestSaveExtensions();
     }
 
     // A stereo stream of Frames frames: 2 bytes per frame and channel for 16 bits, 1 for 8 bits.
@@ -173,5 +175,31 @@ public partial class Test : FeatureTest
         ExpectEqual(ResourceLoader.LoadThreadedGetStatus(path), ResourceLoader.ThreadLoadStatus.Loaded, $"the threaded load of {file} finishes");
         Resource stream = ResourceLoader.LoadThreadedGet(path);
         ExpectEqual(stream.GetClass(), expectedClass, $"LoadThreadedGet returns {expectedClass}");
+    }
+
+    // The save dialog offers no .tres or .res for a stream that has no saver of its own format (#752).
+    private void TestSaveExtensions()
+    {
+        foreach (string className in new[] { "AudioStreamMP3", "AudioStreamOggVorbis", "AudioStreamOpus" })
+        {
+            var resource = (Resource)ClassDB.Instantiate(className);
+            string[] extensions = ResourceSaver.GetRecognizedExtensions(resource);
+            Expect(!extensions.Contains("tres"), $"{className} offers no .tres");
+            Expect(!extensions.Contains("res"), $"{className} offers no .res");
+            const string path = "user://own-format-refused.tres";
+            Expect(ResourceSaver.Save(resource, path) != Error.Ok, $"{className} is not saved as .tres");
+            Expect(!FileAccess.FileExists(path), $"no .tres file is written for {className}");
+        }
+        var wav = new AudioStreamWav();
+        string[] wavExtensions = ResourceSaver.GetRecognizedExtensions(wav);
+        ExpectEqual(wavExtensions.Length, 1, "AudioStreamWAV offers one extension");
+        Expect(wavExtensions.Contains("wav"), "AudioStreamWAV offers only .wav");
+        foreach (string generated in new[] { "AudioStreamGenerator", "AudioStreamPlaylist", "AudioStreamRandomizer" })
+        {
+            var stream = (Resource)ClassDB.Instantiate(generated);
+            string[] generatedExtensions = ResourceSaver.GetRecognizedExtensions(stream);
+            Expect(generatedExtensions.Contains("tres"), $"{generated} keeps .tres");
+            Expect(generatedExtensions.Contains("res"), $"{generated} keeps .res");
+        }
     }
 }

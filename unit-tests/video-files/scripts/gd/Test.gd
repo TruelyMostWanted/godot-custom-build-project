@@ -22,6 +22,7 @@ func _run_tests() -> void:
 		await _test_threaded(video[1], video[2])
 	_test_invalid_files()
 	_test_res_files()
+	_test_save_extensions()
 
 
 func _copy_to_user(file_name: String, extension: String) -> void:
@@ -95,3 +96,15 @@ func _test_res_files() -> void:
 	expect(load(RES + "/clip.ogv") is VideoStreamTheora, "res:// .ogv without import loads")
 	expect(load(RES + "/kept_clip.ogv") is VideoStreamTheora, ".ogv with import mode Keep File loads")
 	expect(load(RES + "/testsrc.webm") is VideoStreamWebm, "res:// .webm loads")
+
+
+# The save dialog offers no .tres or .res for a stream that has no saver of its own format (#752).
+func _test_save_extensions() -> void:
+	for class_name_text: String in ["VideoStreamTheora", "VideoStreamWebm"]:
+		var resource: Resource = ClassDB.instantiate(class_name_text)
+		var extensions: PackedStringArray = ResourceSaver.get_recognized_extensions(resource)
+		expect(not "tres" in extensions, "%s offers no .tres" % class_name_text)
+		expect(not "res" in extensions, "%s offers no .res" % class_name_text)
+		var path: String = "user://own-format-refused.tres"
+		expect(ResourceSaver.save(resource, path) != OK, "%s is not saved as .tres" % class_name_text)
+		expect(not FileAccess.file_exists(path), "no .tres file is written for %s" % class_name_text)
