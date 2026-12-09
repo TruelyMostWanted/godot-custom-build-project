@@ -44,7 +44,7 @@ public partial class Example : Node
 
         // Picking a voice.
         var voices = new TtsVoiceOptionButton();
-        voices.Language = "en";
+        voices.VoiceLanguage = "en";
         voices.VoiceSelected += (voice) => GD.Print("Voice: ", voice);
         AddChild(voices);
 

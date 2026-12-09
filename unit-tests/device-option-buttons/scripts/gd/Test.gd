@@ -146,9 +146,9 @@ func _test_input_actions() -> void:
 func _test_tts_voices() -> void:
 	_selected.clear()
 	var voices := TTSVoiceOptionButton.new()
-	voices.language = "en"
+	voices.voice_language = "en"
 	add_child(voices)
-	expect_equal(voices.language, "en", "language is stored")
+	expect_equal(voices.voice_language, "en", "voice_language is stored")
 	expect_equal(voices.get_item_metadata(0), "", "Default comes first")
 	expect_equal(voices.disabled, not TTSVoiceOptionButton.is_tts_available(), "disabled without text-to-speech")
 	voices.voice = "voice-that-does-not-exist"

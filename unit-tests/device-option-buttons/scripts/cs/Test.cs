@@ -156,9 +156,9 @@ public partial class Test : FeatureTest
     {
         _selected.Clear();
         var voices = new TtsVoiceOptionButton();
-        voices.Language = "en";
+        voices.VoiceLanguage = "en";
         AddChild(voices);
-        ExpectEqual(voices.Language, "en", "language is stored");
+        ExpectEqual(voices.VoiceLanguage, "en", "VoiceLanguage is stored");
         ExpectEqual((string)voices.GetItemMetadata(0), "", "Default comes first");
         ExpectEqual(voices.Disabled, !TtsVoiceOptionButton.IsTtsAvailable(), "disabled without text-to-speech");
         voices.Voice = "voice-that-does-not-exist";

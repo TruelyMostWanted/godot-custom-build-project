@@ -39,7 +39,7 @@ func _ready() -> void:
 
 	# Picking a voice.
 	var voices := TTSVoiceOptionButton.new()
-	voices.language = "en"
+	voices.voice_language = "en"
 	voices.voice_selected.connect(func(voice: String) -> void: print("Voice: ", voice))
 	add_child(voices)
 
