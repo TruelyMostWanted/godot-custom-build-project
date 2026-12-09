@@ -54,6 +54,11 @@ public partial class Test : FeatureTest
         var slider = new AudioBusHSlider();
         slider.BusName = "SliderMusic";
         slider.Store = false;
+        AudioServer.SetBusVolumeDb(Bus(), 0.0f);
+        slider.DisplayMode = AudioBusHSlider.DisplayModeEnum.Decibel;
+        Expect(Mathf.IsEqualApprox(AudioServer.GetBusVolumeDb(Bus()), 0.0f), "switching the mode keeps the bus volume");
+        slider.DisplayMode = AudioBusHSlider.DisplayModeEnum.Linear;
+        Expect(Mathf.IsEqualApprox(AudioServer.GetBusVolumeDb(Bus()), 0.0f), "switching back keeps the bus volume");
         slider.DisplayMode = AudioBusHSlider.DisplayModeEnum.Decibel;
         ExpectEqual(slider.MinValue, -80.0, "decibel minimum");
         ExpectEqual(slider.MaxValue, 24.0, "decibel maximum");

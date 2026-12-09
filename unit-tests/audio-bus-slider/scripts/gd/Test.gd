@@ -43,6 +43,11 @@ func _test_decibel() -> void:
 	var slider := AudioBusHSlider.new()
 	slider.bus_name = &"SliderMusic"
 	slider.store = false
+	AudioServer.set_bus_volume_db(_bus(), 0.0)
+	slider.display_mode = AudioBusHSlider.DISPLAY_DECIBEL
+	expect(is_equal_approx(AudioServer.get_bus_volume_db(_bus()), 0.0), "switching the mode keeps the bus volume")
+	slider.display_mode = AudioBusHSlider.DISPLAY_LINEAR
+	expect(is_equal_approx(AudioServer.get_bus_volume_db(_bus()), 0.0), "switching back keeps the bus volume")
 	slider.display_mode = AudioBusHSlider.DISPLAY_DECIBEL
 	expect_equal(slider.min_value, -80.0, "decibel minimum")
 	expect_equal(slider.max_value, 24.0, "decibel maximum")
