@@ -26,6 +26,7 @@ func _run_tests() -> void:
 	_test_property_filter()
 	_test_nested_mode()
 	_test_nested_deep()
+	_test_nested_mixed()
 	_test_table_grid()
 	_test_table_container()
 	_test_operations()
@@ -515,7 +516,9 @@ func _test_nested_mode() -> void:
 	options.nested_mode = SerializerOptions.NESTED_DEFAULT
 	var default_table := DataTable.create_from_array(gear, null, options)
 	expect(default_table.find_column(&"data") != -1, "NESTED_DEFAULT: the nested resource stays one column")
-	expect_equal(default_table.get_cell(0, default_table.find_column(&"data")), null, "NESTED_DEFAULT: a nested resource without a path has no cell")
+	var default_cell: Dictionary = default_table.get_cell(0, default_table.find_column(&"data"))
+	expect_equal(default_cell.get("price"), 10, "NESTED_DEFAULT: a nested resource without a path is a record of its fields")
+	expect_equal(default_cell.get("label"), "L1", "NESTED_DEFAULT: the record holds every field")
 	options.nested_mode = SerializerOptions.NESTED_OBJECT
 	var object_table := DataTable.create_from_array(gear, null, options)
 	expect(object_table.find_column(&"data") != -1, "NESTED_OBJECT: one column with the object")
@@ -531,6 +534,8 @@ func _test_nested_mode() -> void:
 	expect(path_table.find_column(&"data") != -1, "NESTED_PATH: one column with the resource path")
 	expect_equal(path_table.get_cell(1, path_table.find_column(&"data")), data_path, "NESTED_PATH: the cell is the resource path")
 	DirAccess.remove_absolute(data_path)
+	# The file is gone: the entry holds a sub-resource again (a column of files and sub-resources is never flattened).
+	gear[1].data.resource_path = ""
 	options.nested_mode = SerializerOptions.NESTED_FLATTEN
 	var flat := DataTable.create_from_array(gear, null, options)
 	expect(flat.find_column(&"data.price") != -1, "NESTED_FLATTEN: the column data.price")
@@ -568,6 +573,64 @@ func _test_nested_deep() -> void:
 	expect_equal(loaded[1].gear.name, "Gear 2", "level one is created from the declared class")
 	expect_equal(loaded[1].gear.data.price, 20, "level two is created from the declared class of level one")
 	DirAccess.remove_absolute(path)
+
+
+# Resources in files and sub-resources in one column: each row comes back in its own form (engine #497).
+func _test_nested_mixed() -> void:
+	var data_path := "user://data_tables_gear_mixed.tres"
+	var in_file := DataTableGearData.new()
+	in_file.price = 99
+	in_file.label = "file"
+	expect_equal(ResourceSaver.save(in_file, data_path), OK, "mixed: the resource in a file is saved")
+	in_file.take_over_path(data_path)
+	for order: Array in [["file", "embedded", "null"], ["embedded", "file", "null"]]:
+		var gear := _make_gear_mixed(order, in_file)
+		for extension: String in ["json", "csv", "ini", "cfg", "xml"]:
+			var path := "user://data_tables_gear_mixed." + extension
+			var context := "mixed, %s first, %s" % [order[0], extension]
+			expect_equal(DataTable.save_array(gear, path), OK, context + ": save_array")
+			expect(not FileAccess.get_file_as_string(path).contains("res://{"), context + ": no record is written as a path")
+			var loaded: Array[DataTableGear] = []
+			expect_equal(DataTable.load_array(path, loaded), OK, context + ": load_array")
+			_expect_gear_mixed(loaded, order, data_path, context)
+			DirAccess.remove_absolute(path)
+		var table := DataTable.create_from_array(gear)
+		var filled: Array[DataTableGear] = []
+		expect_equal(table.fill_array(filled), OK, "mixed, %s first, DataTable: fill_array" % order[0])
+		_expect_gear_mixed(filled, order, data_path, "mixed, %s first, DataTable" % order[0])
+	DirAccess.remove_absolute(data_path)
+
+
+func _make_gear_mixed(order: Array, in_file: DataTableGearData) -> Array[DataTableGear]:
+	var gear: Array[DataTableGear] = []
+	for index in order.size():
+		var item := DataTableGear.new()
+		item.id = index + 1
+		item.name = "Gear %d" % (index + 1)
+		if order[index] == "file":
+			item.data = in_file
+		elif order[index] == "embedded":
+			item.data = DataTableGearData.new()
+			item.data.price = 10 * (index + 1)
+			item.data.label = "L%d" % (index + 1)
+		gear.append(item)
+	return gear
+
+
+func _expect_gear_mixed(loaded: Array[DataTableGear], order: Array, data_path: String, context: String) -> void:
+	if not expect_equal(loaded.size(), order.size(), context + ": one element per row"):
+		return
+	for index in order.size():
+		var data := loaded[index].data
+		var row := "%s: row %d" % [context, index]
+		if order[index] == "file":
+			expect(data != null and data.resource_path == data_path, row + " keeps the resource in a file")
+		elif order[index] == "embedded":
+			expect(data != null and data.resource_path.is_empty(), row + " is a sub-resource again")
+			expect_equal(data.price if data != null else -1, 10 * (index + 1), row + " keeps the price")
+			expect_equal(data.label if data != null else "", "L%d" % (index + 1), row + " keeps the label")
+		else:
+			expect(data == null, row + " stays null")
 
 
 func _test_table_grid() -> void:

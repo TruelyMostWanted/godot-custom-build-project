@@ -21,6 +21,7 @@ func _run_tests() -> void:
 	SubtitleServer.track_finished.connect(func(_id: int) -> void: _events.append("track_finished"))
 	SubtitleServer.track_canceled.connect(func(_id: int) -> void: _events.append("track_canceled"))
 	_test_constants()
+	_test_save_formats()
 	_test_segment()
 	_test_segment_list()
 	_test_validation()
@@ -40,6 +41,7 @@ func _run_tests() -> void:
 	_test_settings()
 	await _test_time_source()
 	_test_dock_tools()
+	_test_save_extensions()
 
 
 func _test_constants() -> void:
@@ -506,3 +508,24 @@ func _test_data_table() -> void:
 	expect_equal(subtitle.set_from_data_table(sparse), OK, "set_from_data_table(): accepts a table with fewer columns")
 	expect_equal(subtitle.get_segment(0).kind, SubtitleSegment.KIND_ON_SCREEN_TEXT, "set_from_data_table(): a kind out of range is clamped")
 	expect_equal(subtitle.get_segment(0).end_time, 0.0, "set_from_data_table(): a missing column keeps the default")
+
+
+func _test_save_formats() -> void:
+	var subtitle := Subtitle.new()
+	var extensions := ResourceSaver.get_recognized_extensions(subtitle)
+	expect(extensions.has("srt"), "the save dialog offers .srt")
+	expect(extensions.has("vtt"), "the save dialog offers .vtt")
+	expect(not extensions.has("tres"), "the save dialog does not offer .tres")
+	expect(not extensions.has("res"), "the save dialog does not offer .res")
+	var tres_path := "user://subtitle_save_format.tres"
+	expect(ResourceSaver.save(subtitle, tres_path) != OK, "saving as .tres is refused")
+	expect(not FileAccess.file_exists(tres_path), "no .tres file is written")
+
+
+# The save dialog offers only the subtitle extensions (#752).
+func _test_save_extensions() -> void:
+	var extensions: PackedStringArray = ResourceSaver.get_recognized_extensions(Subtitle.new())
+	expect("srt" in extensions, "Subtitle offers .srt")
+	expect("vtt" in extensions, "Subtitle offers .vtt")
+	expect(not "tres" in extensions, "Subtitle offers no .tres")
+	expect(not "res" in extensions, "Subtitle offers no .res")

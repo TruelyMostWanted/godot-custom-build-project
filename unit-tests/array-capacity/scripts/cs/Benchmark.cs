@@ -87,7 +87,7 @@ public partial class Benchmark : Node
     private long TypedCapacityAppend()
     {
         var stopwatch = Stopwatch.StartNew();
-        var items = Array<int>.WithCapacity(N);
+        var items = Array.WithCapacity<int>(N);
         for (int i = 0; i < N; i++)
         {
             items.Add(i);

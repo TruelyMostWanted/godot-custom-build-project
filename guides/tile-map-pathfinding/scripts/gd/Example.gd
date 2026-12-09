@@ -31,6 +31,13 @@ func _ready() -> void:
 	river_graph.update_all()
 	print("Cost of shallow water: ", river_graph.get_cell_cost(Vector2i(2, 2)))
 
+	# Follow the map while painting
+	options.auto_update = true
+	ground.set_cell(Vector2i(4, 2), 0, Vector2i(1, 0)) # A wall tile where the door was.
+	await get_tree().process_frame # The layer's update pass hands the changed cell to the graph.
+	print("Path after painting a wall: ", walk(Vector2i(0, 2), Vector2i(7, 2)))
+	options.auto_update = false
+
 	# Large maps
 	graph.get_astar_grid().jumping_enabled = true
 	var partial: Array[Vector2i] = graph.get_cell_path(Vector2i(0, 0), Vector2i(4, 0), true)

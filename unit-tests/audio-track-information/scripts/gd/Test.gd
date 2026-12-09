@@ -125,10 +125,10 @@ func _test_wrapper_streams() -> void:
 
 
 func _test_read_file_tags_setting() -> void:
-	expect_equal(ProjectSettings.get_setting("audio/info/read_file_tags"), true, "audio/info/read_file_tags defaults to true")
-	ProjectSettings.set_setting("audio/info/read_file_tags", false)
+	expect_equal(ProjectSettings.get_setting("audio/general/read_file_tags"), true, "audio/general/read_file_tags defaults to true")
+	ProjectSettings.set_setting("audio/general/read_file_tags", false)
 	var off: AudioStreamWAV = AudioStreamWAV.load_from_file(WAV_PATH)
 	expect_equal(off.title, "", "read_file_tags off: no tags are read")
-	ProjectSettings.set_setting("audio/info/read_file_tags", true)
+	ProjectSettings.set_setting("audio/general/read_file_tags", true)
 	var on: AudioStreamWAV = AudioStreamWAV.load_from_file(WAV_PATH)
 	expect_equal(on.title, "Wave Title", "read_file_tags on: the tags are read again")

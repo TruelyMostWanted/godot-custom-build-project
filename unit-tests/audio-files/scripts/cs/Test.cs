@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using TruelyInteractive.Checks;
@@ -27,11 +28,13 @@ public partial class Test : FeatureTest
         DirAccess.MakeDirRecursiveAbsolute(Dir);
         TestWavLoad();
         TestWavSave();
-        TestWavQoaRefused();
+        TestWavCompressedSave();
+        TestWavLoopAndTags();
         TestCompressedFormats();
         TestInvalidFile();
         TestImporterPrecedence();
         await TestThreaded();
+        TestSaveExtensions();
     }
 
     // A stereo stream of Frames frames: 2 bytes per frame and channel for 16 bits, 1 for 8 bits.
@@ -89,14 +92,48 @@ public partial class Test : FeatureTest
         }
     }
 
-    private void TestWavQoaRefused()
+    // IMA ADPCM (compress/mode 1) and QOA (2) are written as 16-bit PCM (#752).
+    private void TestWavCompressedSave()
     {
-        AudioStreamWav stream = MakeWav(AudioStreamWav.FormatEnum.Format16Bits);
-        stream.Format = AudioStreamWav.FormatEnum.Qoa;
-        string path = Dir + "/qoa.wav";
-        Expect(Array.IndexOf(ResourceSaver.GetRecognizedExtensions(stream), "wav") < 0, "no .wav is offered for QOA data");
-        ExpectEqual(ResourceSaver.Save(stream, path), Error.Unavailable, "ResourceSaver.Save refuses QOA data");
-        Expect(!FileAccess.FileExists(path), "nothing is written for QOA data");
+        string sourcePath = Dir + "/compressed_source.wav";
+        AudioStreamWav original = MakeWav(AudioStreamWav.FormatEnum.Format16Bits);
+        ExpectEqual(original.SaveToWav(sourcePath), Error.Ok, "the source WAV is written");
+        byte[] bytes = FileAccess.GetFileAsBytes(sourcePath);
+        foreach (int mode in new[] { 1, 2 })
+        {
+            var options = new Godot.Collections.Dictionary { { "compress/mode", mode } };
+            AudioStreamWav compressed = AudioStreamWav.LoadFromBuffer(bytes, options);
+            Expect(compressed != null, $"compress/mode {mode} gives a stream");
+            Expect(ResourceSaver.GetRecognizedExtensions(compressed).Contains("wav"), $"ResourceSaver offers .wav for compress/mode {mode}");
+            string path = $"{Dir}/compressed_{mode}.wav";
+            ExpectEqual(ResourceSaver.Save(compressed, path), Error.Ok, $"ResourceSaver.Save writes compress/mode {mode}");
+            var loaded = ResourceLoader.Load(path, "AudioStreamWAV", ResourceLoader.CacheMode.Ignore) as AudioStreamWav;
+            ExpectEqual(loaded.Format, AudioStreamWav.FormatEnum.Format16Bits, $"compress/mode {mode} is loaded as 16-bit PCM");
+            ExpectEqual(loaded.Stereo, compressed.Stereo, $"compress/mode {mode} keeps the channels");
+            ExpectEqual(loaded.GetLength(), compressed.GetLength(), $"compress/mode {mode} keeps the length");
+        }
+    }
+
+    // The loop goes into a smpl chunk, the tags into LIST/INFO (#752).
+    private void TestWavLoopAndTags()
+    {
+        foreach (AudioStreamWav.LoopModeEnum loopMode in new[] { AudioStreamWav.LoopModeEnum.Forward, AudioStreamWav.LoopModeEnum.Pingpong, AudioStreamWav.LoopModeEnum.Backward })
+        {
+            AudioStreamWav original = MakeWav(AudioStreamWav.FormatEnum.Format16Bits);
+            original.LoopMode = loopMode;
+            original.LoopBegin = 4;
+            original.LoopEnd = 20;
+            original.Tags = new Godot.Collections.Dictionary { { "title", "Tone" }, { "artist", "Test" } };
+            string path = $"{Dir}/loop_{(int)loopMode}.wav";
+            ExpectEqual(ResourceSaver.Save(original, path), Error.Ok, $"ResourceSaver.Save writes loop mode {(int)loopMode}");
+            var loaded = ResourceLoader.Load(path, "AudioStreamWAV", ResourceLoader.CacheMode.Ignore) as AudioStreamWav;
+            ExpectEqual(loaded.LoopMode, loopMode, $"loop mode {(int)loopMode} survives save and load");
+            ExpectEqual(loaded.LoopBegin, 4, "LoopBegin survives save and load");
+            ExpectEqual(loaded.LoopEnd, 20, "LoopEnd survives save and load");
+            Expect(loaded.Tags.ContainsKey("title") && (string)loaded.Tags["title"] == "Tone", "the title tag survives save and load");
+            Expect(loaded.Tags.ContainsKey("artist") && (string)loaded.Tags["artist"] == "Test", "the artist tag survives save and load");
+            Expect(loaded.Data.AsSpan().SequenceEqual(original.Data), "PCM data is unchanged next to the loop and tags");
+        }
     }
 
     private void TestCompressedFormats()
@@ -173,5 +210,31 @@ public partial class Test : FeatureTest
         ExpectEqual(ResourceLoader.LoadThreadedGetStatus(path), ResourceLoader.ThreadLoadStatus.Loaded, $"the threaded load of {file} finishes");
         Resource stream = ResourceLoader.LoadThreadedGet(path);
         ExpectEqual(stream.GetClass(), expectedClass, $"LoadThreadedGet returns {expectedClass}");
+    }
+
+    // ResourceSaver in code keeps .tres and .res for Godot's stream types; only the editor's save dialog lists the own formats alone (#752).
+    private void TestSaveExtensions()
+    {
+        foreach (string className in new[] { "AudioStreamMP3", "AudioStreamOggVorbis", "AudioStreamOpus", "AudioStreamWAV" })
+        {
+            var resource = (Resource)ClassDB.Instantiate(className);
+            string[] extensions = ResourceSaver.GetRecognizedExtensions(resource);
+            Expect(extensions.Contains("tres"), $"{className} keeps .tres in code");
+            Expect(extensions.Contains("res"), $"{className} keeps .res in code");
+            string path = $"{Dir}/own-format-{className}.tres";
+            ExpectEqual(ResourceSaver.Save(resource, path), Error.Ok, $"{className} is saved as .tres");
+            Resource loaded = ResourceLoader.Load(path, "", ResourceLoader.CacheMode.Ignore);
+            Expect(loaded != null && loaded.IsClass(className), $"a .tres of {className} loads again");
+        }
+        var wav = new AudioStreamWav();
+        wav.Format = AudioStreamWav.FormatEnum.Qoa;
+        Expect(ResourceSaver.GetRecognizedExtensions(wav).Contains("wav"), "AudioStreamWAV offers .wav in every format");
+        foreach (string generated in new[] { "AudioStreamGenerator", "AudioStreamPlaylist", "AudioStreamRandomizer" })
+        {
+            var stream = (Resource)ClassDB.Instantiate(generated);
+            string[] generatedExtensions = ResourceSaver.GetRecognizedExtensions(stream);
+            Expect(generatedExtensions.Contains("tres"), $"{generated} keeps .tres");
+            Expect(generatedExtensions.Contains("res"), $"{generated} keeps .res");
+        }
     }
 }

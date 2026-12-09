@@ -166,9 +166,9 @@ public partial class Example : Node
         history.Undo();
         GD.Print("Archer hp after undo: ", units.GetCell(0, hpColumn));
 
-        // The container does not own the history: remove it, then dispose it.
+        // The container does not own the history: remove it, then free it (an UndoRedo is no RefCounted).
         box.UndoRedo = null;
-        history.Dispose();
+        history.Free();
 
         // Arrays: a typed array of resources is a table, and the other way round.
         var squad = new Array<UnitRecord>();

@@ -144,11 +144,11 @@ public partial class Test : FeatureTest
 
     private void TestReadFileTagsSetting()
     {
-        ExpectEqual((bool)ProjectSettings.GetSetting("audio/info/read_file_tags"), true, "audio/info/read_file_tags defaults to true");
-        ProjectSettings.SetSetting("audio/info/read_file_tags", false);
+        ExpectEqual((bool)ProjectSettings.GetSetting("audio/general/read_file_tags"), true, "audio/general/read_file_tags defaults to true");
+        ProjectSettings.SetSetting("audio/general/read_file_tags", false);
         AudioStreamWav off = AudioStreamWav.LoadFromFile(WavPath);
         ExpectEqual(off.Title, "", "read_file_tags off: no tags are read");
-        ProjectSettings.SetSetting("audio/info/read_file_tags", true);
+        ProjectSettings.SetSetting("audio/general/read_file_tags", true);
         AudioStreamWav on = AudioStreamWav.LoadFromFile(WavPath);
         ExpectEqual(on.Title, "Wave Title", "read_file_tags on: the tags are read again");
     }

@@ -1,5 +1,5 @@
 extends SettingsServer
-## The "game" domain of the wiki guide. Registered by Example.gd (a game lists it in settings/startup/custom_servers).
+## The "game" domain of the wiki guide. Registered by Example.gd (a game lists it in settings/general/custom_servers).
 
 signal difficulty_changed(difficulty: int)
 

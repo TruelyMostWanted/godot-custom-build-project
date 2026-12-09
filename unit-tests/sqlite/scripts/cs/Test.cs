@@ -37,6 +37,8 @@ public partial class Test : FeatureTest
         TestShippedDatabase();
         TestSchema();
         TestResourceFile();
+        TestSaveFormats();
+        TestSaveExtensions();
         RemoveDb();
         return Task.CompletedTask;
     }
@@ -280,5 +282,39 @@ public partial class Test : FeatureTest
         loaded.Close();
         var empty = new SQLiteDatabase();
         ExpectEqual(empty.Open(), Error.InvalidParameter, "Open without a path needs a loaded file");
+    }
+
+    private void TestSaveFormats()
+    {
+        var database = new SQLiteDatabase();
+        var extensions = ResourceSaver.GetRecognizedExtensions(database);
+        Expect(extensions.Contains("db"), "the save dialog offers .db");
+        Expect(extensions.Contains("sqlite"), "the save dialog offers .sqlite");
+        Expect(extensions.Contains("sqlite3"), "the save dialog offers .sqlite3");
+        Expect(!extensions.Contains("tres"), "the save dialog does not offer .tres");
+        Expect(!extensions.Contains("res"), "the save dialog does not offer .res");
+        var tresPath = "user://sqlite_save_format.tres";
+        Expect(ResourceSaver.Save(database, tresPath) != Error.Ok, "saving as .tres is refused");
+        Expect(!FileAccess.FileExists(tresPath), "no .tres file is written");
+        var newPath = "user://sqlite_save_format.db";
+        ExpectEqual(ResourceSaver.Save(database, newPath), Error.Ok, "saving as .db creates the database file");
+        Expect(FileAccess.FileExists(newPath), "the new database file exists");
+        var created = GD.Load<SQLiteDatabase>(newPath);
+        ExpectEqual(created.Open(newPath), Error.Ok, "the new database file opens");
+        ExpectEqual(created.Execute("CREATE TABLE t (id INTEGER);"), Error.Ok, "a table can be created in the new database");
+        created.Close();
+        DirAccess.RemoveAbsolute(newPath);
+    }
+
+    // The save dialog offers only the database extensions (#752).
+    private void TestSaveExtensions()
+    {
+        string[] extensions = ResourceSaver.GetRecognizedExtensions(new SQLiteDatabase());
+        foreach (string extension in new[] { "db", "sqlite", "sqlite3", "db3" })
+        {
+            Expect(extensions.Contains(extension), $"SQLiteDatabase offers .{extension}");
+        }
+        Expect(!extensions.Contains("tres"), "SQLiteDatabase offers no .tres");
+        Expect(!extensions.Contains("res"), "SQLiteDatabase offers no .res");
     }
 }

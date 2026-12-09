@@ -40,6 +40,11 @@ public partial class Example : Control
         // Voices: FlowGraphPlayer.VoicePlayer voices waiting lines by itself
         player.VoicePlayer = "Voice";
 
+        // Subtitle file per line: a text-only file with several speakers, timed and spoken per segment
+        line.SubtitlePath = "res://dialogue/shop_intro.srt";
+        player.SubtitlePlayer = "Subtitles";
+        GD.Print("Subtitle file: ", line.SubtitlePath);
+
         // Choices and options
         var choice = new DialogueChoiceNode
         {

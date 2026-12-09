@@ -562,6 +562,7 @@ func _test_screen_progress() -> void:
 
 func _test_templates() -> void:
 	_test_splash_template()
+	_test_splash_template_follows_boot_settings()
 	_test_loading_template()
 	await _test_save_and_run()
 	await _test_count_label_empty_until_total()
@@ -573,12 +574,39 @@ func _test_splash_template() -> void:
 	var screen := scene.instantiate()
 	expect(screen is SplashScreen, "splash template root is a SplashScreen")
 	expect(screen.get_node_or_null("Background") is ColorRect, "splash has a Background")
-	expect(screen.get_node_or_null("Content/Column") != null, "splash has a Content/Column")
+	expect(screen.get_node_or_null("Content/Logo") is TextureRect, "splash has the Godot logo as Content/Logo")
+	expect(screen.get_node_or_null("Content/Column") == null, "splash has no project name column")
 	var player: AnimationPlayer = screen.get_node(screen.animation_player)
 	expect(player.has_animation(screen.intro_animation), "splash has its intro animation")
 	expect(player.has_animation(screen.outro_animation), "splash has its outro animation")
 	expect(player.get_animation(screen.intro_animation).length > 0.0, "the intro animation has a length")
 	screen.free()
+
+
+func _test_splash_template_follows_boot_settings() -> void:
+	var stretch_modes := [
+		[0, TextureRect.STRETCH_KEEP_CENTERED, TextureRect.EXPAND_KEEP_SIZE],
+		[1, TextureRect.STRETCH_KEEP_ASPECT_CENTERED, TextureRect.EXPAND_IGNORE_SIZE],
+		[2, TextureRect.STRETCH_KEEP_ASPECT_CENTERED, TextureRect.EXPAND_FIT_WIDTH_PROPORTIONAL],
+		[3, TextureRect.STRETCH_KEEP_ASPECT_CENTERED, TextureRect.EXPAND_FIT_HEIGHT_PROPORTIONAL],
+		[4, TextureRect.STRETCH_KEEP_ASPECT_COVERED, TextureRect.EXPAND_IGNORE_SIZE],
+		[5, TextureRect.STRETCH_SCALE, TextureRect.EXPAND_IGNORE_SIZE],
+	]
+	var previous = ProjectSettings.get_setting("application/boot_splash/stretch_mode", 1)
+	for entry in stretch_modes:
+		ProjectSettings.set_setting("application/boot_splash/stretch_mode", entry[0])
+		var screen := TransitionScreen.create_template(TransitionScreen.TEMPLATE_SPLASH).instantiate()
+		var logo := screen.get_node("Content/Logo") as TextureRect
+		expect_equal(logo.stretch_mode, entry[1], "stretch_mode %d sets the logo stretch mode" % entry[0])
+		expect_equal(logo.expand_mode, entry[2], "stretch_mode %d sets the logo expand mode" % entry[0])
+		screen.free()
+	ProjectSettings.set_setting("application/boot_splash/stretch_mode", previous)
+	var show_image = ProjectSettings.get_setting("application/boot_splash/show_image", true)
+	ProjectSettings.set_setting("application/boot_splash/show_image", false)
+	var no_image := TransitionScreen.create_template(TransitionScreen.TEMPLATE_SPLASH).instantiate()
+	expect(no_image.get_node_or_null("Content/Logo") == null, "show_image off creates no logo")
+	no_image.free()
+	ProjectSettings.set_setting("application/boot_splash/show_image", show_image)
 
 
 func _test_loading_template() -> void:

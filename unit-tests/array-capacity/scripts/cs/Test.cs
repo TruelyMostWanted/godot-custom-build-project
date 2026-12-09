@@ -29,9 +29,9 @@ public partial class Test : FeatureTest
         var untyped = Array.WithCapacity(100);
         ExpectEqual(untyped.Count, 0, "Array.WithCapacity(100) is empty");
         ExpectEqual(untyped.Capacity, 100, "Array.WithCapacity(100) reserves 100");
-        var typed = Array<int>.WithCapacity(1000);
-        ExpectEqual(typed.Count, 0, "Array<int>.WithCapacity(1000) is empty");
-        ExpectEqual(typed.Capacity, 1000, "Array<int>.WithCapacity(1000) reserves 1000");
+        var typed = Array.WithCapacity<int>(1000);
+        ExpectEqual(typed.Count, 0, "Array.WithCapacity<int>(1000) is empty");
+        ExpectEqual(typed.Capacity, 1000, "Array.WithCapacity<int>(1000) reserves 1000");
     }
 
     private void TestReserve()
@@ -88,7 +88,7 @@ public partial class Test : FeatureTest
 
     private void TestTyped()
     {
-        var numbers = Array<int>.WithCapacity(1000);
+        var numbers = Array.WithCapacity<int>(1000);
         ExpectEqual(numbers.Reserve(2000), Error.Ok, "typed Reserve(2000) returns Ok");
         numbers.Add(1);
         ExpectEqual(numbers.TrimExcess(), Error.Ok, "typed TrimExcess returns Ok");
@@ -100,7 +100,7 @@ public partial class Test : FeatureTest
     {
         ExpectThrows<System.ArgumentOutOfRangeException>(() => new Array().Reserve(-1), "Reserve(-1) throws ArgumentOutOfRangeException");
         ExpectThrows<System.ArgumentOutOfRangeException>(() => Array.WithCapacity(-1), "Array.WithCapacity(-1) throws ArgumentOutOfRangeException");
-        ExpectThrows<System.ArgumentOutOfRangeException>(() => Array<int>.WithCapacity(-1), "Array<int>.WithCapacity(-1) throws ArgumentOutOfRangeException");
+        ExpectThrows<System.ArgumentOutOfRangeException>(() => Array.WithCapacity<int>(-1), "Array.WithCapacity<int>(-1) throws ArgumentOutOfRangeException");
         var items = new Array { 1, 2 };
         ExpectThrows<System.ArgumentOutOfRangeException>(() => items.Capacity = items.Count - 1, "Capacity below Count throws ArgumentOutOfRangeException");
         var locked = new Array();

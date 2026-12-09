@@ -1,6 +1,6 @@
 extends FeatureTest
 ## Full API test of Settings Servers: SettingsServer, RecordSettingsServer, SettingsServerManager. Same tests as scripts/cs/Test.cs.
-## The domains "test_gd" (GDScript) and "test_cs" (C#) are listed in settings/startup/custom_servers and started before the main scene.
+## The domains "test_gd" (GDScript) and "test_cs" (C#) are listed in settings/general/custom_servers and started before the main scene.
 
 const DIR := "user://settings-servers-test-gd"
 const DOMAIN_SCRIPT := "res://scripts/gd/test_domain.gd"
@@ -18,6 +18,7 @@ var _bound_value: int = 0
 func _run_tests() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	_test_constants()
+	_test_settings_base()
 	_test_startup()
 	_test_domain_basics()
 	_test_validation()
@@ -660,4 +661,21 @@ func _run_probe() -> Dictionary:
 func _remove_dir(path: String) -> void:
 	for file_name: String in DirAccess.get_files_at(path):
 		DirAccess.remove_absolute(path.path_join(file_name))
+	DirAccess.remove_absolute(path)
+
+
+# Settings is the base of every domain resource (#751); old .tres files load as Settings.
+func _test_settings_base() -> void:
+	for domain in ["AccessibilitySettings", "AudioBusSettings", "AudioDeviceSettings", "Camera3DSettings", "EngineSettings", "GraphicsPresetSettings", "InputMapSettings", "InputSettings", "LanguageSettings", "RenderEffectSettings", "RenderQualitySettings", "ShadowSettings", "TextureSettings", "TextureStreamingSettings", "TTSPersonaSettings", "WindowSettings", "XRSettings"]:
+		expect_equal(ClassDB.get_parent_class(domain), "Settings", "%s extends Settings" % domain)
+	expect_equal(ClassDB.get_parent_class("InputActions"), "Settings", "InputActions extends Settings")
+	expect(InputMapSettingsServer.get_default_settings() is Settings, "the input_map domain resource is a Settings")
+	expect_equal(ClassDB.get_parent_class("AudioBusSetting"), "Resource", "a record does not extend Settings")
+	expect(SettingsServersTestSettings.new() is Settings, "a script domain extends Settings")
+	var path := DIR.path_join("old_language_settings.tres")
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	file.store_string("[gd_resource type=\"LanguageSettings\" format=3]\n\n[resource]\n")
+	file.close()
+	var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+	expect(loaded is LanguageSettings and loaded is Settings, "an old .tres file loads as Settings")
 	DirAccess.remove_absolute(path)

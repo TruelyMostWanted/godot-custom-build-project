@@ -1,7 +1,7 @@
 extends SceneTree
 ## Measurement (not part of the pass/fail checks) for #363: cost of reading track information.
 ## Generates 100 MP3 files (ID3v2.3 tag with a 500x500 noise JPEG cover, 40 frames) into user://363_measure/ and measures
-## load_from_file with audio/info/read_file_tags on and off, AudioStream.load_info and the first get_cover() decode.
+## load_from_file with audio/general/read_file_tags on and off, AudioStream.load_info and the first get_cover() decode.
 ## Prints a Markdown table.
 ##
 ## Run (headless, from the repository folder of the test project):
@@ -110,7 +110,7 @@ func _initialize() -> void:
 		file.close()
 		paths.append(path)
 
-	ProjectSettings.set_setting("audio/info/read_file_tags", true)
+	ProjectSettings.set_setting("audio/general/read_file_tags", true)
 	var t0 := Time.get_ticks_usec()
 	var failed_on := 0
 	var kept: Array[AudioStream] = []
@@ -122,14 +122,14 @@ func _initialize() -> void:
 			kept.append(s)
 	var load_on := (Time.get_ticks_usec() - t0) / 1000.0
 
-	ProjectSettings.set_setting("audio/info/read_file_tags", false)
+	ProjectSettings.set_setting("audio/general/read_file_tags", false)
 	t0 = Time.get_ticks_usec()
 	var failed_off := 0
 	for path in paths:
 		if AudioStreamMP3.load_from_file(path) == null:
 			failed_off += 1
 	var load_off := (Time.get_ticks_usec() - t0) / 1000.0
-	ProjectSettings.set_setting("audio/info/read_file_tags", true)
+	ProjectSettings.set_setting("audio/general/read_file_tags", true)
 
 	t0 = Time.get_ticks_usec()
 	var infos: Array[AudioStream] = []

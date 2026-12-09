@@ -350,6 +350,10 @@ public partial class Test : FeatureTest
         Expect(description.HasFile("res://pck/a.txt"), "undo: the old snapshot restores the entry");
         string pack = Root + "inspector.pck";
         ExpectEqual(PckPackageServer.Build(description, pack), Error.Ok, "Build Pack: the description is built");
+        // The dock and the Inspector both call PckPackageServer.Build with the description: a second build gives the same files.
+        string dockPack = Root + "inspector_dock.pck";
+        ExpectEqual(PckPackageServer.Build(description, dockPack), Error.Ok, "Build Pack from the dock: the description is built");
+        ExpectPaths(PckPackageServer.Open(dockPack).GetFilePaths(), PckPackageServer.Open(pack).GetFilePaths(), "the dock and the Inspector build the same files");
         PckPackage opened = PckPackageServer.Open(pack);
         var copy = new PckPackage { BasePack = pack, Alignment = opened.Alignment };
         copy.Set("files", opened.Get("files"));

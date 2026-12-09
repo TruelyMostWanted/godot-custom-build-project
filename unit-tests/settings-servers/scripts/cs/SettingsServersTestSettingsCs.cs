@@ -4,7 +4,7 @@ namespace TruelyInteractive.SettingsServers;
 
 /// <summary>Settings resource of the domain "test_cs": a float with a range hint and an enum.</summary>
 [GlobalClass]
-public partial class SettingsServersTestSettingsCs : Resource
+public partial class SettingsServersTestSettingsCs : Settings
 {
     [Export(PropertyHint.Range, "0,1,0.01")]
     public double Volume { get; set; } = 0.5;

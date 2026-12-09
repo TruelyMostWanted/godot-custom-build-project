@@ -327,6 +327,10 @@ func _test_inspector_data() -> void:
 	expect(description.has_file("res://pck/a.txt"), "undo: the old snapshot restores the entry")
 	var pack: String = ROOT + "inspector.pck"
 	expect_equal(PCKPackageServer.build(description, pack), OK, "Build Pack: the description is built")
+	# The dock and the Inspector both call PCKPackageServer.build with the description: a second build gives the same files.
+	var dock_pack: String = ROOT + "inspector_dock.pck"
+	expect_equal(PCKPackageServer.build(description, dock_pack), OK, "Build Pack from the dock: the description is built")
+	expect_equal(PCKPackageServer.open(dock_pack).get_file_paths(), PCKPackageServer.open(pack).get_file_paths(), "the dock and the Inspector build the same files")
 	var opened: PCKPackage = PCKPackageServer.open(pack)
 	var copy := PCKPackage.new()
 	copy.base_pack = pack

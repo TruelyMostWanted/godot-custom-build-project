@@ -46,6 +46,15 @@ public partial class Example : Node
         target.Timeout = 5.0;
         target.MaxRedirects = 2;
         // http.RequestTarget(target, variables);
+
+        // Fields left at inherit (Timeout -1, MaxRedirects -2, GZip Inherit) use the node's values.
+        http.Timeout = 10.0;
+        var inheriting = new HttpRequestTarget();
+        GD.Print(inheriting.Timeout, " ", inheriting.MaxRedirects, " ", inheriting.GZip);
+
+        // Wire the request to the node, then send it without an argument.
+        http.Target = saved;
+        // http.RequestTarget(null, savedVariables);
         GetTree().Quit();
     }
 

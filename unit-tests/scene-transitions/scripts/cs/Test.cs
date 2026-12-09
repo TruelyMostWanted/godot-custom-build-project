@@ -683,6 +683,7 @@ public partial class Test : FeatureTest
     private async Task RunTemplates()
     {
         TestSplashTemplate();
+        TestSplashTemplateFollowsBootSettings();
         TestLoadingTemplate();
         await NextFrame();
         await TestSaveAndRun();
@@ -696,13 +697,44 @@ public partial class Test : FeatureTest
         Node screen = scene.Instantiate();
         Expect(screen is SplashScreen, "splash template root is a SplashScreen");
         Expect(screen.GetNodeOrNull("Background") is ColorRect, "splash has a Background");
-        Expect(screen.GetNodeOrNull("Content/Column") != null, "splash has a Content/Column");
+        Expect(screen.GetNodeOrNull("Content/Logo") is TextureRect, "splash has the Godot logo as Content/Logo");
+        Expect(screen.GetNodeOrNull("Content/Column") == null, "splash has no project name column");
         var splash = (SplashScreen)screen;
         var player = splash.GetNode<AnimationPlayer>(splash.AnimationPlayer);
         Expect(player.HasAnimation(splash.IntroAnimation), "splash has its intro animation");
         Expect(player.HasAnimation(splash.OutroAnimation), "splash has its outro animation");
         Expect(player.GetAnimation(splash.IntroAnimation).Length > 0.0, "the intro animation has a length");
         screen.Free();
+    }
+
+    private void TestSplashTemplateFollowsBootSettings()
+    {
+        var stretchModes = new (int Setting, TextureRect.StretchModeEnum Stretch, TextureRect.ExpandModeEnum Expand)[]
+        {
+            (0, TextureRect.StretchModeEnum.KeepCentered, TextureRect.ExpandModeEnum.KeepSize),
+            (1, TextureRect.StretchModeEnum.KeepAspectCentered, TextureRect.ExpandModeEnum.IgnoreSize),
+            (2, TextureRect.StretchModeEnum.KeepAspectCentered, TextureRect.ExpandModeEnum.FitWidthProportional),
+            (3, TextureRect.StretchModeEnum.KeepAspectCentered, TextureRect.ExpandModeEnum.FitHeightProportional),
+            (4, TextureRect.StretchModeEnum.KeepAspectCovered, TextureRect.ExpandModeEnum.IgnoreSize),
+            (5, TextureRect.StretchModeEnum.Scale, TextureRect.ExpandModeEnum.IgnoreSize),
+        };
+        Variant previous = ProjectSettings.GetSetting("application/boot_splash/stretch_mode", 1);
+        foreach (var entry in stretchModes)
+        {
+            ProjectSettings.SetSetting("application/boot_splash/stretch_mode", entry.Setting);
+            Node screen = TransitionScreen.CreateTemplate(TransitionScreen.Template.Splash).Instantiate();
+            var logo = screen.GetNode<TextureRect>("Content/Logo");
+            ExpectEqual((int)logo.StretchMode, (int)entry.Stretch, $"stretch_mode {entry.Setting} sets the logo stretch mode");
+            ExpectEqual((int)logo.ExpandMode, (int)entry.Expand, $"stretch_mode {entry.Setting} sets the logo expand mode");
+            screen.Free();
+        }
+        ProjectSettings.SetSetting("application/boot_splash/stretch_mode", previous);
+        Variant showImage = ProjectSettings.GetSetting("application/boot_splash/show_image", true);
+        ProjectSettings.SetSetting("application/boot_splash/show_image", false);
+        Node noImage = TransitionScreen.CreateTemplate(TransitionScreen.Template.Splash).Instantiate();
+        Expect(noImage.GetNodeOrNull("Content/Logo") == null, "show_image off creates no logo");
+        noImage.Free();
+        ProjectSettings.SetSetting("application/boot_splash/show_image", showImage);
     }
 
     private void TestLoadingTemplate()

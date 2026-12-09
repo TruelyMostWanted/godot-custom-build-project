@@ -22,6 +22,7 @@ func _run_tests() -> void:
 		await _test_threaded(video[1], video[2])
 	_test_invalid_files()
 	_test_res_files()
+	_test_save_extensions()
 
 
 func _copy_to_user(file_name: String, extension: String) -> void:
@@ -95,3 +96,17 @@ func _test_res_files() -> void:
 	expect(load(RES + "/clip.ogv") is VideoStreamTheora, "res:// .ogv without import loads")
 	expect(load(RES + "/kept_clip.ogv") is VideoStreamTheora, ".ogv with import mode Keep File loads")
 	expect(load(RES + "/testsrc.webm") is VideoStreamWebm, "res:// .webm loads")
+
+
+# ResourceSaver in code keeps .tres and .res for Godot's video streams; only the editor's save dialog lists none (#752).
+func _test_save_extensions() -> void:
+	for class_name_text: String in ["VideoStreamTheora", "VideoStreamWebm"]:
+		var resource: Resource = ClassDB.instantiate(class_name_text)
+		var extensions: PackedStringArray = ResourceSaver.get_recognized_extensions(resource)
+		expect("tres" in extensions, "%s keeps .tres in code" % class_name_text)
+		expect("res" in extensions, "%s keeps .res in code" % class_name_text)
+		var path: String = "user://own-format-%s.tres" % class_name_text
+		expect_equal(ResourceSaver.save(resource, path), OK, "%s is saved as .tres" % class_name_text)
+		var loaded: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+		expect(loaded != null and loaded.is_class(class_name_text), "a .tres of %s loads again" % class_name_text)
+		DirAccess.remove_absolute(path)

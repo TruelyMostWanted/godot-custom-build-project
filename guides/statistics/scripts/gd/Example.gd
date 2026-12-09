@@ -31,6 +31,11 @@ func _ready() -> void:
 	print("load: ", error_string(error))
 	value = StatisticsServer.get_value(&"gd_example_kills")
 	print("kills after load: ", value)
+	# Edit in the Data Table dock
+	var table: DataTable = statistics.to_data_table()
+	table.set_cell(0, table.find_column("max_value"), 100.0)
+	error = statistics.set_from_data_table(table)
+	print("set_from_data_table: ", error_string(error))
 	StatisticsServer.unload_statistics(&"")
 	StatisticsServer.statistic_changed.disconnect(_on_statistic_changed)
 	StatisticsServer.save_path = ""

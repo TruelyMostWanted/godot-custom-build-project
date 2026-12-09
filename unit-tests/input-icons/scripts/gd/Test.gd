@@ -5,6 +5,7 @@ extends FeatureTest
 const DIR := "user://input-icons-test-gd"
 const SAVE_PATH := "user://input-icons-test-gd/icons.tres"
 const EXAMPLE_ICONS := "res://resources/example_icons.tres"
+const DEFAULT_ICONS := "res://resources/default_icons.tres"
 
 
 func _make_icon(size: int) -> Texture2D:
@@ -43,6 +44,7 @@ func _run_tests() -> void:
 	_test_device_family()
 	_test_project_settings()
 	_test_example_resource()
+	_test_default_icons()
 	_reset_server()
 	for file_name: String in DirAccess.get_files_at(DIR):
 		DirAccess.remove_absolute(DIR.path_join(file_name))
@@ -229,3 +231,21 @@ func _test_example_resource() -> void:
 	expect(icons.mouse_button_icons.has("Left"), "mouse_button_icons is keyed by names")
 	expect(icons.joy_button_icons.has("A"), "joy_button_icons is keyed by names")
 	expect(icons.joy_axis_icons.has("LeftStickUp"), "joy_axis_icons is keyed by names")
+
+
+func _test_default_icons() -> void:
+	# The editor fills a new InputIconTheme (New Resource) with the Input Map icons (#198); in code it stays empty.
+	var empty := InputIconTheme.new()
+	expect(empty.fallback_key_icon == null, "a theme made in code has no fallback key icon")
+	expect(empty.mouse_button_icons.is_empty(), "a theme made in code has no mouse button icons")
+	# default_icons.tres has the same layout as a theme filled by the editor: 4 fallbacks and 9 mouse buttons.
+	var filled: InputIconTheme = load(DEFAULT_ICONS)
+	expect(filled.fallback_key_icon is DPITexture, "the filled theme has a DPITexture as fallback key icon")
+	expect(filled.fallback_mouse_button_icon != null, "the filled theme has a fallback mouse icon")
+	expect(filled.fallback_joy_button_icon != null, "the filled theme has a fallback joy button icon")
+	expect(filled.fallback_joy_axis_icon != null, "the filled theme has a fallback joy axis icon")
+	expect(filled.mouse_button_icons.size() == 9, "the filled theme has the 9 mouse button icons")
+	expect(filled.key_icons.is_empty(), "the filled theme has no icons for single keys")
+	expect(filled.joy_button_icons.is_empty(), "the filled theme has no icons for single gamepad buttons")
+	expect(filled.get_mouse_button_icon(MOUSE_BUTTON_XBUTTON2) != null, "the filled theme has a XButton2 icon")
+	expect(filled.get_icon(_key(KEY_A)) == filled.fallback_key_icon, "a key without an icon gets the fallback key icon")
