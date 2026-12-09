@@ -119,6 +119,10 @@ public partial class Test : FeatureTest
         grid.EmptyClicked += (atPosition, mouseButtonIndex) => emptyClicks++;
         grid.EmitSignal(DataTableGrid.SignalName.EmptyClicked, new Vector2(10, 10), (long)MouseButton.Right);
         Expect(emptyClicks == 1, "EmptyClicked emitted");
+        int droppedRow = -1;
+        grid.RowDropRequested += (row, column, value) => droppedRow = (int)row;
+        grid.EmitSignal(DataTableGrid.SignalName.RowDropRequested, 2, 0, "Dropped");
+        Expect(droppedRow == 2, "RowDropRequested carries row, column and value");
 
         // Sorted order of the rows as a view of the table.
         var sortedTable = new DataTable();

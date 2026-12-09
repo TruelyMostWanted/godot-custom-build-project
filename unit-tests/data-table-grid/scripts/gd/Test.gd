@@ -117,6 +117,10 @@ func _run_tests() -> void:
 	grid.empty_clicked.connect(func(_at_position: Vector2, _mouse_button_index: int) -> void: empty_clicks[0] += 1)
 	grid.empty_clicked.emit(Vector2(10, 10), MOUSE_BUTTON_RIGHT)
 	expect(empty_clicks[0] == 1, "empty_clicked emitted")
+	var dropped_rows := []
+	grid.row_drop_requested.connect(func(row: int, column: int, value: Variant) -> void: dropped_rows.append([row, column, value]))
+	grid.row_drop_requested.emit(2, 0, "Dropped")
+	expect(dropped_rows == [[2, 0, "Dropped"]], "row_drop_requested carries row, column and value")
 
 	# Sorted order of the rows as a view of the table.
 	var sorted := DataTable.new()
