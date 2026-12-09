@@ -1,0 +1,7 @@
+[gd_resource type="UserValues" format=3]
+
+[resource]
+values = Dictionary[String, Variant]({
+"last_slot": 2,
+"tutorial_seen": true
+})
