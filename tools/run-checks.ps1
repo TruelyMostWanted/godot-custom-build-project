@@ -1,9 +1,9 @@
 <#
 .SYNOPSIS
-    Runs the unit tests (unit-tests/<guide>/) and the guide examples (guides/) headless.
+    Runs the unit tests (unit-test-projects/<guide>/) and the guide examples (minimal-test-projects/) headless.
 .DESCRIPTION
     Every unit-test project is its own Godot project: it is built and imported alone, then test_gd.tscn and test_cs.tscn run.
-    Guide examples (guides/<guide>/scenes/example_*.tscn) share ONE project (guides/), built once.
+    Guide examples (minimal-test-projects/<guide>/scenes/example_*.tscn) share ONE project (minimal-test-projects/), built once.
     Selection (at least one):
       -Feature <x>  x is an issue (699 or #699), a branch (699-feature-name) or a guide name (settings-servers).
                     Runs every unit-test project whose feature.cfg lists the issue, plus the examples of those guides.
@@ -11,7 +11,7 @@
       -All          every unit-test project (use -Jobs to run several at once).
       -Guides       the examples of every guide.
       -Changed      projects and guides with changes since -Base (default: merge base with origin/main).
-    A copy of shared/checks (addons/truely_checks) that differs from the source fails the run (DRIFT, exit 1):
+    A copy of tools/shared/checks (addons/truely_checks) that differs from the source fails the run (DRIFT, exit 1):
     run tools/sync-shared.ps1.
     Exit code 0: everything passed; 1: a check failed, DRIFT or MISSING.
 .EXAMPLE
@@ -76,10 +76,10 @@ if ($Changed) {
         if (-not $ok -or -not $Base) { $Base = 'HEAD' }
     }
     $files = @(& git -C $root diff --name-only $Base) + @(& git -C $root ls-files -o --exclude-standard)
-    $allUnits = @($files | Where-Object { $_ -match '^(shared/checks/|Directory\.Build\.props|nuget\.config)' }).Count -gt 0
+    $allUnits = @($files | Where-Object { $_ -match '^(tools/shared/checks/|Directory\.Build\.props|nuget\.config)' }).Count -gt 0
     foreach ($file in $files) {
-        if ($file -match '^unit-tests/([^/]+)/') { $name = $Matches[1]; $selectedUnits += @($units | Where-Object { $_.Name -eq $name }) }
-        if ($file -match '^guides/([^/]+)/') { $name = $Matches[1]; $selectedGuides += @($guideFolders | Where-Object { $_.Name -eq $name }) }
+        if ($file -match '^unit-test-projects/([^/]+)/') { $name = $Matches[1]; $selectedUnits += @($units | Where-Object { $_.Name -eq $name }) }
+        if ($file -match '^minimal-test-projects/([^/]+)/') { $name = $Matches[1]; $selectedGuides += @($guideFolders | Where-Object { $_.Name -eq $name }) }
     }
     if ($allUnits) { $selectedUnits += $units }
     if (-not $selectedUnits -and -not $selectedGuides) { Write-Host "Nothing changed since $Base." -ForegroundColor Yellow }
@@ -87,13 +87,13 @@ if ($Changed) {
 $selectedUnits = @($selectedUnits | Sort-Object FullName -Unique)
 $selectedGuides = @($selectedGuides | Sort-Object FullName -Unique)
 
-# ---- drift check (shared/checks against every copy)
+# ---- drift check (tools/shared/checks against every copy)
 $drift = @()
-$sourceHash = Get-TreeHash (Join-Path $root 'shared/checks')
+$sourceHash = Get-TreeHash (Join-Path $root 'tools/shared/checks')
 foreach ($project in $selectedUnits) {
     $copy = Join-Path $project.FullName 'addons/truely_checks'
     if (-not (Test-Path $copy) -or (Get-TreeHash $copy) -ne $sourceHash) {
-        $drift += "DRIFT: unit-tests/$($project.Name)/addons/truely_checks differs from shared/checks (run tools/sync-shared.ps1)"
+        $drift += "DRIFT: unit-test-projects/$($project.Name)/addons/truely_checks differs from tools/shared/checks (run tools/sync-shared.ps1)"
     }
 }
 
@@ -116,11 +116,11 @@ $queue = @()
 foreach ($project in $selectedUnits) {
     if ($kindsUnit.Count -eq 0) { continue }
     $scenes = @('gd', 'cs') | ForEach-Object { "test=res://scenes/test_$_.tscn" }
-    $queue += [pscustomobject]@{ Label = "unit-tests/$($project.Name)"; Dir = $project.FullName; Scenes = ($scenes -join ',') }
+    $queue += [pscustomobject]@{ Label = "unit-test-projects/$($project.Name)"; Dir = $project.FullName; Scenes = ($scenes -join ',') }
 }
 if ($selectedGuides.Count -gt 0 -and $kindsGuide.Count -gt 0) {
     $scenes = foreach ($guide in $selectedGuides) { foreach ($language in @('gd', 'cs')) { "example=res://$($guide.Name)/scenes/example_$language.tscn" } }
-    $queue += [pscustomobject]@{ Label = 'guides'; Dir = (Join-Path $root 'guides'); Scenes = ($scenes -join ',') }
+    $queue += [pscustomobject]@{ Label = 'minimal-test-projects'; Dir = (Join-Path $root 'minimal-test-projects'); Scenes = ($scenes -join ',') }
 }
 
 $psExe = (Get-Process -Id $PID).Path

@@ -1,6 +1,6 @@
 # #699 mapping: folder | guide | issues
 
-Source: origin/main of godot-custom-build-project; guides from wiki page names; issues from the old `<issue>-<type>-<name>` folder prefixes in history (engine issues), else commit subjects (`?`).
+Source: origin/main of the old layout; guides from wiki page names; issues from the old `<issue>-<type>-<name>` folder prefixes in history (engine issues), else commit subjects (`?`).
 
 | folder | guide | issues | moved |
 |---|---|---|---|
@@ -123,14 +123,14 @@ Source: origin/main of godot-custom-build-project; guides from wiki page names; 
 
 Guide notes (resolved by topic, not `?`): database-dock, dataset-dock -> data-docks; mask-2d -> mask2d; markdown -> markdown-files; user-class-rows* -> load-rows-into-your-own-classes. Issue numbers below 100 in commit subjects were engine PR numbers and were dropped.
 
-Note user-class-rows (#713): `user-class-rows` and `user-class-rows-csharp` are one unit-test project (`Test.cs` derives from `TestCsharp`, the C# part of -csharp) and one guide (`ExampleCsharp` has its own scene `example_csharp_cs.tscn`, not run by the runner). `user-class-rows-gdextension` moved with #661 (the `Array(int)` constructor that made `Array(Variant)` ambiguous in godot-cpp's `typed_array.hpp`, MSVC error C2440, became the static `Array.with_capacity()`): the sources are in `unit-tests/load-rows-into-your-own-classes/native/`, built by `tools/run-project.ps1` before the import; its tests are `scripts/gd/TestNative.gd`, the base of `Test.gd`; the guide example `ExampleNative.gd` has its own scene `example_native_gd.tscn`, not run by the runner. -csharp had only test_cs, -gdextension only test_gd.
+Note user-class-rows (#713): `user-class-rows` and `user-class-rows-csharp` are one unit-test project (`Test.cs` derives from `TestCsharp`, the C# part of -csharp) and one guide (`ExampleCsharp` has its own scene `example_csharp_cs.tscn`, not run by the runner). `user-class-rows-gdextension` moved with #661 (the `Array(int)` constructor that made `Array(Variant)` ambiguous in godot-cpp's `typed_array.hpp`, MSVC error C2440, became the static `Array.with_capacity()`): the sources are in `unit-test-projects/load-rows-into-your-own-classes/native/`, built by `tools/run-project.ps1` before the import; its tests are `scripts/gd/TestNative.gd`, the base of `Test.gd`; the guide example `ExampleNative.gd` has its own scene `example_native_gd.tscn`, not run by the runner. -csharp had only test_cs, -gdextension only test_gd.
 
 ## Not feature folders
-Resolved by #695; `godot-project/` is gone.
-- `checks`: FeatureTest base and run scripts, no guide. Replaced by `shared/checks/` and `tools/`; deleted.
-- `_feature-template`: template. Replaced by `templates/unit-test/` and `templates/guide/`; deleted.
-- `threaded-save-bench`: benchmark of #689 (PERFORMANCE), no guide, no feature API. Moved to `benchmarks/threaded-save/`, own project, outside `-All`.
-- `canvas-culling`: only `sprites.tscn`/`y_sort.tscn`, no `test_*`; PERFORMANCE #620. Moved to `benchmarks/canvas-culling/`, own project, outside `-All`.
+Resolved by #695; the old project folder is gone.
+- `checks`: FeatureTest base and run scripts, no guide. Replaced by `tools/shared/checks/` and `tools/`; deleted.
+- `_feature-template`: template. Replaced by `tools/templates/unit-test/` and `tools/templates/guide/`; deleted.
+- `threaded-save-bench`: benchmark of #689 (PERFORMANCE), no guide, no feature API. Moved to `unit-test-projects/benchmarks/threaded-save/`, own project, outside `-All`.
+- `canvas-culling`: only `sprites.tscn`/`y_sort.tscn`, no `test_*`; PERFORMANCE #620. Moved to `unit-test-projects/benchmarks/canvas-culling/`, own project, outside `-All`.
 - Count by origin/main: 116 feature rows.
 
 ## Wiki guides without a folder

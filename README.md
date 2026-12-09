@@ -1,4 +1,4 @@
-# godot-custom-build-project
+# truelymostwanted-godot-engine-testing
 
 Test project for the custom Godot engine [truelymostwanted-godot-engine](https://github.com/TruelyMostWanted/truelymostwanted-godot-engine).
 Every wiki guide of the engine has a folder here with two parts, each in **GDScript and C#**, run with a **Mono build** of the engine:
@@ -17,30 +17,27 @@ Every wiki guide of the engine has a folder here with two parts, each in **GDScr
 ## Layout
 
 ```
-godot-custom-build-project/
-├── .github/                        issue templates (same as the engine)
-├── AGENTS.md / CLAUDE.md           how to work on this repository (people and AI agents)
-├── documentation/                  notes for people
-├── external-projects/              source files of other tools
-├── godot-exports/                  export target (builds are not versioned)
-├── guides/                         ONE Godot project (GuidesProject.csproj): the wiki snippets, guides/<guide>/scenes/example_*.tscn
-├── unit-tests/<guide>/             one Godot project per guide: project.godot, <Pascal>Tests.csproj, feature.cfg ([feature] issues=[15, 71, 189]),
-│                                   addons/truely_checks/ (copy of shared/checks), scenes/test_gd.tscn, test_cs.tscn
-├── benchmarks/<name>/              one small Godot project per measurement (not a check, not run by -All): canvas-culling (#620), threaded-save (#689)
-├── shared/checks/                  source of FeatureTest (GDScript + C#); tools/run-checks.ps1 fails with DRIFT if a copy differs
-├── templates/                      unit-test/ and guide/, copied by tools/new-feature.ps1
-├── tools/                          run-checks.ps1, run-project.ps1, new-feature.ps1, sync-shared.ps1, use-engine.ps1
-└── nuget.config, Directory.Build.props
+truelymostwanted-godot-engine-testing/
+├── .github/                          issue templates (same as the engine), CI workflow
+├── AGENTS.md / CLAUDE.md             how to work on this repository (people and AI agents)
+├── minimal-test-projects/            ONE Godot project (GuidesProject.csproj): the wiki snippets, minimal-test-projects/<guide>/scenes/example_*.tscn
+├── unit-test-projects/<guide>/       one Godot project per guide: project.godot, <Pascal>Tests.csproj, feature.cfg ([feature] issues=[15, 71, 189]),
+│                                     addons/truely_checks/ (copy of tools/shared/checks), scenes/test_gd.tscn, test_cs.tscn
+├── unit-test-projects/benchmarks/    one small Godot project per measurement (not a check, not run by -All): canvas-culling (#620), threaded-save (#689)
+├── tools/                            run-checks.ps1, run-project.ps1, new-feature.ps1, sync-shared.ps1, use-engine.ps1
+│   ├── shared/checks/                source of FeatureTest (GDScript + C#); tools/run-checks.ps1 fails with DRIFT if a copy differs
+│   └── templates/                    unit-test/ and guide/, copied by tools/new-feature.ps1
+└── nuget.config, Directory.Build.props, MIGRATION.md
 ```
 
-`MIGRATION.md` maps every former `godot-project/` folder to its guide, its issues and the issue that moved it (#696, #695).
+`MIGRATION.md` maps every former folder of the old layout to its guide, its issues and the issue that moved it (#696, #695).
 
 ```powershell
 ./tools/run-checks.ps1 -Godot <mono editor exe> -Feature 15            # issue, branch (15-feature-name) or guide name; also runs the guide examples
 ./tools/run-checks.ps1 -Godot <mono editor exe> -All -Guides -Jobs 4   # every project, four at once
 ./tools/run-checks.ps1 -Godot <mono editor exe> -Changed               # projects changed since the merge base with origin/main
-./tools/new-feature.ps1 -Name path-prefixes -Issues 3                  # unit-tests/path-prefixes + guides/path-prefixes
-./tools/sync-shared.ps1                                                # after a change in shared/checks
+./tools/new-feature.ps1 -Name path-prefixes -Issues 3                  # unit-test-projects/path-prefixes + minimal-test-projects/path-prefixes
+./tools/sync-shared.ps1                                                # after a change in tools/shared/checks
 ```
 
 `-Feature` runs every project whose `feature.cfg` lists the issue; no match is `MISSING` (exit 1). Godot rewrites a `.csproj`
@@ -59,7 +56,7 @@ whose `Sdk` version or `TargetFramework` differs from its own: keep both in the 
    ```
    Every scene exits with code 0 (passed) or 1 (failed); an example also fails with `ERROR` in its output. `run-checks.ps1` calls `use-engine.ps1` first,
    so every project builds against the packages of the engine it tests.
-3. A benchmark runs on its own, e.g. `godot --path benchmarks/threaded-save res://scenes/bench_gd.tscn` (the header of each `Benchmark.gd` names its arguments).
+3. A benchmark runs on its own, e.g. `godot --path unit-test-projects/benchmarks/threaded-save res://scenes/bench_gd.tscn` (the header of each `Benchmark.gd` names its arguments).
 
 ## A new feature
 
@@ -67,8 +64,8 @@ whose `Sdk` version or `TargetFramework` differs from its own: keep both in the 
 ./tools/new-feature.ps1 -Name path-prefixes -Issues 3
 ```
 
-The name is the wiki guide in kebab case (`Path-Prefixes` → `path-prefixes`). This copies `templates/unit-test/` to `unit-tests/<name>/`
-and `templates/guide/` to `guides/<name>/` and sets the C# namespace (`TruelyInteractive.PathPrefixes`). A change to an existing feature
+The name is the wiki guide in kebab case (`Path-Prefixes` → `path-prefixes`). This copies `tools/templates/unit-test/` to `unit-test-projects/<name>/`
+and `tools/templates/guide/` to `minimal-test-projects/<name>/` and sets the C# namespace (`TruelyInteractive.PathPrefixes`). A change to an existing feature
 goes into its existing folders.
 
 Code style of examples and tests: less code is more, every line has a reason, keep it short and simple, and
@@ -76,7 +73,7 @@ Code style of examples and tests: less code is more, every line has a reason, ke
 
 ## Folders
 
-One folder per wiki guide, in `guides/` and in `unit-tests/`. Before #384 (engine), the folders were named after the engine branches (`<nn>-feature-…`); the last column lists the issues whose old folders were merged into each one.
+One folder per wiki guide, in `minimal-test-projects/` and in `unit-test-projects/`. Before #384 (engine), the folders were named after the engine branches (`<nn>-feature-…`); the last column lists the issues whose old folders were merged into each one.
 
 | Folder | Wiki guide | Engine issues (old folders `<nn>-…`) |
 |---|---|---|
