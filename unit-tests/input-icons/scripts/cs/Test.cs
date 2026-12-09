@@ -14,6 +14,7 @@ public partial class Test : FeatureTest
     private const string Dir = "user://input-icons-test-cs";
     private const string SavePath = "user://input-icons-test-cs/icons.tres";
     private const string ExampleIcons = "res://resources/example_icons.tres";
+    private const string DefaultIcons = "res://resources/default_icons.tres";
 
     protected override Task RunTests()
     {
@@ -25,6 +26,7 @@ public partial class Test : FeatureTest
         TestDeviceFamily();
         TestProjectSettings();
         TestExampleResource();
+        TestDefaultIcons();
         ResetServer();
         foreach (string fileName in DirAccess.GetFilesAt(Dir))
         {
@@ -251,5 +253,24 @@ public partial class Test : FeatureTest
         Expect(icons.MouseButtonIcons.ContainsKey("Left"), "MouseButtonIcons is keyed by names");
         Expect(icons.JoyButtonIcons.ContainsKey("A"), "JoyButtonIcons is keyed by names");
         Expect(icons.JoyAxisIcons.ContainsKey("LeftStickUp"), "JoyAxisIcons is keyed by names");
+    }
+
+    private void TestDefaultIcons()
+    {
+        // The editor fills a new InputIconTheme (New Resource) with the Input Map icons (#198); in code it stays empty.
+        var empty = new InputIconTheme();
+        Expect(empty.FallbackKeyIcon == null, "a theme made in code has no fallback key icon");
+        Expect(empty.MouseButtonIcons.Count == 0, "a theme made in code has no mouse button icons");
+        // default_icons.tres has the same layout as a theme filled by the editor: 4 fallbacks and 9 mouse buttons.
+        var filled = GD.Load<InputIconTheme>(DefaultIcons);
+        Expect(filled.FallbackKeyIcon is DPITexture, "the filled theme has a DPITexture as fallback key icon");
+        Expect(filled.FallbackMouseButtonIcon != null, "the filled theme has a fallback mouse icon");
+        Expect(filled.FallbackJoyButtonIcon != null, "the filled theme has a fallback joy button icon");
+        Expect(filled.FallbackJoyAxisIcon != null, "the filled theme has a fallback joy axis icon");
+        Expect(filled.MouseButtonIcons.Count == 9, "the filled theme has the 9 mouse button icons");
+        Expect(filled.KeyIcons.Count == 0, "the filled theme has no icons for single keys");
+        Expect(filled.JoyButtonIcons.Count == 0, "the filled theme has no icons for single gamepad buttons");
+        Expect(filled.GetMouseButtonIcon(MouseButton.Xbutton2) != null, "the filled theme has a XButton2 icon");
+        Expect(filled.GetIcon(KeyEvent(Key.A)) == filled.FallbackKeyIcon, "a key without an icon gets the fallback key icon");
     }
 }
