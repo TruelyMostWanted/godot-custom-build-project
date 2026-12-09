@@ -389,7 +389,7 @@ public partial class Test : FeatureTest
         ExpectEqual(box.ToolbarButtons, DataTableContainer.ToolbarButton.AddRow | DataTableContainer.ToolbarButton.RemoveRows | DataTableContainer.ToolbarButton.Undo | DataTableContainer.ToolbarButton.Redo, "ToolbarButtons sets the built-in buttons");
         var custom = new Button();
         box.GetToolbar().AddChild(custom);
-        Expect(box.GetToolbar().GetChild(-1) == custom, "a custom button comes after the built-in ones");
+        Expect(box.GetToolbar().GetChild(-2) == custom, "a custom button comes after the built-in ones, right before the search field");
 
         var empty = new DataTable();
         empty.AddColumn("id", Variant.Type.Int);
