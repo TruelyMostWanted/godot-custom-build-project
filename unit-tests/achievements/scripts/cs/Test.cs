@@ -388,7 +388,7 @@ public partial class Test : FeatureTest
 
     private void TestDataTable()
     {
-        var achievements = new Achievements();
+        var achievements = new Godot.Achievements();
         var first = new Achievement { Id = "slayer", MatchMode = Achievement.Match.Any };
         var one = new AchievementCondition { Statistic = "games_played", Value = 1 };
         var two = new AchievementCondition { Statistic = "meatpack/kills", Compare = AchievementCondition.Comparison.GreaterThan, Value = 10 };

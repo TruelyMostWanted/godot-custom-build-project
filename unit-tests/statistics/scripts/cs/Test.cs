@@ -8,7 +8,7 @@ namespace TruelyInteractive.StatisticsGuide;
 
 /// <summary>
 /// Full API test of Statistics (Statistic, StatisticsServer, StatisticLabel, StatisticsView). Same tests as scripts/gd/Test.gd.
-/// Engine errors printed on purpose, once each: unknown id, duplicate Statistics id, null Statistics, unknown unload, increment_only. Data table: a doubled id and a bad condition text.
+/// Engine errors printed on purpose, once each: unknown id, duplicate Statistics id, null Statistics, unknown unload, increment_only. Data table: a doubled id.
 /// </summary>
 public partial class Test : FeatureTest
 {
@@ -426,7 +426,7 @@ public partial class Test : FeatureTest
 
     private void TestDataTable()
     {
-        var source = new Statistics();
+        var source = new Godot.Statistics();
         var kills = new Statistic { Id = "kills", DisplayName = "Kills", MinValue = 0.0, IncrementOnly = true };
         var distance = new Statistic { Id = "distance", ValueType = Statistic.Type.Float, MaxValue = 100.5 };
         source.Entries = new Array<Statistic> { kills, distance };
@@ -434,7 +434,7 @@ public partial class Test : FeatureTest
         ExpectEqual(table.GetRowCount(), 2, "to_data_table has one row per statistic");
         ExpectEqual((string)table.GetCell(1, table.FindColumn("value_type")), "float", "value_type is shown by name");
         Expect(!table.HasCell(0, table.FindColumn("max_value")), "an open limit has no cell");
-        var target = new Statistics();
+        var target = new Godot.Statistics();
         ExpectEqual(target.SetFromDataTable(table), Error.Ok, "set_from_data_table accepts its own table");
         ExpectEqual(target.ToJson(), source.ToJson(), "the round trip loses nothing");
         table.SetCell(0, table.FindColumn("display_name"), "Enemies");
