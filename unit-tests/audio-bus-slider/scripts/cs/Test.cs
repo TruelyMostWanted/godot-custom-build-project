@@ -20,11 +20,11 @@ public partial class Test : FeatureTest
         TestMute();
         AudioServer.RemoveBus(AudioServer.BusCount - 1);
         // The test bus leaves no stored record behind for the next run.
-        int record = AudioBusSettingsServer.FindRecord("SliderMusic");
+        int record = AudioBusSettingsServer.Singleton.FindRecord("SliderMusic");
         if (record >= 0)
         {
-            AudioBusSettingsServer.RemoveRecord(record);
-            AudioBusSettingsServer.Save();
+            AudioBusSettingsServer.Singleton.RemoveRecord(record);
+            AudioBusSettingsServer.Singleton.Save();
         }
         return Task.CompletedTask;
     }
