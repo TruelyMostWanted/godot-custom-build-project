@@ -122,18 +122,20 @@ public partial class Test : FeatureTest
         Expect(GD.Load(Res + "/testsrc.webm") is VideoStreamWebm, "res:// .webm loads");
     }
 
-    // The save dialog offers no .tres or .res for a stream that has no saver of its own format (#752).
+    // ResourceSaver in code keeps .tres and .res for Godot's video streams; only the editor's save dialog lists none (#752).
     private void TestSaveExtensions()
     {
         foreach (string className in new[] { "VideoStreamTheora", "VideoStreamWebm" })
         {
             var resource = (Resource)ClassDB.Instantiate(className);
             string[] extensions = ResourceSaver.GetRecognizedExtensions(resource);
-            Expect(!extensions.Contains("tres"), $"{className} offers no .tres");
-            Expect(!extensions.Contains("res"), $"{className} offers no .res");
-            const string path = "user://own-format-refused.tres";
-            Expect(ResourceSaver.Save(resource, path) != Error.Ok, $"{className} is not saved as .tres");
-            Expect(!FileAccess.FileExists(path), $"no .tres file is written for {className}");
+            Expect(extensions.Contains("tres"), $"{className} keeps .tres in code");
+            Expect(extensions.Contains("res"), $"{className} keeps .res in code");
+            string path = $"user://own-format-{className}.tres";
+            ExpectEqual(ResourceSaver.Save(resource, path), Error.Ok, $"{className} is saved as .tres");
+            Resource loaded = ResourceLoader.Load(path, "", ResourceLoader.CacheMode.Ignore);
+            Expect(loaded != null && loaded.IsClass(className), $"a .tres of {className} loads again");
+            DirAccess.RemoveAbsolute(path);
         }
     }
 }

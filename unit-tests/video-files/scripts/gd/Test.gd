@@ -98,13 +98,15 @@ func _test_res_files() -> void:
 	expect(load(RES + "/testsrc.webm") is VideoStreamWebm, "res:// .webm loads")
 
 
-# The save dialog offers no .tres or .res for a stream that has no saver of its own format (#752).
+# ResourceSaver in code keeps .tres and .res for Godot's video streams; only the editor's save dialog lists none (#752).
 func _test_save_extensions() -> void:
 	for class_name_text: String in ["VideoStreamTheora", "VideoStreamWebm"]:
 		var resource: Resource = ClassDB.instantiate(class_name_text)
 		var extensions: PackedStringArray = ResourceSaver.get_recognized_extensions(resource)
-		expect(not "tres" in extensions, "%s offers no .tres" % class_name_text)
-		expect(not "res" in extensions, "%s offers no .res" % class_name_text)
-		var path: String = "user://own-format-refused.tres"
-		expect(ResourceSaver.save(resource, path) != OK, "%s is not saved as .tres" % class_name_text)
-		expect(not FileAccess.file_exists(path), "no .tres file is written for %s" % class_name_text)
+		expect("tres" in extensions, "%s keeps .tres in code" % class_name_text)
+		expect("res" in extensions, "%s keeps .res in code" % class_name_text)
+		var path: String = "user://own-format-%s.tres" % class_name_text
+		expect_equal(ResourceSaver.save(resource, path), OK, "%s is saved as .tres" % class_name_text)
+		var loaded: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+		expect(loaded != null and loaded.is_class(class_name_text), "a .tres of %s loads again" % class_name_text)
+		DirAccess.remove_absolute(path)

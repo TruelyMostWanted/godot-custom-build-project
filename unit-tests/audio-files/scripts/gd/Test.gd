@@ -18,7 +18,8 @@ func _run_tests() -> void:
 	DirAccess.make_dir_recursive_absolute(DIR)
 	_test_wav_load()
 	_test_wav_save()
-	_test_wav_qoa_refused()
+	_test_wav_compressed_save()
+	_test_wav_loop_and_tags()
 	_test_compressed_formats()
 	_test_invalid_file()
 	_test_importer_precedence()
@@ -79,13 +80,41 @@ func _test_wav_save() -> void:
 		expect(loaded.data == original.data, "data of format %d survives save and load" % format)
 
 
-func _test_wav_qoa_refused() -> void:
-	var stream: AudioStreamWAV = _make_wav(AudioStreamWAV.FORMAT_16_BITS)
-	stream.format = AudioStreamWAV.FORMAT_QOA
-	var path: String = DIR + "/qoa.wav"
-	expect(not ("wav" in ResourceSaver.get_recognized_extensions(stream)), "no .wav is offered for QOA data")
-	expect_equal(ResourceSaver.save(stream, path), ERR_UNAVAILABLE, "ResourceSaver.save refuses QOA data")
-	expect(not FileAccess.file_exists(path), "nothing is written for QOA data")
+# IMA ADPCM (compress/mode 1) and QOA (2) are written as 16-bit PCM (#752).
+func _test_wav_compressed_save() -> void:
+	var source_path: String = DIR + "/compressed_source.wav"
+	var original: AudioStreamWAV = _make_wav(AudioStreamWAV.FORMAT_16_BITS)
+	expect_equal(original.save_to_wav(source_path), OK, "the source WAV is written")
+	var bytes: PackedByteArray = FileAccess.get_file_as_bytes(source_path)
+	for mode: int in [1, 2]:
+		var compressed: AudioStreamWAV = AudioStreamWAV.load_from_buffer(bytes, {"compress/mode": mode})
+		expect(compressed != null, "compress/mode %d gives a stream" % mode)
+		expect("wav" in ResourceSaver.get_recognized_extensions(compressed), "ResourceSaver offers .wav for compress/mode %d" % mode)
+		var path: String = "%s/compressed_%d.wav" % [DIR, mode]
+		expect_equal(ResourceSaver.save(compressed, path), OK, "ResourceSaver.save writes compress/mode %d" % mode)
+		var loaded: AudioStreamWAV = ResourceLoader.load(path, "AudioStreamWAV", ResourceLoader.CACHE_MODE_IGNORE) as AudioStreamWAV
+		expect_equal(loaded.format, AudioStreamWAV.FORMAT_16_BITS, "compress/mode %d is loaded as 16-bit PCM" % mode)
+		expect_equal(loaded.stereo, compressed.stereo, "compress/mode %d keeps the channels" % mode)
+		expect_equal(loaded.get_length(), compressed.get_length(), "compress/mode %d keeps the length" % mode)
+
+
+# The loop goes into a smpl chunk, the tags into LIST/INFO (#752).
+func _test_wav_loop_and_tags() -> void:
+	for loop_mode: AudioStreamWAV.LoopMode in [AudioStreamWAV.LOOP_FORWARD, AudioStreamWAV.LOOP_PINGPONG, AudioStreamWAV.LOOP_BACKWARD]:
+		var original: AudioStreamWAV = _make_wav(AudioStreamWAV.FORMAT_16_BITS)
+		original.loop_mode = loop_mode
+		original.loop_begin = 4
+		original.loop_end = 20
+		original.tags = {"title": "Tone", "artist": "Test"}
+		var path: String = "%s/loop_%d.wav" % [DIR, loop_mode]
+		expect_equal(ResourceSaver.save(original, path), OK, "ResourceSaver.save writes loop mode %d" % loop_mode)
+		var loaded: AudioStreamWAV = ResourceLoader.load(path, "AudioStreamWAV", ResourceLoader.CACHE_MODE_IGNORE) as AudioStreamWAV
+		expect_equal(loaded.loop_mode, loop_mode, "loop mode %d survives save and load" % loop_mode)
+		expect_equal(loaded.loop_begin, 4, "loop_begin survives save and load")
+		expect_equal(loaded.loop_end, 20, "loop_end survives save and load")
+		expect_equal(loaded.tags.get("title", ""), "Tone", "the title tag survives save and load")
+		expect_equal(loaded.tags.get("artist", ""), "Test", "the artist tag survives save and load")
+		expect(loaded.data == original.data, "PCM data is unchanged next to the loop and tags")
 
 
 func _test_compressed_formats() -> void:
@@ -150,19 +179,20 @@ func _load_threaded(path: String, expected_class: String) -> void:
 	expect_equal(stream.get_class(), expected_class, "load_threaded_get returns %s" % expected_class)
 
 
-# The save dialog offers no .tres or .res for a stream that has no saver of its own format (#752).
+# ResourceSaver in code keeps .tres and .res for Godot's stream types; only the editor's save dialog lists the own formats alone (#752).
 func _test_save_extensions() -> void:
-	for class_name_text: String in ["AudioStreamMP3", "AudioStreamOggVorbis", "AudioStreamOpus"]:
+	for class_name_text: String in ["AudioStreamMP3", "AudioStreamOggVorbis", "AudioStreamOpus", "AudioStreamWAV"]:
 		var resource: Resource = ClassDB.instantiate(class_name_text)
 		var extensions: PackedStringArray = ResourceSaver.get_recognized_extensions(resource)
-		expect(not "tres" in extensions, "%s offers no .tres" % class_name_text)
-		expect(not "res" in extensions, "%s offers no .res" % class_name_text)
-		var path: String = "user://own-format-refused.tres"
-		expect(ResourceSaver.save(resource, path) != OK, "%s is not saved as .tres" % class_name_text)
-		expect(not FileAccess.file_exists(path), "no .tres file is written for %s" % class_name_text)
+		expect("tres" in extensions, "%s keeps .tres in code" % class_name_text)
+		expect("res" in extensions, "%s keeps .res in code" % class_name_text)
+		var path: String = "%s/own-format-%s.tres" % [DIR, class_name_text]
+		expect_equal(ResourceSaver.save(resource, path), OK, "%s is saved as .tres" % class_name_text)
+		var loaded: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
+		expect(loaded != null and loaded.is_class(class_name_text), "a .tres of %s loads again" % class_name_text)
 	var wav: AudioStreamWAV = AudioStreamWAV.new()
-	var wav_extensions: PackedStringArray = ResourceSaver.get_recognized_extensions(wav)
-	expect_equal(wav_extensions, PackedStringArray(["wav"]), "AudioStreamWAV offers only .wav")
+	wav.format = AudioStreamWAV.FORMAT_QOA
+	expect("wav" in ResourceSaver.get_recognized_extensions(wav), "AudioStreamWAV offers .wav in every format")
 	for generated: String in ["AudioStreamGenerator", "AudioStreamPlaylist", "AudioStreamRandomizer"]:
 		var stream: Resource = ClassDB.instantiate(generated)
 		var generated_extensions: PackedStringArray = ResourceSaver.get_recognized_extensions(stream)
