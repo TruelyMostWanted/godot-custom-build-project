@@ -429,7 +429,7 @@ public partial class Test : FeatureTest
         var source = new Godot.Statistics();
         var kills = new Statistic { Id = "kills", DisplayName = "Kills", MinValue = 0.0, IncrementOnly = true };
         var distance = new Statistic { Id = "distance", ValueType = Statistic.Type.Float, MaxValue = 100.5 };
-        source.Entries = new Array<Statistic> { kills, distance };
+        source.Entries = new Godot.Collections.Array<Statistic> { kills, distance };
         DataTable table = source.ToDataTable();
         ExpectEqual(table.GetRowCount(), 2, "to_data_table has one row per statistic");
         ExpectEqual((string)table.GetCell(1, table.FindColumn("value_type")), "float", "value_type is shown by name");
