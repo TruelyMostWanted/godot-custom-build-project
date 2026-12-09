@@ -672,10 +672,7 @@ func _test_settings_base() -> void:
 	expect(SettingsServersTestSettings.new() is Settings, "a script domain extends Settings")
 	var path := DIR.path_join("old_language_settings.tres")
 	var file := FileAccess.open(path, FileAccess.WRITE)
-	file.store_string("[gd_resource type=\"LanguageSettings\" format=3]
-
-[resource]
-")
+	file.store_string("[gd_resource type=\"LanguageSettings\" format=3]\n\n[resource]\n")
 	file.close()
 	var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE)
 	expect(loaded is LanguageSettings and loaded is Settings, "an old .tres file loads as Settings")

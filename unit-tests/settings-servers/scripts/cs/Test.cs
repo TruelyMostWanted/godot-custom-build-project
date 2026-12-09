@@ -756,10 +756,7 @@ Expect(!FileAccess.GetFileAsString(list.FilePath).Contains("entries"), "entries 
         string path = "user://settings-servers-test-cs-old_language_settings.tres";
         using (var file = FileAccess.Open(path, FileAccess.ModeFlags.Write))
         {
-            file.StoreString("[gd_resource type=\"LanguageSettings\" format=3]
-
-[resource]
-");
+            file.StoreString("[gd_resource type=\"LanguageSettings\" format=3]\n\n[resource]\n");
         }
         var loaded = ResourceLoader.Load(path, "", ResourceLoader.CacheMode.Ignore);
         Expect(loaded is LanguageSettings && loaded is Settings, "an old .tres file loads as Settings");
