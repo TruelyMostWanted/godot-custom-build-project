@@ -11,7 +11,7 @@ public partial class Example : Node
     private TileMapLayer _ground;
     private TileMapPathGraph _graph;
 
-    public override void _Ready()
+    public override async void _Ready()
     {
         // Grid pathfinding in 6 steps
         _ground = GetNode<TileMapLayer>("Ground");
@@ -34,6 +34,13 @@ public partial class Example : Node
         riverGraph.SetLayer(_ground);
         riverGraph.UpdateAll();
         GD.Print("Cost of shallow water: ", riverGraph.GetCellCost(new Vector2I(2, 2)));
+
+        // Follow the map while painting
+        options.AutoUpdate = true;
+        _ground.SetCell(new Vector2I(4, 2), 0, new Vector2I(1, 0)); // A wall tile where the door was.
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame); // The layer's update pass hands the changed cell to the graph.
+        GD.Print("Path after painting a wall: ", string.Join(", ", Walk(new Vector2I(0, 2), new Vector2I(7, 2))));
+        options.AutoUpdate = false;
 
         // Large maps
         _graph.GetAstarGrid().JumpingEnabled = true;

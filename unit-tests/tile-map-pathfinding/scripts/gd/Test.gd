@@ -36,6 +36,7 @@ func _run_tests() -> void:
 	_test_empty_cells()
 	_test_virtuals()
 	_test_neighbors()
+	_test_auto_update()
 
 
 ## A copy of resources/ground.tres with another shape. swapped = swap_x_and_y_axis and flip_y.
@@ -81,6 +82,9 @@ func _test_options_defaults() -> void:
 	expect(options.empty_cells_blocked, "empty_cells_blocked defaults to true")
 	expect_equal(options.cost_data_layer, "", "cost_data_layer defaults to empty")
 	expect_equal(options.blocked_data_layer, "", "blocked_data_layer defaults to empty")
+	expect_equal(options.neighbors_data_layer, "path_neighbors", "neighbors_data_layer defaults to the project setting")
+	expect_equal(ProjectSettings.get_setting("tile_map/path_graph/neighbors_data_layer"), "path_neighbors", "the project setting names the exits layer")
+	expect(not options.auto_update, "auto_update defaults to false")
 	expect_equal(TileMapPathGraphOptions.NEIGHBOR_MODE_SIDES_AND_CORNERS, 1, "NEIGHBOR_MODE_SIDES_AND_CORNERS is 1")
 	expect_equal(TileMapPathGraphOptions.NEIGHBOR_MODE_MAX, 2, "NEIGHBOR_MODE_MAX is 2")
 	expect_equal(OPTIONS.blocked_data_layer, "blocked", "the sample options .tres loads")
@@ -273,6 +277,62 @@ func _test_neighbors() -> void:
 	grid.set_point_neighbors(Vector2i(1, 0), AStarGrid2D.NEIGHBORS_ALL & ~AStarGrid2D.NEIGHBOR_RIGHT)
 	expect(grid.get_id_path(Vector2i(0, 0), Vector2i(2, 0)).is_empty(), "AStarGrid2D: a point is not left towards a cleared neighbor")
 	expect_equal(grid.get_id_path(Vector2i(2, 0), Vector2i(0, 0)).size(), 3, "AStarGrid2D: the way back is open")
+
+
+## #512: the default layer "path_neighbors" and auto_update through the deferred pass of the TileMapLayer.
+func _test_auto_update() -> void:
+	# The default layer name is found without setting it.
+	var tile_set := _tile_set(TileSet.TILE_SHAPE_SQUARE, TileSet.TILE_LAYOUT_STACKED, false)
+	tile_set.add_custom_data_layer()
+	tile_set.set_custom_data_layer_name(2, "path_neighbors")
+	tile_set.set_custom_data_layer_type(2, TYPE_INT)
+	var atlas := tile_set.get_source(0) as TileSetAtlasSource
+	var fence := TileMapPathGraph.NEIGHBORS_ALL & ~TileMapPathGraph.NEIGHBOR_0
+	atlas.get_tile_data(MUD, 0).set_custom_data("path_neighbors", fence)
+	var layer := _layer(tile_set, Rect2i(0, 0, 5, 3))
+	add_child(layer)
+	layer.update_internals()
+	var options := TileMapPathGraphOptions.new()
+	options.blocked_data_layer = "blocked"
+	options.auto_update = true
+	var graph := TileMapPathGraph.create(layer, options)
+	var updates := [0]
+	graph.updated.connect(func() -> void: updates[0] += 1)
+	expect_equal(graph.get_cell_path(Vector2i(0, 1), Vector2i(4, 1)).size(), 5, "auto_update: open row before painting")
+
+	# A batch of set_cell() calls is one pass: one update, no update_cells() call.
+	for y in 3:
+		layer.set_cell(Vector2i(2, y), 0, WALL)
+	layer.update_internals()
+	expect(graph.is_cell_blocked(Vector2i(2, 1)), "auto_update: the painted wall is blocked")
+	expect(graph.get_cell_path(Vector2i(0, 1), Vector2i(4, 1)).is_empty(), "auto_update: the path avoids the painted wall")
+	expect_equal(updates[0], 1, "auto_update: one updated per pass")
+	layer.update_internals()
+	expect_equal(updates[0], 1, "auto_update: a pass without a change does nothing")
+
+	# A fence tile painted into the map closes its exit through the default data layer.
+	layer.set_cell(Vector2i(2, 1), 0, MUD)
+	layer.update_internals()
+	expect_equal(graph.get_cell_neighbors(Vector2i(2, 1)), fence, "auto_update: the fence tile mask is read")
+	expect(graph.get_cell_path(Vector2i(2, 1), Vector2i(4, 1)).is_empty(), "auto_update: the fence can't be left to the right")
+
+	# A hidden layer still drives its graph.
+	layer.visible = false
+	layer.update_internals()
+	layer.set_cell(Vector2i(2, 0), 0, FLOOR)
+	layer.update_internals()
+	expect(not graph.is_cell_blocked(Vector2i(2, 0)), "auto_update: a hidden layer still updates the graph")
+	layer.visible = true
+
+	# Off: the graph stays as it is until update_cells().
+	options.auto_update = false
+	layer.set_cell(Vector2i(2, 1), 0, WALL)
+	layer.update_internals()
+	expect(not graph.is_cell_blocked(Vector2i(2, 1)), "auto_update off: the graph is not touched")
+	graph.update_cells([Vector2i(2, 1)])
+	expect(graph.is_cell_blocked(Vector2i(2, 1)), "auto_update off: update_cells() still works")
+	layer.free()
+	expect(graph.get_layer() == null, "auto_update: the graph lets go of a freed layer")
 
 
 func _on_updated() -> void:
