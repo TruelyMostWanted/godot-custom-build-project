@@ -65,7 +65,7 @@ public partial class Test : FeatureTest
         ExpectEqual(target.BodyText, "", "default body text is empty");
         ExpectEqual(target.BodyData.Length, 0, "default body data is empty");
         ExpectEqual(target.Timeout, -1.0, "default timeout inherits the node (-1)");
-        ExpectEqual(target.GZip, HttpRequestTarget.GZipMode.Inherit, "default GZip inherits the node");
+        ExpectEqual(target.GZip, HttpRequestTarget.GzipMode.Inherit, "default GZip inherits the node");
         ExpectEqual(target.MaxRedirects, -2, "default MaxRedirects inherits the node (-2)");
     }
 
@@ -228,7 +228,7 @@ public partial class Test : FeatureTest
             Url = $"http://127.0.0.1:{_port}/own",
             Timeout = 5.0,
             MaxRedirects = 2,
-            GZip = HttpRequestTarget.GZipMode.Off,
+            GZip = HttpRequestTarget.GzipMode.Off,
         };
         var responses = new List<HttpResponse>();
         http.ResponseReceived += responses.Add;
@@ -247,14 +247,14 @@ public partial class Test : FeatureTest
         var target = new HttpRequestTarget { Url = $"http://127.0.0.1:{_port}/gzip" };
         await SendWith(http, target);
         Expect(!_lastRequest.Contains("Accept-Encoding:"), "an inheriting target follows the node: gzip off sends no Accept-Encoding");
-        target.GZip = HttpRequestTarget.GZipMode.On;
+        target.GZip = HttpRequestTarget.GzipMode.On;
         await SendWith(http, target);
         Expect(_lastRequest.Contains("Accept-Encoding: gzip, deflate\r\n"), "GzipMode.On asks for gzip although the node does not");
         http.AcceptGZip = true;
-        target.GZip = HttpRequestTarget.GZipMode.Off;
+        target.GZip = HttpRequestTarget.GzipMode.Off;
         await SendWith(http, target);
         Expect(!_lastRequest.Contains("Accept-Encoding:"), "GzipMode.Off sends no Accept-Encoding although the node asks for gzip");
-        target.GZip = HttpRequestTarget.GZipMode.Inherit;
+        target.GZip = HttpRequestTarget.GzipMode.Inherit;
         await SendWith(http, target);
         Expect(_lastRequest.Contains("Accept-Encoding: gzip, deflate\r\n"), "an inheriting target follows the node: gzip on sends Accept-Encoding");
         http.QueueFree();
