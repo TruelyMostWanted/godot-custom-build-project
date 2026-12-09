@@ -271,6 +271,8 @@ func _test_save_formats() -> void:
 	expect_equal(created.execute("CREATE TABLE t (id INTEGER);"), OK, "a table can be created in the new database")
 	created.close()
 	DirAccess.remove_absolute(new_path)
+
+
 # The save dialog offers only the database extensions (#752).
 func _test_save_extensions() -> void:
 	var extensions: PackedStringArray = ResourceSaver.get_recognized_extensions(SQLiteDatabase.new())

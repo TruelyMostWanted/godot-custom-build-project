@@ -520,6 +520,8 @@ func _test_save_formats() -> void:
 	var tres_path := "user://subtitle_save_format.tres"
 	expect(ResourceSaver.save(subtitle, tres_path) != OK, "saving as .tres is refused")
 	expect(not FileAccess.file_exists(tres_path), "no .tres file is written")
+
+
 # The save dialog offers only the subtitle extensions (#752).
 func _test_save_extensions() -> void:
 	var extensions: PackedStringArray = ResourceSaver.get_recognized_extensions(Subtitle.new())

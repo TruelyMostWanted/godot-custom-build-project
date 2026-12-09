@@ -304,6 +304,8 @@ public partial class Test : FeatureTest
         ExpectEqual(created.Execute("CREATE TABLE t (id INTEGER);"), Error.Ok, "a table can be created in the new database");
         created.Close();
         DirAccess.RemoveAbsolute(newPath);
+    }
+
     // The save dialog offers only the database extensions (#752).
     private void TestSaveExtensions()
     {
