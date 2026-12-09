@@ -3,7 +3,7 @@ using Godot;
 namespace TruelyInteractive.SettingsServers;
 
 /// <summary>
-/// Domain "test_cs". Listed in the project setting settings/startup/custom_servers, so SettingsServerManager
+/// Domain "test_cs". Listed in the project setting settings/general/custom_servers, so SettingsServerManager
 /// starts it before the main scene. It "applies" its values to Engine metadata.
 /// The setting "Label" is trimmed by _ValidateValue(), the setting "Hidden" is reported as unsupported.
 /// </summary>

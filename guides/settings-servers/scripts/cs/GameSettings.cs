@@ -3,7 +3,7 @@ using Godot;
 
 namespace TruelyInteractive.SettingsServers;
 
-/// <summary>The "game" domain of the wiki guide. Registered by Example.cs (a game lists it in settings/startup/custom_servers).</summary>
+/// <summary>The "game" domain of the wiki guide. Registered by Example.cs (a game lists it in settings/general/custom_servers).</summary>
 public partial class GameSettings : SettingsServer
 {
     [Signal] public delegate void DifficultyChangedEventHandler(int difficulty);

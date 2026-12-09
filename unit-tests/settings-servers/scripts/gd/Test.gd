@@ -1,6 +1,6 @@
 extends FeatureTest
 ## Full API test of Settings Servers: SettingsServer, RecordSettingsServer, SettingsServerManager. Same tests as scripts/cs/Test.cs.
-## The domains "test_gd" (GDScript) and "test_cs" (C#) are listed in settings/startup/custom_servers and started before the main scene.
+## The domains "test_gd" (GDScript) and "test_cs" (C#) are listed in settings/general/custom_servers and started before the main scene.
 
 const DIR := "user://settings-servers-test-gd"
 const DOMAIN_SCRIPT := "res://scripts/gd/test_domain.gd"

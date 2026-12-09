@@ -8,7 +8,7 @@ namespace TruelyInteractive.SettingsServers;
 
 /// <summary>
 /// Full API test of Settings Servers: SettingsServer, RecordSettingsServer, SettingsServerManager. Same tests as scripts/gd/Test.gd.
-/// The domains "test_gd" (GDScript) and "test_cs" (C#) are listed in settings/startup/custom_servers and started before the main scene.
+/// The domains "test_gd" (GDScript) and "test_cs" (C#) are listed in settings/general/custom_servers and started before the main scene.
 /// Setting names are the C# property names (Volume, not volume).
 /// </summary>
 public partial class Test : FeatureTest

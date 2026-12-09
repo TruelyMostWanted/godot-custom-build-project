@@ -10,7 +10,7 @@ var game: SettingsServer
 
 
 func _ready() -> void:
-	# Write a settings domain for your game (a game lists the script in settings/startup/custom_servers).
+	# Write a settings domain for your game (a game lists the script in settings/general/custom_servers).
 	DirAccess.make_dir_recursive_absolute(FILE.get_base_dir())
 	DirAccess.remove_absolute(FILE)
 	game = GameSettings.new()

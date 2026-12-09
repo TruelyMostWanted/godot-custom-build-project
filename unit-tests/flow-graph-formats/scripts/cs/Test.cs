@@ -189,7 +189,7 @@ public partial class Test : FeatureTest
 
     private void TestExportSetting()
     {
-        bool convert = ProjectSettings.GetSetting("flow_graph/export/convert_text_to_binary").AsBool();
-        Expect(convert, "flow_graph/export/convert_text_to_binary defaults to true");
+        bool convert = ProjectSettings.GetSetting("editor/export/convert_flow_graphs_to_binary").AsBool();
+        Expect(convert, "editor/export/convert_flow_graphs_to_binary defaults to true");
     }
 }

@@ -12,7 +12,7 @@ public partial class Example : Node
 
     public override void _Ready()
     {
-        // Write a settings domain for your game (a game lists the script in settings/startup/custom_servers).
+        // Write a settings domain for your game (a game lists the script in settings/general/custom_servers).
         DirAccess.MakeDirRecursiveAbsolute(File.GetBaseDir());
         DirAccess.RemoveAbsolute(File);
         var game = new GameSettings();

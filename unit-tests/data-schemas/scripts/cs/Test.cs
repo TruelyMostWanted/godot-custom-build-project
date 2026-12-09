@@ -412,7 +412,7 @@ public partial class Test : FeatureTest
         var units = GD.Load<DataTableSchema>(UnitsSchema);
         Expect(Units.Match(units.FilePatterns[0]), "the pattern of units_schema.tres matches units.csv");
         Expect(!"res://other/units.csv".Match(units.FilePatterns[0]), "the pattern does not match another path");
-        ExpectEqual(ProjectSettings.GetSetting("filesystem/data/schema_files").VariantType, Variant.Type.PackedStringArray, "the project setting filesystem/data/schema_files");
+        ExpectEqual(ProjectSettings.GetSetting("filesystem/data_tables/schema_files").VariantType, Variant.Type.PackedStringArray, "the project setting filesystem/data_tables/schema_files");
     }
 
     private void TestIssueCap()
