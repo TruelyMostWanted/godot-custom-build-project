@@ -221,6 +221,13 @@ public partial class Test : FeatureTest
         Expect(!player.IsVoicing(), "the line ends after the last segment");
         player.Process(0.0);
         ExpectEqual(player.GetPlayback().GetCurrentNodeId(), nextId, "the graph continues after the line");
+        line.AdvanceDelay = 0.5;
+        player.Play();
+        player.Process(2.25);
+        player.Process(0.2);
+        ExpectEqual(player.GetPlayback().GetCurrentNodeId(), lineId, "advance_delay counts only the time after the line end");
+        player.Process(0.1);
+        ExpectEqual(player.GetPlayback().GetCurrentNodeId(), nextId, "the graph continues after advance_delay");
         player.QueueFree();
     }
 

@@ -248,6 +248,13 @@ func _test_subtitle_path() -> void:
 	expect(not player.is_voicing(), "the line ends after the last segment")
 	player.process(0.0)
 	expect_equal(player.get_playback().get_current_node_id(), next_id, "the graph continues after the line")
+	line.advance_delay = 0.5
+	player.play()
+	player.process(2.25)
+	player.process(0.2)
+	expect_equal(player.get_playback().get_current_node_id(), line_id, "advance_delay counts only the time after the line end")
+	player.process(0.1)
+	expect_equal(player.get_playback().get_current_node_id(), next_id, "the graph continues after advance_delay")
 	player.queue_free()
 
 
