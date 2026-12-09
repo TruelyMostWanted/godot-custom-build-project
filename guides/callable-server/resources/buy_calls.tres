@@ -1,0 +1,8 @@
+[gd_resource type="NamedCalls" format=3]
+
+[sub_resource type="NamedCall" id="NamedCall_buy"]
+call_name = &"shop/buy"
+arguments = [1001, 2]
+
+[resource]
+calls = Array[NamedCall]([SubResource("NamedCall_buy")])
