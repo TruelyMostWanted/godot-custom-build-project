@@ -34,6 +34,11 @@ public partial class Example : Node
         GD.Print("load: ", error);
         value = StatisticsServer.GetValue("cs_example_kills");
         GD.Print("kills after load: ", value);
+        // Edit in the Data Table dock
+        DataTable table = statistics.ToDataTable();
+        table.SetCell(0, table.FindColumn("max_value"), 100.0);
+        error = statistics.SetFromDataTable(table);
+        GD.Print("set_from_data_table: ", error);
         StatisticsServer.UnloadStatistics("");
         StatisticsServer.StatisticChanged -= OnStatisticChanged;
         StatisticsServer.SavePath = "";

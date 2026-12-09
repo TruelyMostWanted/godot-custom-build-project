@@ -1,5 +1,5 @@
 extends FeatureTest
-## Full API test of Achievements (AchievementCondition, Achievement, Achievements, Statistics, AchievementState,
+## Full API test of Achievements (AchievementCondition, Achievement, Achievements, Statistics, AchievementState, Data table: a doubled id and a bad condition text print an error.
 ## AchievementsServer, AchievementItem, AchievementProgressBar, AchievementView, AchievementPopup).
 ## Same tests as scripts/cs/Test.cs. Engine errors printed on purpose, once each: unknown achievement, duplicate achievements id.
 
@@ -37,6 +37,7 @@ func _run_tests() -> void:
 	_test_view()
 	_test_popup()
 	await _test_popup_fit()
+	_test_data_table()
 	_test_project_settings()
 	_test_save_paths_and_signals()
 	_cleanup()
@@ -348,13 +349,46 @@ func _test_popup_fit() -> void:
 	parent.free()
 
 
+func _test_data_table() -> void:
+	var achievements: Achievements = Achievements.new()
+	var first: Achievement = Achievement.new()
+	first.id = &"slayer"
+	first.match_mode = Achievement.MATCH_ANY
+	var one: AchievementCondition = AchievementCondition.new()
+	one.statistic = &"games_played"
+	one.value = 1
+	var two: AchievementCondition = AchievementCondition.new()
+	two.statistic = &"meatpack/kills"
+	two.compare = AchievementCondition.GREATER_THAN
+	two.value = 10
+	first.conditions = [one, two]
+	achievements.entries = [first]
+	var table: DataTable = achievements.to_data_table()
+	var conditions: int = table.find_column("conditions")
+	expect_equal(table.get_cell(0, conditions), "games_played >= 1; meatpack/kills > 10", "conditions are one text")
+	expect_equal(table.get_cell(0, table.find_column("match_mode")), "any", "match_mode is shown by name")
+	expect_equal(achievements.set_from_data_table(table), OK, "set_from_data_table accepts its own table")
+	expect(achievements.entries[0] == first, "a row with an existing id updates that achievement")
+	expect_equal(first.conditions.size(), 2, "the conditions are parsed back")
+	table.set_cell(0, conditions, "kills != 3; distance <= 2.5")
+	expect_equal(achievements.set_from_data_table(table), OK, "an edited condition text is accepted")
+	expect_equal(first.conditions[0].compare, AchievementCondition.NOT_EQUAL, "!= is NOT_EQUAL")
+	expect_equal(first.conditions[1].value, 2.5, "the value is read back")
+	table.set_cell(0, conditions, "kills >>> 3")
+	table.set_cell(0, table.find_column("display_name"), "Slayer")
+	expect_equal(achievements.set_from_data_table(table), ERR_PARSE_ERROR, "a bad condition text is reported")
+	expect_equal(first.display_name, "Slayer", "the other cells are applied")
+	expect_equal(first.conditions.size(), 2, "the old conditions stay")
+	expect_equal(first.conditions[0].statistic, &"kills", "the old condition is unchanged")
+
+
 func _test_project_settings() -> void:
-	expect_equal(ProjectSettings.get_setting("achievements/enabled"), false, "enabled defaults to false")
-	expect_equal(ProjectSettings.get_setting("achievements/definitions"), "", "definitions defaults to empty")
-	expect_equal(ProjectSettings.get_setting("achievements/states"), "user://achievements.cfg", "states defaults to user://achievements.cfg")
-	expect_equal(ProjectSettings.get_setting("achievements/auto_save"), AchievementsServer.AUTO_SAVE_ON_UNLOCK, "auto_save defaults to On Unlock")
-	expect_equal(ProjectSettings.get_setting("achievements/auto_save_interval"), 60.0, "auto_save_interval defaults to 60")
-	expect_equal(ProjectSettings.get_setting("achievements/auto_load_packs"), false, "auto_load_packs defaults to false")
+	expect_equal(ProjectSettings.get_setting("analytics/achievements/enabled"), false, "enabled defaults to false")
+	expect_equal(ProjectSettings.get_setting("analytics/achievements/definitions"), "", "definitions defaults to empty")
+	expect_equal(ProjectSettings.get_setting("analytics/achievements/states"), "user://achievements.cfg", "states defaults to user://achievements.cfg")
+	expect_equal(ProjectSettings.get_setting("analytics/achievements/auto_save"), AchievementsServer.AUTO_SAVE_ON_UNLOCK, "auto_save defaults to On Unlock")
+	expect_equal(ProjectSettings.get_setting("analytics/achievements/auto_save_interval"), 60.0, "auto_save_interval defaults to 60")
+	expect_equal(ProjectSettings.get_setting("analytics/achievements/auto_load_packs"), false, "auto_load_packs defaults to false")
 
 
 func _test_save_paths_and_signals() -> void:

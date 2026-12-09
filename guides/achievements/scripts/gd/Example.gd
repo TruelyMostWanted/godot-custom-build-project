@@ -46,6 +46,11 @@ func _ready() -> void:
 	error = AchievementsServer.load_achievements(JSON_PATH)
 	print("load_achievements: ", error_string(error))
 	print("ids: ", AchievementsServer.get_achievement_ids())
+	# Edit in the Data Table dock
+	var table: DataTable = achievements.to_data_table()
+	table.set_cell(0, table.find_column("conditions"), "kills >= 10; distance > 5000")
+	error = achievements.set_from_data_table(table)
+	print("set_from_data_table: ", error_string(error))
 	AchievementsServer.unload_achievements(&"gd_example")
 	StatisticsServer.unload_statistics(&"gd_example")
 	AchievementsServer.achievement_unlocked.disconnect(_on_achievement_unlocked)

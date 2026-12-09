@@ -8,14 +8,14 @@ namespace TruelyInteractive.StatisticsGuide;
 
 /// <summary>
 /// Full API test of Statistics (Statistic, StatisticsServer, StatisticLabel, StatisticsView). Same tests as scripts/gd/Test.gd.
-/// Engine errors printed on purpose, once each: unknown id, duplicate Statistics id, null Statistics, unknown unload, increment_only.
+/// Engine errors printed on purpose, once each: unknown id, duplicate Statistics id, null Statistics, unknown unload, increment_only. Data table: a doubled id and a bad condition text.
 /// </summary>
 public partial class Test : FeatureTest
 {
     private const string SavePathTest = "user://statistics_test.cfg";
     private const string MissingPath = "user://statistics_missing.cfg";
     private const string JsonPath = "user://statistics_test.json";
-    private const string AutoSaveSetting = "statistics/auto_save";
+    private const string AutoSaveSetting = "analytics/statistics/auto_save";
 
     private readonly List<string> _changes = new();
     private readonly List<string> _loadedIds = new();
@@ -42,6 +42,7 @@ public partial class Test : FeatureTest
         TestLoadMissing();
         TestLabel();
         TestView();
+        TestDataTable();
         TestProjectSettings();
         Cleanup();
         return Task.CompletedTask;
@@ -423,14 +424,36 @@ public partial class Test : FeatureTest
         view.Free();
     }
 
+    private void TestDataTable()
+    {
+        var source = new Statistics();
+        var kills = new Statistic { Id = "kills", DisplayName = "Kills", MinValue = 0.0, IncrementOnly = true };
+        var distance = new Statistic { Id = "distance", ValueType = Statistic.Type.Float, MaxValue = 100.5 };
+        source.Entries = new Array<Statistic> { kills, distance };
+        DataTable table = source.ToDataTable();
+        ExpectEqual(table.GetRowCount(), 2, "to_data_table has one row per statistic");
+        ExpectEqual((string)table.GetCell(1, table.FindColumn("value_type")), "float", "value_type is shown by name");
+        Expect(!table.HasCell(0, table.FindColumn("max_value")), "an open limit has no cell");
+        var target = new Statistics();
+        ExpectEqual(target.SetFromDataTable(table), Error.Ok, "set_from_data_table accepts its own table");
+        ExpectEqual(target.ToJson(), source.ToJson(), "the round trip loses nothing");
+        table.SetCell(0, table.FindColumn("display_name"), "Enemies");
+        ExpectEqual(target.SetFromDataTable(table), Error.Ok, "an edited table is accepted");
+        ExpectEqual(target.Entries[0].DisplayName, "Enemies", "the edit arrives in the entry");
+        table.AddRow();
+        table.SetCell(2, table.FindColumn("id"), "kills");
+        ExpectEqual(target.SetFromDataTable(table), Error.InvalidData, "a doubled id is refused");
+        ExpectEqual(target.Entries.Count, 2, "a refused table changes nothing");
+    }
+
     private void TestProjectSettings()
     {
-        ExpectEqual((bool)ProjectSettings.GetSetting("statistics/enabled"), false, "enabled defaults to false");
-        ExpectEqual((string)ProjectSettings.GetSetting("statistics/definitions"), "", "definitions defaults to empty");
-        ExpectEqual((string)ProjectSettings.GetSetting("statistics/values"), "user://statistics.cfg", "values defaults to user://statistics.cfg");
+        ExpectEqual((bool)ProjectSettings.GetSetting("analytics/statistics/enabled"), false, "enabled defaults to false");
+        ExpectEqual((string)ProjectSettings.GetSetting("analytics/statistics/definitions"), "", "definitions defaults to empty");
+        ExpectEqual((string)ProjectSettings.GetSetting("analytics/statistics/values"), "user://statistics.cfg", "values defaults to user://statistics.cfg");
         ExpectEqual((long)ProjectSettings.GetSetting(AutoSaveSetting), 0L, "auto_save defaults to On Unlock");
-        ExpectEqual((double)ProjectSettings.GetSetting("statistics/auto_save_interval"), 60.0, "auto_save_interval defaults to 60");
-        ExpectEqual((bool)ProjectSettings.GetSetting("statistics/auto_load_packs"), false, "auto_load_packs defaults to false");
+        ExpectEqual((double)ProjectSettings.GetSetting("analytics/statistics/auto_save_interval"), 60.0, "auto_save_interval defaults to 60");
+        ExpectEqual((bool)ProjectSettings.GetSetting("analytics/statistics/auto_load_packs"), false, "auto_load_packs defaults to false");
         ProjectSettings.SetSetting(AutoSaveSetting, (int)StatisticsServer.AutoSave.Interval);
         ExpectEqual((long)ProjectSettings.GetSetting(AutoSaveSetting), 1L, "auto_save can be set to Interval");
         ProjectSettings.SetSetting(AutoSaveSetting, (int)StatisticsServer.AutoSave.OnUnlock);

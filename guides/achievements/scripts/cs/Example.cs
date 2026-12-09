@@ -51,6 +51,11 @@ public partial class Example : Node
         error = AchievementsServer.LoadAchievements(JsonPath);
         GD.Print("load_achievements: ", error);
         GD.Print("ids: ", AchievementsServer.GetAchievementIds());
+        // Edit in the Data Table dock
+        DataTable table = achievements.ToDataTable();
+        table.SetCell(0, table.FindColumn("conditions"), "kills >= 10; distance > 5000");
+        error = achievements.SetFromDataTable(table);
+        GD.Print("set_from_data_table: ", error);
         AchievementsServer.UnloadAchievements("cs_example");
         StatisticsServer.UnloadStatistics("cs_example");
         AchievementsServer.AchievementUnlocked -= OnAchievementUnlocked;
