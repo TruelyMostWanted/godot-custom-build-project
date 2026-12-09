@@ -1,0 +1,7 @@
+#!/usr/bin/env python
+# Builds bin/user_class_rows.<platform>.<target>.<arch>.<dll|so>. Steps: README.md.
+env = SConscript("godot-cpp/SConstruct")
+env.Append(CPPPATH=["src/"])
+sources = Glob("src/*.cpp")
+library = env.SharedLibrary("bin/user_class_rows{}{}".format(env["suffix"], env["SHLIBSUFFIX"]), source=sources)
+Default(library)
