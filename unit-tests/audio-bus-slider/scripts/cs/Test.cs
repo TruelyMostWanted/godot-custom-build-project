@@ -19,6 +19,13 @@ public partial class Test : FeatureTest
         TestUnknownBus();
         TestMute();
         AudioServer.RemoveBus(AudioServer.BusCount - 1);
+        // The test bus leaves no stored record behind for the next run.
+        int record = AudioBusSettingsServer.FindRecord("SliderMusic");
+        if (record >= 0)
+        {
+            AudioBusSettingsServer.RemoveRecord(record);
+            AudioBusSettingsServer.Save();
+        }
         return Task.CompletedTask;
     }
 
@@ -32,6 +39,8 @@ public partial class Test : FeatureTest
         var slider = new AudioBusHSlider();
         slider.BusName = "SliderMusic";
         slider.Store = false;
+        // A Range emits ValueChanged only inside the tree, like a slider of a settings menu.
+        AddChild(slider);
         ExpectEqual((int)slider.DisplayMode, (int)AudioBusHSlider.DisplayModeEnum.Linear, "default display mode");
         ExpectEqual(slider.MaxValue, 100.0, "linear maximum");
         slider.Value = 50.0;
@@ -44,6 +53,7 @@ public partial class Test : FeatureTest
         var slider = new AudioBusVSlider();
         slider.BusName = "SliderMusic";
         slider.Store = false;
+        AddChild(slider);
         slider.Value = 100.0;
         Expect(Mathf.IsEqualApprox(AudioServer.GetBusVolumeDb(Bus()), 0.0f), "100 percent is 0 dB");
         slider.Free();
@@ -54,6 +64,7 @@ public partial class Test : FeatureTest
         var slider = new AudioBusHSlider();
         slider.BusName = "SliderMusic";
         slider.Store = false;
+        AddChild(slider);
         AudioServer.SetBusVolumeDb(Bus(), 0.0f);
         slider.DisplayMode = AudioBusHSlider.DisplayModeEnum.Decibel;
         Expect(Mathf.IsEqualApprox(AudioServer.GetBusVolumeDb(Bus()), 0.0f), "switching the mode keeps the bus volume");
@@ -72,6 +83,7 @@ public partial class Test : FeatureTest
         var slider = new AudioBusHSlider();
         slider.BusName = "SliderMusic";
         slider.DisplayMode = AudioBusHSlider.DisplayModeEnum.Decibel;
+        AddChild(slider);
         Expect(slider.Store, "store is on by default");
         slider.Value = -9.0;
         Expect(Mathf.IsEqualApprox(AudioBusSettingsServer.GetBusVolumeDb("SliderMusic"), -9.0f), "the settings server has the value");
@@ -98,6 +110,7 @@ public partial class Test : FeatureTest
     {
         var slider = new AudioBusHSlider();
         slider.BusName = "NoSuchBus";
+        AddChild(slider);
         slider.Value = 10.0;
         Expect(Mathf.IsEqualApprox(AudioServer.GetBusVolumeDb(0), 0.0f), "an unknown bus changes nothing");
         slider.ToggleMute();
@@ -110,6 +123,7 @@ public partial class Test : FeatureTest
         slider.BusName = "SliderMusic";
         slider.Store = false;
         slider.MuteOnZero = true;
+        AddChild(slider);
         slider.Value = 30.0;
         slider.Value = 0.0;
         Expect(AudioServer.IsBusMute(Bus()), "zero mutes the bus");
