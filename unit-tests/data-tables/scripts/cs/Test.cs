@@ -159,6 +159,8 @@ public partial class Test : FeatureTest
         DataTable paths = DataTable.CreateFromArray(entries, null, pathMode);
         ExpectEqual(paths.GetCell(0, paths.FindColumn("Data")).AsString(), pricePath, "NestedMode Path writes the resource path");
         DirAccess.RemoveAbsolute(pricePath);
+        // The file is gone: the entry holds a sub-resource again, as the GDScript checks do (a resource in a file is never flattened).
+        saved.Data.ResourcePath = "";
 
         const string csvPath = "user://data_tables_flat_cs.csv";
         ExpectEqual(DataTable.SaveArray(entries, csvPath, flatten), Error.Ok, "SaveArray writes the flattened columns");

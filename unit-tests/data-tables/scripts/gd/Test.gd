@@ -515,7 +515,9 @@ func _test_nested_mode() -> void:
 	options.nested_mode = SerializerOptions.NESTED_DEFAULT
 	var default_table := DataTable.create_from_array(gear, null, options)
 	expect(default_table.find_column(&"data") != -1, "NESTED_DEFAULT: the nested resource stays one column")
-	expect_equal(default_table.get_cell(0, default_table.find_column(&"data")), null, "NESTED_DEFAULT: a nested resource without a path has no cell")
+	var default_cell: Dictionary = default_table.get_cell(0, default_table.find_column(&"data"))
+	expect_equal(default_cell.get("price"), 10, "NESTED_DEFAULT: a nested resource without a path is a record of its fields")
+	expect_equal(default_cell.get("label"), "L1", "NESTED_DEFAULT: the record holds every field")
 	options.nested_mode = SerializerOptions.NESTED_OBJECT
 	var object_table := DataTable.create_from_array(gear, null, options)
 	expect(object_table.find_column(&"data") != -1, "NESTED_OBJECT: one column with the object")
