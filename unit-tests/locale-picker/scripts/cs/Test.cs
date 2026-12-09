@@ -19,6 +19,7 @@ public partial class Test : FeatureTest
         TestSignals();
         TestFilter();
         TestProjectLocalesOnly();
+        TestNativeNames();
         TestNamesFollowTranslation();
         TestFocus();
         TestTheme();
@@ -138,9 +139,24 @@ public partial class Test : FeatureTest
         picker.QueueFree();
     }
 
+    private void TestNativeNames()
+    {
+        var picker = NewPicker();
+        var list = (ItemList)Lists(picker)[0];
+        ExpectEqual(picker.ShowNativeNames, true, "ShowNativeNames is on by default");
+        ExpectEqual(list.GetItemText(System.Array.IndexOf(picker.GetLanguageCodes(), "de")), LocaleOptionButton.GetNativeName("de"), "languages show their native name");
+        picker.FilterText = "german";
+        Expect(System.Array.IndexOf(picker.GetLanguageCodes(), "de") >= 0, "the filter finds a language by its English name");
+        picker.FilterText = "";
+        picker.ShowNativeNames = false;
+        ExpectEqual(list.GetItemText(System.Array.IndexOf(picker.GetLanguageCodes(), "de")), TranslationServer.GetLanguageName("de"), "English names without ShowNativeNames");
+        picker.QueueFree();
+    }
+
     private void TestNamesFollowTranslation()
     {
         var picker = NewPicker();
+        picker.ShowNativeNames = false;
         var list = (ItemList)Lists(picker)[0];
         string before = list.GetItemText(System.Array.IndexOf(picker.GetLanguageCodes(), "fr"));
         var translation = new Translation();
@@ -191,6 +207,9 @@ public partial class Test : FeatureTest
         Expect(dialog.GetOkButton().Disabled, "OK is disabled without a pick");
         dialog.ProjectLocalesOnly = true;
         ExpectEqual(dialog.GetPicker().ProjectLocalesOnly, true, "ProjectLocalesOnly is forwarded");
+        ExpectEqual(dialog.ShowNativeNames, true, "ShowNativeNames is on by default");
+        dialog.ShowNativeNames = false;
+        ExpectEqual(dialog.GetPicker().ShowNativeNames, false, "ShowNativeNames is forwarded");
         dialog.Locale = "fr";
         ExpectEqual(dialog.Locale, "fr", "Locale is forwarded");
         Expect(!dialog.GetOkButton().Disabled, "OK is enabled with a pick");

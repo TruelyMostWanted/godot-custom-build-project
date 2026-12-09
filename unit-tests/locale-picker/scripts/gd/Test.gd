@@ -11,6 +11,7 @@ func _run_tests() -> void:
 	_test_signals()
 	_test_filter()
 	_test_project_locales_only()
+	_test_native_names()
 	_test_names_follow_translation()
 	_test_focus()
 	_test_theme()
@@ -118,8 +119,22 @@ func _test_project_locales_only() -> void:
 	picker.queue_free()
 
 
+func _test_native_names() -> void:
+	var picker := _new_picker()
+	var list := _lists(picker)[0]
+	expect_equal(picker.show_native_names, true, "show_native_names is on by default")
+	expect_equal(list.get_item_text(picker.get_language_codes().find("de")), LocaleOptionButton.get_native_name("de"), "languages show their native name")
+	picker.filter_text = "german"
+	expect(picker.get_language_codes().has("de"), "the filter finds a language by its English name")
+	picker.filter_text = ""
+	picker.show_native_names = false
+	expect_equal(list.get_item_text(picker.get_language_codes().find("de")), TranslationServer.get_language_name("de"), "English names without show_native_names")
+	picker.queue_free()
+
+
 func _test_names_follow_translation() -> void:
 	var picker := _new_picker()
+	picker.show_native_names = false
 	var before: String = _lists(picker)[0].get_item_text(picker.get_language_codes().find("fr"))
 	var translation := Translation.new()
 	translation.locale = "xx"
@@ -164,6 +179,9 @@ func _test_dialog() -> void:
 	expect(dialog.get_ok_button().disabled, "OK is disabled without a pick")
 	dialog.project_locales_only = true
 	expect_equal(dialog.get_picker().project_locales_only, true, "project_locales_only is forwarded")
+	expect_equal(dialog.show_native_names, true, "show_native_names is on by default")
+	dialog.show_native_names = false
+	expect_equal(dialog.get_picker().show_native_names, false, "show_native_names is forwarded")
 	dialog.locale = "fr"
 	expect_equal(dialog.locale, "fr", "locale is forwarded")
 	expect(not dialog.get_ok_button().disabled, "OK is enabled with a pick")
