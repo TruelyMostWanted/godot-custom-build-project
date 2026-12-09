@@ -41,8 +41,9 @@ public partial class Test : FeatureTest
 
         devices.ApplyToSettings = true;
         devices.DeviceSelected += (device) => _selected.Add(device);
-        devices.Select(2);
-        devices.EmitSignal(OptionButton.SignalName.ItemSelected, 2);
+        // ShowAny is off: Keyboard, Mouse, then the stored device that is not listed otherwise.
+        devices.Select(1);
+        devices.EmitSignal(OptionButton.SignalName.ItemSelected, 1);
         Expect(_selected.Count == 1 && (int)_selected[0] == 0, "device_selected gives the device of the mouse");
         ExpectEqual(InputSettingsServer.GetFirstPlayerDeviceId(), 0, "the settings get the device");
         InputSettingsServer.SetFirstPlayerDeviceId((int)InputDeviceOptionButton.DeviceAny);
@@ -101,7 +102,7 @@ public partial class Test : FeatureTest
         Expect(_selected.Count == 1 && (int)_selected[0] == (int)GpuOptionButton.GpuIndexAutomatic, "gpu_selected gives the index");
         WindowSettingsServer.SetGpuIndex(1);
         ExpectEqual(WindowSettingsServer.GetGpuIndex(), 1, "the GPU is a window setting");
-        Expect(WindowSettingsServer.GetRestartRequiredNames().Contains("gpu_index"), "a new GPU needs a restart");
+        Expect(WindowSettingsServer.Singleton.GetRestartRequiredNames().Contains("gpu_index"), "a new GPU needs a restart");
         WindowSettingsServer.SetGpuIndex((int)GpuOptionButton.GpuIndexAutomatic);
         gpus.QueueFree();
     }

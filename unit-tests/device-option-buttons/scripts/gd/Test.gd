@@ -36,8 +36,9 @@ func _test_input_devices() -> void:
 
 	devices.apply_to_settings = true
 	devices.device_selected.connect(_on_selected)
-	devices.select(2)
-	devices.item_selected.emit(2)
+	# show_any is off: Keyboard, Mouse, then the stored device that is not listed otherwise.
+	devices.select(1)
+	devices.item_selected.emit(1)
 	expect_equal(_selected, [0], "device_selected gives the device of the mouse")
 	expect_equal(InputSettingsServer.get_first_player_device_id(), 0, "the settings get the device")
 	InputSettingsServer.set_first_player_device_id(InputDeviceOptionButton.DEVICE_ANY)
