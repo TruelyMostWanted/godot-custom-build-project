@@ -41,8 +41,9 @@ public partial class Test : FeatureTest
 
         devices.ApplyToSettings = true;
         devices.DeviceSelected += (device) => _selected.Add(device);
-        devices.Select(2);
-        devices.EmitSignal(OptionButton.SignalName.ItemSelected, 2);
+        // ShowAny is off: Keyboard, Mouse, then the stored device that is not listed otherwise.
+        devices.Select(1);
+        devices.EmitSignal(OptionButton.SignalName.ItemSelected, 1);
         Expect(_selected.Count == 1 && (int)_selected[0] == 0, "device_selected gives the device of the mouse");
         ExpectEqual(InputSettingsServer.GetFirstPlayerDeviceId(), 0, "the settings get the device");
         InputSettingsServer.SetFirstPlayerDeviceId((int)InputDeviceOptionButton.DeviceAny);
