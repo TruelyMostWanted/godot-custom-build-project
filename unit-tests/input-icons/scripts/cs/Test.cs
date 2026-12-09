@@ -263,7 +263,7 @@ public partial class Test : FeatureTest
         Expect(empty.MouseButtonIcons.Count == 0, "a theme made in code has no mouse button icons");
         // default_icons.tres has the same layout as a theme filled by the editor: 4 fallbacks and 9 mouse buttons.
         var filled = GD.Load<InputIconTheme>(DefaultIcons);
-        Expect(filled.FallbackKeyIcon is DPITexture, "the filled theme has a DPITexture as fallback key icon");
+        Expect(filled.FallbackKeyIcon is DpiTexture, "the filled theme has a DPITexture as fallback key icon");
         Expect(filled.FallbackMouseButtonIcon != null, "the filled theme has a fallback mouse icon");
         Expect(filled.FallbackJoyButtonIcon != null, "the filled theme has a fallback joy button icon");
         Expect(filled.FallbackJoyAxisIcon != null, "the filled theme has a fallback joy axis icon");
