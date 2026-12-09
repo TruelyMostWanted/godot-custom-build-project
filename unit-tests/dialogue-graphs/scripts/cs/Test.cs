@@ -16,6 +16,7 @@ public partial class Test : FeatureTest
     private const string StatePath = "user://dialogue_graphs_state_cs.tres";
     private const string NewsText = "The king is coming, you have {gold} gold.";
     private const string VoicePath = "user://dialogue_graphs_voice_cs.tres";
+    private const string SubtitleFile = "user://dialogue_graphs_scene_cs.srt";
 
     private DialogueSpeakers _previousSpeakers;
 
@@ -31,6 +32,7 @@ public partial class Test : FeatureTest
         TestPlaceholdersAndPlurals();
         TestAutoAdvance();
         await TestVoicePlayer();
+        TestSubtitlePath();
         TestSaveAndRestore();
         TestSampleGraph();
         await TestDialogueBox();
@@ -183,6 +185,42 @@ public partial class Test : FeatureTest
         voice.EmitSignal(AudioStreamPlayer.SignalName.Finished);
         player.Process(0.0);
         ExpectEqual(player.GetPlayback().GetCurrentNodeId(), secondId, "manual process continues after the voice");
+        player.QueueFree();
+    }
+
+    private void TestSubtitlePath()
+    {
+        var subtitle = new Subtitle();
+        subtitle.AddSegment(new SubtitleSegment { StartTime = 0.0, EndTime = 1.0, Text = "Ready?", Speaker = "anna" });
+        subtitle.AddSegment(new SubtitleSegment { StartTime = 1.0, EndTime = 2.0, Text = "Let's go.", Speaker = "ben" });
+        ResourceSaver.Save(subtitle, SubtitleFile);
+        var graph = new FlowGraph();
+        int start = graph.AddNode(new FlowStartNode());
+        var line = new DialogueLineNode { Text = "Unused, the file decides", SubtitlePath = SubtitleFile, AdvanceMode = DialogueLineNode.AdvanceModeEnum.AfterVoice };
+        int lineId = graph.AddNode(line);
+        int nextId = graph.AddNode(new DialogueLineNode { Text = "Next." });
+        graph.ConnectNodes(start, "out", lineId, "in");
+        graph.ConnectNodes(lineId, "out", nextId, "in");
+        ExpectEqual(line.LoadSubtitle().GetSegmentCount(), 2, "LoadSubtitle reads SubtitlePath");
+        line.SubtitlePath = "";
+        ExpectEqual(line.LoadSubtitle().GetSegmentCount(), 1, "without a file LoadSubtitle uses the text");
+        line.SubtitlePath = SubtitleFile;
+        var player = new FlowGraphPlayer();
+        var subtitles = new SubtitlePlayer { Name = "Subtitles" };
+        player.AddChild(subtitles);
+        AddChild(player);
+        player.Graph = graph;
+        player.CallbackModeProcess = FlowGraphPlayer.CallbackModeProcessEnum.Manual;
+        player.SubtitlePlayer = "Subtitles";
+        player.Play();
+        Expect(player.IsVoicing(), "the line runs its subtitle");
+        ExpectEqual(subtitles.GetPlayback().GetCurrentSegment().Speaker, (StringName)"anna", "the first segment is shown");
+        player.Process(1.25);
+        ExpectEqual(subtitles.GetPlayback().GetCurrentSegment().Speaker, (StringName)"ben", "the times of the file decide");
+        player.Process(1.0);
+        Expect(!player.IsVoicing(), "the line ends after the last segment");
+        player.Process(0.0);
+        ExpectEqual(player.GetPlayback().GetCurrentNodeId(), nextId, "the graph continues after the line");
         player.QueueFree();
     }
 

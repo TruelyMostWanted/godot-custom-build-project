@@ -7,6 +7,7 @@ const GRAPH_PATH := "user://dialogue_graphs_shop.tres"
 const STATE_PATH := "user://dialogue_graphs_state.tres"
 const NEWS_TEXT := "The king is coming, you have {gold} gold."
 const VOICE_PATH := "user://dialogue_graphs_voice.tres"
+const SUBTITLE_PATH := "user://dialogue_graphs_scene.srt"
 
 var _previous_speakers: DialogueSpeakers
 
@@ -22,6 +23,7 @@ func _run_tests() -> void:
 	_test_placeholders_and_plurals()
 	_test_auto_advance()
 	await _test_voice_player()
+	_test_subtitle_path()
 	_test_save_and_restore()
 	_test_sample_graph()
 	await _test_dialogue_box()
@@ -200,6 +202,52 @@ func _test_voice_player() -> void:
 	voice.finished.emit()
 	player.process(0.0)
 	expect_equal(player.get_playback().get_current_node_id(), second_id, "manual process continues after the voice")
+	player.queue_free()
+
+
+func _test_subtitle_path() -> void:
+	var subtitle := Subtitle.new()
+	for i in 2:
+		var segment := SubtitleSegment.new()
+		segment.start_time = i
+		segment.end_time = i + 1.0
+		segment.text = "Ready?" if i == 0 else "Let's go."
+		segment.speaker = &"anna" if i == 0 else &"ben"
+		subtitle.add_segment(segment)
+	ResourceSaver.save(subtitle, SUBTITLE_PATH)
+	var graph := FlowGraph.new()
+	var start: int = graph.add_node(FlowStartNode.new())
+	var line := DialogueLineNode.new()
+	line.text = "Unused, the file decides"
+	line.subtitle_path = SUBTITLE_PATH
+	line.advance_mode = DialogueLineNode.ADVANCE_MODE_AFTER_VOICE
+	var line_id: int = graph.add_node(line)
+	var next := DialogueLineNode.new()
+	next.text = "Next."
+	var next_id: int = graph.add_node(next)
+	graph.connect_nodes(start, &"out", line_id, &"in")
+	graph.connect_nodes(line_id, &"out", next_id, &"in")
+	expect_equal(line.load_subtitle().get_segment_count(), 2, "load_subtitle reads subtitle_path")
+	line.subtitle_path = ""
+	expect_equal(line.load_subtitle().get_segment_count(), 1, "without a file load_subtitle uses the text")
+	line.subtitle_path = SUBTITLE_PATH
+	var player := FlowGraphPlayer.new()
+	var subtitles := SubtitlePlayer.new()
+	subtitles.name = "Subtitles"
+	player.add_child(subtitles)
+	add_child(player)
+	player.graph = graph
+	player.callback_mode_process = FlowGraphPlayer.CALLBACK_MODE_PROCESS_MANUAL
+	player.subtitle_player = ^"Subtitles"
+	player.play()
+	expect(player.is_voicing(), "the line runs its subtitle")
+	expect_equal(subtitles.get_playback().get_current_segment().speaker, &"anna", "the first segment is shown")
+	player.process(1.25)
+	expect_equal(subtitles.get_playback().get_current_segment().speaker, &"ben", "the times of the file decide")
+	player.process(1.0)
+	expect(not player.is_voicing(), "the line ends after the last segment")
+	player.process(0.0)
+	expect_equal(player.get_playback().get_current_node_id(), next_id, "the graph continues after the line")
 	player.queue_free()
 
 
