@@ -30,6 +30,8 @@ func _run_tests() -> void:
 	await _test_form_request()
 	await _test_plain_request()
 	await _test_node_values_unchanged()
+	await _test_inherited_gzip()
+	await _test_target_property()
 	_test_null_target()
 	_server.stop()
 
@@ -44,9 +46,9 @@ func _test_defaults() -> void:
 	expect_equal(target.body_fields, {}, "default body fields are empty")
 	expect_equal(target.body_text, "", "default body text is empty")
 	expect(target.body_data.is_empty(), "default body data is empty")
-	expect_equal(target.timeout, 0.0, "default timeout is 0")
-	expect(target.accept_gzip, "default accept_gzip is true")
-	expect_equal(target.max_redirects, 8, "default max_redirects is 8")
+	expect_equal(target.timeout, -1.0, "default timeout inherits the node (-1)")
+	expect_equal(target.gzip, HTTPRequestTarget.GZIP_MODE_INHERIT, "default gzip inherits the node")
+	expect_equal(target.max_redirects, -2, "default max_redirects inherits the node (-2)")
 
 
 func _test_fill_placeholders() -> void:
@@ -193,7 +195,7 @@ func _test_node_values_unchanged() -> void:
 	target.url = "http://127.0.0.1:%d/own" % _port
 	target.timeout = 5.0
 	target.max_redirects = 2
-	target.accept_gzip = false
+	target.gzip = HTTPRequestTarget.GZIP_MODE_OFF
 	var responses: Array[HTTPResponse] = []
 	http.response_received.connect(responses.append)
 	http.request_target(target)
@@ -204,11 +206,60 @@ func _test_node_values_unchanged() -> void:
 	http.queue_free()
 
 
+func _test_inherited_gzip() -> void:
+	var http := HTTPRequest.new()
+	add_child(http)
+	var target := HTTPRequestTarget.new()
+	target.url = "http://127.0.0.1:%d/gzip" % _port
+	http.accept_gzip = false
+	await _send_with(http, target)
+	expect(not _last_request.contains("Accept-Encoding:"), "an inheriting target follows the node: gzip off sends no Accept-Encoding")
+	target.gzip = HTTPRequestTarget.GZIP_MODE_ON
+	await _send_with(http, target)
+	expect(_last_request.contains("Accept-Encoding: gzip, deflate\r\n"), "GZIP_MODE_ON asks for gzip although the node does not")
+	http.accept_gzip = true
+	target.gzip = HTTPRequestTarget.GZIP_MODE_OFF
+	await _send_with(http, target)
+	expect(not _last_request.contains("Accept-Encoding:"), "GZIP_MODE_OFF sends no Accept-Encoding although the node asks for gzip")
+	target.gzip = HTTPRequestTarget.GZIP_MODE_INHERIT
+	await _send_with(http, target)
+	expect(_last_request.contains("Accept-Encoding: gzip, deflate\r\n"), "an inheriting target follows the node: gzip on sends Accept-Encoding")
+	http.queue_free()
+
+
+func _test_target_property() -> void:
+	var http := HTTPRequest.new()
+	add_child(http)
+	expect(http.target == null, "the target property is empty by default")
+	var target := HTTPRequestTarget.new()
+	target.url = "http://127.0.0.1:{port}/property/{id}"
+	http.target = target
+	var responses: Array[HTTPResponse] = []
+	http.response_received.connect(responses.append)
+	var error: Error = http.request_target(null, { "port": _port, "id": 42 })
+	expect_equal(error, OK, "request_target(null) sends the target property")
+	await _wait_for(responses)
+	expect(_last_request.begins_with("GET /property/42 HTTP/1.1\r\n"), "the request of the target property is on the wire")
+	expect(responses[0].target == target, "response.target is the target property")
+	responses.clear()
+	var other := HTTPRequestTarget.new()
+	other.url = "http://127.0.0.1:%d/other" % _port
+	http.request_target(other)
+	await _wait_for(responses)
+	expect(_last_request.begins_with("GET /other HTTP/1.1\r\n"), "an explicit target wins over the target property")
+	responses.clear()
+	http.request("http://127.0.0.1:%d/plain-again" % _port)
+	await _wait_for(responses)
+	expect(_last_request.begins_with("GET /plain-again HTTP/1.1\r\n"), "request() ignores the target property")
+	expect(responses[0].target == null, "a plain request has no target even if the property is set")
+	http.queue_free()
+
+
 func _test_null_target() -> void:
 	var http := HTTPRequest.new()
 	add_child(http)
 	var error: Error = http.request_target(null)
-	expect_equal(error, ERR_INVALID_PARAMETER, "request_target(null) returns ERR_INVALID_PARAMETER")
+	expect_equal(error, ERR_INVALID_PARAMETER, "request_target(null) without a target property returns ERR_INVALID_PARAMETER")
 	http.queue_free()
 
 
@@ -220,6 +271,14 @@ func _send(target: HTTPRequestTarget, variables: Dictionary) -> HTTPResponse:
 	http.request_target(target, variables)
 	await _wait_for(responses)
 	http.queue_free()
+	return responses[0]
+
+
+func _send_with(http: HTTPRequest, target: HTTPRequestTarget) -> HTTPResponse:
+	var responses: Array[HTTPResponse] = []
+	http.response_received.connect(responses.append, CONNECT_ONE_SHOT)
+	http.request_target(target)
+	await _wait_for(responses)
 	return responses[0]
 
 
