@@ -365,7 +365,7 @@ func _test_file_patterns() -> void:
 	var units := load(UNITS_SCHEMA) as DataTableSchema
 	expect(UNITS.match(units.file_patterns[0]), "the pattern of units_schema.tres matches units.csv")
 	expect(not "res://other/units.csv".match(units.file_patterns[0]), "the pattern does not match another path")
-	expect_equal(typeof(ProjectSettings.get_setting("filesystem/data/schema_files")), TYPE_PACKED_STRING_ARRAY, "the project setting filesystem/data/schema_files")
+	expect_equal(typeof(ProjectSettings.get_setting("filesystem/data_tables/schema_files")), TYPE_PACKED_STRING_ARRAY, "the project setting filesystem/data_tables/schema_files")
 
 
 func _test_issue_cap() -> void:

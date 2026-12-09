@@ -171,7 +171,7 @@ func _test_budget() -> void:
 
 
 func _test_container() -> void:
-	ProjectSettings.set_setting("application/data_tables/memory_budget_mb", 1)
+	ProjectSettings.set_setting("filesystem/data_tables/memory_budget_mb", 1)
 	expect(DataTableView.needs_view(PATH), "a file above the budget needs a view")
 	var box := DataTableContainer.new()
 	add_child(box)
@@ -181,4 +181,4 @@ func _test_container() -> void:
 	expect(box.is_paged(), "load_table opens a file above the budget as a view")
 	expect_equal(box.get_view().get_row_count(), ROWS, "the container holds the view")
 	box.queue_free()
-	ProjectSettings.set_setting("application/data_tables/memory_budget_mb", 256)
+	ProjectSettings.set_setting("filesystem/data_tables/memory_budget_mb", 256)

@@ -1,5 +1,5 @@
 extends SettingsServer
-## Domain "test_gd". Listed in the project setting settings/startup/custom_servers, so SettingsServerManager
+## Domain "test_gd". Listed in the project setting settings/general/custom_servers, so SettingsServerManager
 ## starts it before the main scene. It "applies" its values to Engine metadata, so a test can see what was applied and when.
 
 

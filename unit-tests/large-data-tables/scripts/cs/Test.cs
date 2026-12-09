@@ -209,7 +209,7 @@ public partial class Test : FeatureTest
 
     private async Task TestContainer()
     {
-        ProjectSettings.SetSetting("application/data_tables/memory_budget_mb", 1);
+        ProjectSettings.SetSetting("filesystem/data_tables/memory_budget_mb", 1);
         Expect(DataTableView.NeedsView(Path), "a file above the budget needs a view");
         var box = new DataTableContainer();
         AddChild(box);
@@ -221,6 +221,6 @@ public partial class Test : FeatureTest
         Expect(box.IsPaged(), "LoadTable opens a file above the budget as a view");
         ExpectEqual(box.GetView().GetRowCount(), Rows, "the container holds the view");
         box.QueueFree();
-        ProjectSettings.SetSetting("application/data_tables/memory_budget_mb", 256);
+        ProjectSettings.SetSetting("filesystem/data_tables/memory_budget_mb", 256);
     }
 }

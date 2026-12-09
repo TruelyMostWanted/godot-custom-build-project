@@ -165,5 +165,5 @@ func _test_text_formats() -> void:
 
 
 func _test_export_setting() -> void:
-	var convert: bool = ProjectSettings.get_setting("flow_graph/export/convert_text_to_binary")
-	expect(convert, "flow_graph/export/convert_text_to_binary defaults to true")
+	var convert: bool = ProjectSettings.get_setting("editor/export/convert_flow_graphs_to_binary")
+	expect(convert, "editor/export/convert_flow_graphs_to_binary defaults to true")
