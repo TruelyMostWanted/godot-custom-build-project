@@ -33,6 +33,7 @@ public partial class Test : FeatureTest
         SubtitleServer.TrackFinished += id => _events.Add("track_finished");
         SubtitleServer.TrackCanceled += id => _events.Add("track_canceled");
         TestConstants();
+        TestSaveFormats();
         TestSegment();
         TestSegmentList();
         TestValidation();
@@ -544,5 +545,18 @@ public partial class Test : FeatureTest
         Expect(subtitle.SetFromDataTable(sparse) == Error.Ok, "SetFromDataTable(): accepts a table with fewer columns");
         Expect(subtitle.GetSegment(0).Kind == SubtitleSegment.KindEnum.OnScreenText, "SetFromDataTable(): a kind out of range is clamped");
         Expect(subtitle.GetSegment(0).EndTime == 0.0, "SetFromDataTable(): a missing column keeps the default");
+    }
+
+    private void TestSaveFormats()
+    {
+        var subtitle = new Subtitle();
+        var extensions = ResourceSaver.GetRecognizedExtensions(subtitle);
+        Expect(extensions.Contains("srt"), "the save dialog offers .srt");
+        Expect(extensions.Contains("vtt"), "the save dialog offers .vtt");
+        Expect(!extensions.Contains("tres"), "the save dialog does not offer .tres");
+        Expect(!extensions.Contains("res"), "the save dialog does not offer .res");
+        var tresPath = "user://subtitle_save_format.tres";
+        Expect(ResourceSaver.Save(subtitle, tresPath) != Error.Ok, "saving as .tres is refused");
+        Expect(!FileAccess.FileExists(tresPath), "no .tres file is written");
     }
 }
