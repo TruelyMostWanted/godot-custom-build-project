@@ -5,7 +5,7 @@ using Godot;
 namespace TruelyInteractive.CsvFormat;
 
 /// <summary>Minimal example of CSV: the snippets of the wiki guide, in order. Same as scripts/gd/Example.gd.</summary>
-/// <remarks>CsvItem and CsvItemTable are the GDScript classes of csv/scripts/gd (renamed copies of Item and ItemTable of text-serialization, so the class names stay unique in guides/).</remarks>
+/// <remarks>CsvItem and CsvItemTable are the GDScript classes of csv/scripts/gd (renamed copies of Item and ItemTable of text-serialization, so the class names stay unique in minimal-test-projects/).</remarks>
 public partial class Example : Node
 {
     public List<Godot.Collections.Dictionary> Units { get; } = [];

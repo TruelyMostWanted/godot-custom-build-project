@@ -4,7 +4,7 @@ using Godot.Collections;
 namespace TruelyInteractive.JsonFormat;
 
 /// <summary>Minimal example of JSON: the snippets of the wiki guide, in order. Same as scripts/gd/Example.gd.</summary>
-/// <remarks>JsonItem is the GDScript class of json/scripts/gd/item.gd (a renamed copy of Item of text-serialization, so the class names stay unique in guides/).</remarks>
+/// <remarks>JsonItem is the GDScript class of json/scripts/gd/item.gd (a renamed copy of Item of text-serialization, so the class names stay unique in minimal-test-projects/).</remarks>
 public partial class Example : Node
 {
     public override void _Ready()
