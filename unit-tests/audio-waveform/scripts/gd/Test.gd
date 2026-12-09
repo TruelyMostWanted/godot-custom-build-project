@@ -126,14 +126,14 @@ func _test_texture() -> void:
 	expect_equal(texture.get_image().get_pixel(90, 25), Color.BLACK, "volume is empty above the RMS")
 
 	texture.mode = AudioWaveformTexture.MODE_WAVEFORM
-	texture.begin_time = 0.5
+	texture.start_time = 0.5
 	texture.end_time = 1.0
-	expect_equal(texture.begin_time, 0.5, "begin_time is stored")
+	expect_equal(texture.start_time, 0.5, "start_time is stored")
 	expect_equal(texture.end_time, 1.0, "end_time is stored")
 	await texture.changed
-	expect_equal(texture.get_image().get_pixel(10, 25), Color.RED, "begin_time and end_time show the loud half only")
+	expect_equal(texture.get_image().get_pixel(10, 25), Color.RED, "start_time and end_time show the loud half only")
 
-	texture.begin_time = 0.0
+	texture.start_time = 0.0
 	texture.end_time = 0.0
 	texture.channels = AudioWaveformTexture.CHANNELS_SEPARATE
 	expect_equal(texture.channels, AudioWaveformTexture.CHANNELS_SEPARATE, "channels is stored")

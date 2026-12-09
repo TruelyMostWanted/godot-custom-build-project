@@ -137,14 +137,14 @@ public partial class Test : FeatureTest
         ExpectEqual(texture.GetImage().GetPixel(90, 25), Colors.Black, "volume is empty above the RMS");
 
         texture.Mode = AudioWaveformTexture.DrawMode.Waveform;
-        texture.BeginTime = 0.5f;
+        texture.StartTime = 0.5f;
         texture.EndTime = 1.0f;
-        ExpectEqual(texture.BeginTime, 0.5f, "begin_time is stored");
+        ExpectEqual(texture.StartTime, 0.5f, "start_time is stored");
         ExpectEqual(texture.EndTime, 1.0f, "end_time is stored");
         await ToSignal(texture, Resource.SignalName.Changed);
-        ExpectEqual(texture.GetImage().GetPixel(10, 25), Colors.Red, "begin_time and end_time show the loud half only");
+        ExpectEqual(texture.GetImage().GetPixel(10, 25), Colors.Red, "start_time and end_time show the loud half only");
 
-        texture.BeginTime = 0.0f;
+        texture.StartTime = 0.0f;
         texture.EndTime = 0.0f;
         texture.Channels = AudioWaveformTexture.ChannelLayout.Separate;
         ExpectEqual(texture.Channels, AudioWaveformTexture.ChannelLayout.Separate, "channels is stored");
