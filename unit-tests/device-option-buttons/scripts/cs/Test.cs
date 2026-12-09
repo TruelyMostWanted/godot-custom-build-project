@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using TruelyInteractive.Checks;
@@ -10,13 +11,15 @@ public partial class Test : FeatureTest
 {
     private readonly List<Variant> _selected = new();
 
-    protected override Task RunTests()
+    protected override async Task RunTests()
     {
         TestInputDevices();
         TestScreens();
         TestResolutions();
-        TestGraphicsPresets();
-        return Task.CompletedTask;
+        TestGpus();
+        await TestWindows();
+        await TestInputActions();
+        TestTtsVoices();
     }
 
     private void TestInputDevices()
@@ -82,19 +85,99 @@ public partial class Test : FeatureTest
         sizes.QueueFree();
     }
 
-    private void TestGraphicsPresets()
+    private void TestGpus()
     {
         _selected.Clear();
-        var presets = new GraphicsPresetOptionButton();
-        AddChild(presets);
-        var names = GraphicsPresetSettingsServer.GetPresetNames();
-        ExpectEqual(presets.ItemCount, names.Length + 1, "the presets plus Custom");
-        ExpectEqual((string)presets.GetItemMetadata(presets.ItemCount - 1), GraphicsPresetSettingsServer.GetCustomPresetName(), "Custom comes last");
-        presets.Preset = "Missing preset";
-        ExpectEqual((string)presets.GetItemMetadata(presets.Selected), "Missing preset", "a stored preset that no longer exists stays visible");
-        presets.PresetSelected += (preset) => _selected.Add(preset);
-        presets.EmitSignal(OptionButton.SignalName.ItemSelected, presets.ItemCount - 2);
-        Expect(_selected.Count == 1 && (string)_selected[0] == (string)presets.GetItemMetadata(presets.ItemCount - 2), "preset_selected gives the name");
-        presets.QueueFree();
+        var gpus = new GpuOptionButton();
+        AddChild(gpus);
+        string[] adapters = GpuOptionButton.GetAdapterNames();
+        ExpectEqual(gpus.GpuIndex, (int)GpuOptionButton.GpuIndexAutomatic, "Automatic is the default");
+        ExpectEqual(gpus.ItemCount, adapters.Length + 1, "Automatic plus one entry per adapter");
+        ExpectEqual(gpus.Disabled, adapters.Length == 0, "disabled without an adapter list (Compatibility, Web, headless)");
+        gpus.GpuIndex = adapters.Length + 3;
+        ExpectEqual((int)gpus.GetItemMetadata(gpus.Selected), adapters.Length + 3, "a stored adapter that is gone stays visible");
+        gpus.GpuSelected += (index) => _selected.Add(index);
+        gpus.EmitSignal(OptionButton.SignalName.ItemSelected, 0);
+        Expect(_selected.Count == 1 && (int)_selected[0] == (int)GpuOptionButton.GpuIndexAutomatic, "gpu_selected gives the index");
+        WindowSettingsServer.SetGpuIndex(1);
+        ExpectEqual(WindowSettingsServer.GetGpuIndex(), 1, "the GPU is a window setting");
+        Expect(WindowSettingsServer.GetRestartRequiredNames().Contains("gpu_index"), "a new GPU needs a restart");
+        WindowSettingsServer.SetGpuIndex((int)GpuOptionButton.GpuIndexAutomatic);
+        gpus.QueueFree();
+    }
+
+    private async Task TestWindows()
+    {
+        _selected.Clear();
+        var windows = new WindowOptionButton();
+        AddChild(windows);
+        int count = windows.ItemCount;
+        Expect(count >= 1, "the root window is listed");
+        Expect(windows.GetSelectedWindow() == GetTree().Root, "the root window is selected");
+        var tool = new Window();
+        tool.Title = "Tool window";
+        AddChild(tool);
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        ExpectEqual(windows.ItemCount, count + 1, "a new window is listed in the next frame");
+        windows.WindowSelected += (window) => _selected.Add(window);
+        windows.Select(count);
+        windows.EmitSignal(OptionButton.SignalName.ItemSelected, count);
+        Expect(_selected.Count == 1 && (Window)_selected[0] == tool, "window_selected gives the window");
+        tool.Free();
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        ExpectEqual(windows.ItemCount, count, "a removed window leaves the list");
+        windows.QueueFree();
+    }
+
+    private async Task TestInputActions()
+    {
+        _selected.Clear();
+        var actions = new InputActionOptionButton();
+        AddChild(actions);
+        Expect(!actions.ShowBuiltinActions, "built-in actions are hidden by default");
+        Expect(!HasItem(actions, "ui_accept"), "ui_accept is hidden");
+        actions.ShowBuiltinActions = true;
+        Expect(HasItem(actions, "ui_accept"), "ui_accept is listed on request");
+        InputMap.AddAction("option_button_jump_cs");
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Expect(HasItem(actions, "option_button_jump_cs"), "a new action is listed in the next frame");
+        actions.Action = "option_button_jump_cs";
+        ExpectEqual(actions.GetItemText(actions.Selected), "option_button_jump_cs", "action selects its entry");
+        actions.ActionSelected += (action) => _selected.Add(action);
+        actions.EmitSignal(OptionButton.SignalName.ItemSelected, actions.Selected);
+        Expect(_selected.Count == 1 && (StringName)_selected[0] == "option_button_jump_cs", "action_selected gives the name");
+        InputMap.EraseAction("option_button_jump_cs");
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        Expect(!HasItem(actions, "option_button_jump_cs"), "an erased action leaves the list");
+        actions.QueueFree();
+    }
+
+    private void TestTtsVoices()
+    {
+        _selected.Clear();
+        var voices = new TtsVoiceOptionButton();
+        voices.Language = "en";
+        AddChild(voices);
+        ExpectEqual(voices.Language, "en", "language is stored");
+        ExpectEqual((string)voices.GetItemMetadata(0), "", "Default comes first");
+        ExpectEqual(voices.Disabled, !TtsVoiceOptionButton.IsTtsAvailable(), "disabled without text-to-speech");
+        voices.Voice = "voice-that-does-not-exist";
+        ExpectEqual((string)voices.GetItemMetadata(voices.Selected), "voice-that-does-not-exist", "a stored voice stays visible");
+        voices.VoiceSelected += (voice) => _selected.Add(voice);
+        voices.EmitSignal(OptionButton.SignalName.ItemSelected, 0);
+        Expect(_selected.Count == 1 && (string)_selected[0] == "", "voice_selected gives the voice id");
+        voices.QueueFree();
+    }
+
+    private static bool HasItem(OptionButton button, string text)
+    {
+        for (int index = 0; index < button.ItemCount; index++)
+        {
+            if (button.GetItemText(index) == text)
+            {
+                return true;
+            }
+        }
+        return false;
     }
 }

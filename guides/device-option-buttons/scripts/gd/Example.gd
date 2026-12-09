@@ -22,10 +22,26 @@ func _ready() -> void:
 	if OS.has_feature("mobile"):
 		sizes.hide()
 
-	# Picking the graphics preset.
-	var presets := GraphicsPresetOptionButton.new()
-	presets.preset_selected.connect(func(preset: String) -> void: print("Preset: ", preset))
-	add_child(presets)
+	# Picking the GPU for the next start.
+	var gpus := GPUOptionButton.new()
+	gpus.gpu_selected.connect(func(index: int) -> void: print("GPU from the next start: ", index))
+	add_child(gpus)
 
-	print("Devices: ", devices.item_count, ", screens: ", screens.item_count, ", sizes: ", sizes.item_count, ", presets: ", presets.item_count)
+	# Picking a window.
+	var windows := WindowOptionButton.new()
+	windows.window_selected.connect(func(window: Window) -> void: print("Window: ", window.title))
+	add_child(windows)
+
+	# Picking an input action.
+	var actions := InputActionOptionButton.new()
+	actions.action_selected.connect(func(action: StringName) -> void: print("Rebind ", action))
+	add_child(actions)
+
+	# Picking a voice.
+	var voices := TTSVoiceOptionButton.new()
+	voices.language = "en"
+	voices.voice_selected.connect(func(voice: String) -> void: print("Voice: ", voice))
+	add_child(voices)
+
+	print("Devices: ", devices.item_count, ", screens: ", screens.item_count, ", sizes: ", sizes.item_count, ", GPUs: ", gpus.item_count, ", windows: ", windows.item_count, ", actions: ", actions.item_count, ", voices: ", voices.item_count)
 	get_tree().quit()

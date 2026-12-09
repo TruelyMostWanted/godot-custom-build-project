@@ -27,12 +27,28 @@ public partial class Example : Node
             sizes.Hide();
         }
 
-        // Picking the graphics preset.
-        var presets = new GraphicsPresetOptionButton();
-        presets.PresetSelected += (preset) => GD.Print("Preset: ", preset);
-        AddChild(presets);
+        // Picking the GPU for the next start.
+        var gpus = new GpuOptionButton();
+        gpus.GpuSelected += (index) => GD.Print("GPU from the next start: ", index);
+        AddChild(gpus);
 
-        GD.Print("Devices: ", devices.ItemCount, ", screens: ", screens.ItemCount, ", sizes: ", sizes.ItemCount, ", presets: ", presets.ItemCount);
+        // Picking a window.
+        var windows = new WindowOptionButton();
+        windows.WindowSelected += (window) => GD.Print("Window: ", window.Title);
+        AddChild(windows);
+
+        // Picking an input action.
+        var actions = new InputActionOptionButton();
+        actions.ActionSelected += (action) => GD.Print("Rebind ", action);
+        AddChild(actions);
+
+        // Picking a voice.
+        var voices = new TtsVoiceOptionButton();
+        voices.Language = "en";
+        voices.VoiceSelected += (voice) => GD.Print("Voice: ", voice);
+        AddChild(voices);
+
+        GD.Print("Devices: ", devices.ItemCount, ", screens: ", screens.ItemCount, ", sizes: ", sizes.ItemCount, ", GPUs: ", gpus.ItemCount, ", windows: ", windows.ItemCount, ", actions: ", actions.ItemCount, ", voices: ", voices.ItemCount);
         GetTree().Quit();
     }
 }

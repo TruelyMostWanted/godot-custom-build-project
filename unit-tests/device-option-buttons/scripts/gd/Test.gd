@@ -1,5 +1,5 @@
 extends FeatureTest
-## Full API test of the Device Option Buttons (InputDeviceOptionButton, ScreenOptionButton, ResolutionOptionButton, GraphicsPresetOptionButton). Same tests as scripts/cs/Test.cs.
+## Full API test of the Device Option Buttons (InputDeviceOptionButton, ScreenOptionButton, ResolutionOptionButton, GPUOptionButton, WindowOptionButton, InputActionOptionButton, TTSVoiceOptionButton). Same tests as scripts/cs/Test.cs.
 
 var _selected: Array = []
 
@@ -12,7 +12,10 @@ func _run_tests() -> void:
 	_test_input_devices()
 	_test_screens()
 	_test_resolutions()
-	_test_graphics_presets()
+	_test_gpus()
+	await _test_windows()
+	await _test_input_actions()
+	_test_tts_voices()
 
 
 func _test_input_devices() -> void:
@@ -75,16 +78,89 @@ func _test_resolutions() -> void:
 	sizes.queue_free()
 
 
-func _test_graphics_presets() -> void:
+
+func _test_gpus() -> void:
 	_selected.clear()
-	var presets := GraphicsPresetOptionButton.new()
-	add_child(presets)
-	var names := GraphicsPresetSettingsServer.get_preset_names()
-	expect_equal(presets.item_count, names.size() + 1, "the presets plus Custom")
-	expect_equal(presets.get_item_metadata(presets.item_count - 1), GraphicsPresetSettingsServer.get_custom_preset_name(), "Custom comes last")
-	presets.preset = "Missing preset"
-	expect_equal(presets.get_item_metadata(presets.selected), "Missing preset", "a stored preset that no longer exists stays visible")
-	presets.preset_selected.connect(_on_selected)
-	presets.item_selected.emit(presets.item_count - 2)
-	expect_equal(_selected, [presets.get_item_metadata(presets.item_count - 2)], "preset_selected gives the name")
-	presets.queue_free()
+	var gpus := GPUOptionButton.new()
+	add_child(gpus)
+	var adapters := GPUOptionButton.get_adapter_names()
+	expect_equal(gpus.gpu_index, GPUOptionButton.GPU_INDEX_AUTOMATIC, "Automatic is the default")
+	expect_equal(gpus.item_count, adapters.size() + 1, "Automatic plus one entry per adapter")
+	expect_equal(gpus.disabled, adapters.is_empty(), "disabled without an adapter list (Compatibility, Web, headless)")
+	gpus.gpu_index = adapters.size() + 3
+	expect_equal(gpus.get_item_metadata(gpus.selected), adapters.size() + 3, "a stored adapter that is gone stays visible")
+	gpus.gpu_selected.connect(_on_selected)
+	gpus.item_selected.emit(0)
+	expect_equal(_selected, [GPUOptionButton.GPU_INDEX_AUTOMATIC], "gpu_selected gives the index")
+	WindowSettingsServer.set_gpu_index(1)
+	expect_equal(WindowSettingsServer.get_gpu_index(), 1, "the GPU is a window setting")
+	expect(WindowSettingsServer.get_restart_required_names().has("gpu_index"), "a new GPU needs a restart")
+	WindowSettingsServer.set_gpu_index(GPUOptionButton.GPU_INDEX_AUTOMATIC)
+	gpus.queue_free()
+
+
+func _test_windows() -> void:
+	_selected.clear()
+	var windows := WindowOptionButton.new()
+	add_child(windows)
+	var count := windows.item_count
+	expect(count >= 1, "the root window is listed")
+	expect_equal(windows.get_selected_window(), get_tree().root, "the root window is selected")
+	var tool := Window.new()
+	tool.title = "Tool window"
+	add_child(tool)
+	await get_tree().process_frame
+	expect_equal(windows.item_count, count + 1, "a new window is listed in the next frame")
+	windows.window_selected.connect(_on_selected)
+	windows.select(count)
+	windows.item_selected.emit(count)
+	expect_equal(_selected, [tool], "window_selected gives the window")
+	tool.free()
+	await get_tree().process_frame
+	expect_equal(windows.item_count, count, "a removed window leaves the list")
+	windows.queue_free()
+
+
+func _test_input_actions() -> void:
+	_selected.clear()
+	var actions := InputActionOptionButton.new()
+	add_child(actions)
+	expect(not actions.show_builtin_actions, "built-in actions are hidden by default")
+	expect(not _has_item(actions, "ui_accept"), "ui_accept is hidden")
+	actions.show_builtin_actions = true
+	expect(_has_item(actions, "ui_accept"), "ui_accept is listed on request")
+	InputMap.add_action("option_button_jump")
+	await get_tree().process_frame
+	expect(_has_item(actions, "option_button_jump"), "a new action is listed in the next frame")
+	actions.action = &"option_button_jump"
+	expect_equal(actions.get_item_text(actions.selected), "option_button_jump", "action selects its entry")
+	actions.action_selected.connect(_on_selected)
+	actions.item_selected.emit(actions.selected)
+	expect_equal(_selected, [&"option_button_jump"], "action_selected gives the name")
+	InputMap.erase_action("option_button_jump")
+	await get_tree().process_frame
+	expect(not _has_item(actions, "option_button_jump"), "an erased action leaves the list")
+	actions.queue_free()
+
+
+func _test_tts_voices() -> void:
+	_selected.clear()
+	var voices := TTSVoiceOptionButton.new()
+	voices.language = "en"
+	add_child(voices)
+	expect_equal(voices.language, "en", "language is stored")
+	expect_equal(voices.get_item_metadata(0), "", "Default comes first")
+	expect_equal(voices.disabled, not TTSVoiceOptionButton.is_tts_available(), "disabled without text-to-speech")
+	voices.voice = "voice-that-does-not-exist"
+	expect_equal(voices.get_item_metadata(voices.selected), "voice-that-does-not-exist", "a stored voice stays visible")
+	voices.voice_selected.connect(_on_selected)
+	voices.item_selected.emit(0)
+	expect_equal(_selected, [""], "voice_selected gives the voice id")
+	voices.queue_free()
+
+
+func _has_item(button: OptionButton, text: String) -> bool:
+	for index in button.item_count:
+		if button.get_item_text(index) == text:
+			return true
+	return false
