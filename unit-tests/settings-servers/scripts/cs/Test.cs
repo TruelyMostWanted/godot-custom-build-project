@@ -29,6 +29,7 @@ public partial class Test : FeatureTest
     {
         DirAccess.MakeDirRecursiveAbsolute(Dir);
         TestConstants();
+        TestSettingsBase();
         TestStartup();
         TestDomainBasics();
         TestValidation();
@@ -739,6 +740,29 @@ Expect(!FileAccess.GetFileAsString(list.FilePath).Contains("entries"), "entries 
         {
             DirAccess.RemoveAbsolute(path.PathJoin(fileName));
         }
+        DirAccess.RemoveAbsolute(path);
+    }
+
+    // Settings is the base of every domain resource (#751); old .tres files load as Settings.
+    private void TestSettingsBase()
+    {
+        string[] domains = { "AccessibilitySettings", "AudioBusSettings", "AudioDeviceSettings", "Camera3DSettings", "EngineSettings", "GraphicsPresetSettings", "InputMapSettings", "InputSettings", "LanguageSettings", "RenderEffectSettings", "RenderQualitySettings", "ShadowSettings", "TextureSettings", "TextureStreamingSettings", "TTSPersonaSettings", "WindowSettings", "XRSettings" };
+        foreach (string domain in domains)
+        {
+            ExpectEqual(ClassDB.GetParentClass(domain).ToString(), "Settings", $"{domain} extends Settings");
+        }
+        ExpectEqual(ClassDB.GetParentClass("AudioBusSetting").ToString(), "Resource", "a record does not extend Settings");
+        Expect(new SettingsServersTestSettingsCs() is Settings, "a script domain extends Settings");
+        string path = "user://settings-servers-test-cs-old_language_settings.tres";
+        using (var file = FileAccess.Open(path, FileAccess.ModeFlags.Write))
+        {
+            file.StoreString("[gd_resource type=\"LanguageSettings\" format=3]
+
+[resource]
+");
+        }
+        var loaded = ResourceLoader.Load(path, "", ResourceLoader.CacheMode.Ignore);
+        Expect(loaded is LanguageSettings && loaded is Settings, "an old .tres file loads as Settings");
         DirAccess.RemoveAbsolute(path);
     }
 }

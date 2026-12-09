@@ -3,7 +3,7 @@ using Godot;
 namespace TruelyInteractive.SettingsServers;
 
 [GlobalClass]
-public partial class GameSettingsResourceCs : Resource
+public partial class GameSettingsResourceCs : Settings
 {
     [Export(PropertyHint.Range, "0,1,0.01")] public double MusicVolume { get; set; } = 0.8;
     [Export(PropertyHint.Enum, "Easy,Normal,Hard")] public int Difficulty { get; set; } = 1;
