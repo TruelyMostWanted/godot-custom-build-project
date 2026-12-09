@@ -13,6 +13,11 @@ func _run_tests() -> void:
 	_test_unknown_bus()
 	_test_mute()
 	AudioServer.remove_bus(AudioServer.bus_count - 1)
+	# The test bus leaves no stored record behind for the next run.
+	var record := AudioBusSettingsServer.find_record("SliderMusic")
+	if record >= 0:
+		AudioBusSettingsServer.remove_record(record)
+		AudioBusSettingsServer.save()
 
 
 func _bus() -> int:
@@ -23,6 +28,8 @@ func _test_horizontal() -> void:
 	var slider := AudioBusHSlider.new()
 	slider.bus_name = &"SliderMusic"
 	slider.store = false
+	# A Range emits value_changed only inside the tree, like a slider of a settings menu.
+	add_child(slider)
 	expect_equal(slider.display_mode, AudioBusHSlider.DISPLAY_LINEAR, "default display mode")
 	expect_equal(slider.max_value, 100.0, "linear maximum")
 	slider.value = 50.0
@@ -34,6 +41,7 @@ func _test_vertical() -> void:
 	var slider := AudioBusVSlider.new()
 	slider.bus_name = &"SliderMusic"
 	slider.store = false
+	add_child(slider)
 	slider.value = 100.0
 	expect(is_equal_approx(AudioServer.get_bus_volume_db(_bus()), 0.0), "100 percent is 0 dB")
 	slider.free()
@@ -43,6 +51,7 @@ func _test_decibel() -> void:
 	var slider := AudioBusHSlider.new()
 	slider.bus_name = &"SliderMusic"
 	slider.store = false
+	add_child(slider)
 	AudioServer.set_bus_volume_db(_bus(), 0.0)
 	slider.display_mode = AudioBusHSlider.DISPLAY_DECIBEL
 	expect(is_equal_approx(AudioServer.get_bus_volume_db(_bus()), 0.0), "switching the mode keeps the bus volume")
@@ -60,6 +69,7 @@ func _test_store() -> void:
 	var slider := AudioBusHSlider.new()
 	slider.bus_name = &"SliderMusic"
 	slider.display_mode = AudioBusHSlider.DISPLAY_DECIBEL
+	add_child(slider)
 	expect(slider.store, "store is on by default")
 	slider.value = -9.0
 	expect(is_equal_approx(AudioBusSettingsServer.get_bus_volume_db(&"SliderMusic"), -9.0), "the settings server has the value")
@@ -82,6 +92,7 @@ func _test_outside_change() -> void:
 func _test_unknown_bus() -> void:
 	var slider := AudioBusHSlider.new()
 	slider.bus_name = &"NoSuchBus"
+	add_child(slider)
 	slider.value = 10.0
 	expect(is_equal_approx(AudioServer.get_bus_volume_db(0), 0.0), "an unknown bus changes nothing")
 	slider.toggle_mute()
@@ -93,6 +104,7 @@ func _test_mute() -> void:
 	slider.bus_name = &"SliderMusic"
 	slider.store = false
 	slider.mute_on_zero = true
+	add_child(slider)
 	slider.value = 30.0
 	slider.value = 0.0
 	expect(AudioServer.is_bus_mute(_bus()), "zero mutes the bus")
