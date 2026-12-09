@@ -42,6 +42,8 @@ public partial class Test : FeatureTest
         await TestFormRequest();
         await TestPlainRequest();
         await TestNodeValuesUnchanged();
+        await TestInheritedGzip();
+        await TestTargetProperty();
         TestNullTarget();
         _server.Stop();
     }
@@ -62,9 +64,9 @@ public partial class Test : FeatureTest
         ExpectEqual(target.BodyFields.Count, 0, "default body fields are empty");
         ExpectEqual(target.BodyText, "", "default body text is empty");
         ExpectEqual(target.BodyData.Length, 0, "default body data is empty");
-        ExpectEqual(target.Timeout, 0.0, "default timeout is 0");
-        Expect(target.AcceptGZip, "default AcceptGZip is true");
-        ExpectEqual(target.MaxRedirects, 8, "default MaxRedirects is 8");
+        ExpectEqual(target.Timeout, -1.0, "default timeout inherits the node (-1)");
+        ExpectEqual(target.GZip, HttpRequestTarget.GZipMode.Inherit, "default GZip inherits the node");
+        ExpectEqual(target.MaxRedirects, -2, "default MaxRedirects inherits the node (-2)");
     }
 
     private void TestFillPlaceholders()
@@ -226,7 +228,7 @@ public partial class Test : FeatureTest
             Url = $"http://127.0.0.1:{_port}/own",
             Timeout = 5.0,
             MaxRedirects = 2,
-            AcceptGZip = false,
+            GZip = HttpRequestTarget.GZipMode.Off,
         };
         var responses = new List<HttpResponse>();
         http.ResponseReceived += responses.Add;
@@ -238,12 +240,69 @@ public partial class Test : FeatureTest
         http.QueueFree();
     }
 
+    private async Task TestInheritedGzip()
+    {
+        var http = new HttpRequest { AcceptGZip = false };
+        AddChild(http);
+        var target = new HttpRequestTarget { Url = $"http://127.0.0.1:{_port}/gzip" };
+        await SendWith(http, target);
+        Expect(!_lastRequest.Contains("Accept-Encoding:"), "an inheriting target follows the node: gzip off sends no Accept-Encoding");
+        target.GZip = HttpRequestTarget.GZipMode.On;
+        await SendWith(http, target);
+        Expect(_lastRequest.Contains("Accept-Encoding: gzip, deflate\r\n"), "GzipMode.On asks for gzip although the node does not");
+        http.AcceptGZip = true;
+        target.GZip = HttpRequestTarget.GZipMode.Off;
+        await SendWith(http, target);
+        Expect(!_lastRequest.Contains("Accept-Encoding:"), "GzipMode.Off sends no Accept-Encoding although the node asks for gzip");
+        target.GZip = HttpRequestTarget.GZipMode.Inherit;
+        await SendWith(http, target);
+        Expect(_lastRequest.Contains("Accept-Encoding: gzip, deflate\r\n"), "an inheriting target follows the node: gzip on sends Accept-Encoding");
+        http.QueueFree();
+    }
+
+    private async Task TestTargetProperty()
+    {
+        var http = new HttpRequest();
+        AddChild(http);
+        Expect(http.Target == null, "the Target property is empty by default");
+        var target = new HttpRequestTarget { Url = "http://127.0.0.1:{port}/property/{id}" };
+        http.Target = target;
+        var responses = new List<HttpResponse>();
+        http.ResponseReceived += responses.Add;
+        Error error = http.RequestTarget(null, new GodotDictionary { { "port", _port }, { "id", 42 } });
+        ExpectEqual(error, Error.Ok, "RequestTarget(null) sends the Target property");
+        await WaitFor(responses);
+        Expect(_lastRequest.StartsWith("GET /property/42 HTTP/1.1\r\n"), "the request of the Target property is on the wire");
+        Expect(responses[0].Target == target, "response.Target is the Target property");
+        responses.Clear();
+        http.RequestTarget(new HttpRequestTarget { Url = $"http://127.0.0.1:{_port}/other" });
+        await WaitFor(responses);
+        Expect(_lastRequest.StartsWith("GET /other HTTP/1.1\r\n"), "an explicit target wins over the Target property");
+        responses.Clear();
+        http.Request($"http://127.0.0.1:{_port}/plain-again");
+        await WaitFor(responses);
+        Expect(_lastRequest.StartsWith("GET /plain-again HTTP/1.1\r\n"), "Request() ignores the Target property");
+        Expect(responses[0].Target == null, "a plain request has no target even if the property is set");
+        http.QueueFree();
+    }
+
+    private async Task<HttpResponse> SendWith(HttpRequest http, HttpRequestTarget target)
+    {
+        var responses = new List<HttpResponse>();
+        void Handler(HttpResponse response) => responses.Add(response);
+        http.ResponseReceived += Handler;
+        http.RequestTarget(target);
+        await WaitFor(responses);
+        http.ResponseReceived -= Handler;
+        return responses[0];
+    }
+
     private void TestNullTarget()
     {
         var http = new HttpRequest();
         AddChild(http);
         Error error = http.RequestTarget(null);
-        ExpectEqual(error, Error.InvalidParameter, "RequestTarget(null) returns InvalidParameter");
+        ExpectEqual(error, Error.InvalidParameter, "RequestTarget(null) without a Target property returns InvalidParameter");
         http.QueueFree();
     }
 

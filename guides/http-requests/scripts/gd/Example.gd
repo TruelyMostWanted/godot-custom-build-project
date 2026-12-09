@@ -34,6 +34,15 @@ func _ready() -> void:
 	target.timeout = 5.0
 	target.max_redirects = 2
 	# http.request_target(target, variables)
+
+	# Fields left at inherit (timeout -1, max_redirects -2, gzip GZIP_MODE_INHERIT) use the node's values.
+	http.timeout = 10.0
+	var inheriting := HTTPRequestTarget.new()
+	print(inheriting.timeout, " ", inheriting.max_redirects, " ", inheriting.gzip)
+
+	# Wire the request to the node, then send it without an argument.
+	http.target = saved
+	# http.request_target(null, { "port": 8080, "id": 7, "term": "red apple", "player": "Ada" })
 	get_tree().quit()
 
 
