@@ -22,9 +22,17 @@ func _ready() -> void:
 	print("Drawn cells: ", _shown)
 
 	# Colors and shading
-	graph.draw_debug(get_canvas_item(), Rect2i(), Color(0.8, 0, 0.8, 0.6), Color(0, 0.6, 1, 0.6))
+	graph.draw_debug(get_canvas_item(), Rect2i(), Color(0.8, 0, 0.8, 0.6), Color(0, 0.6, 1, 0.6), Color(0.2, 0.9, 0.3, 0.25))
 	print("Wall blocked: ", graph.is_cell_blocked(Vector2i(4, 0)))
 	print("Cost of the shaded cell: ", graph.get_cell_cost(Vector2i(2, 2)))
+
+	# Editor overlay per layer: the Debug group of the TileMapLayer (only used in the editor)
+	var layer := get_parent() as TileMapLayer
+	layer.debug_show_path = true
+	layer.debug_show_neighbors = true
+	print("Debug toggles: ", layer.debug_show_path, " ", layer.debug_show_neighbors)
+	layer.debug_show_path = false
+	layer.debug_show_neighbors = false
 	get_tree().quit()
 
 

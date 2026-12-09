@@ -29,9 +29,17 @@ public partial class Example : Node2D
         GD.Print("Drawn cells: ", _shown);
 
         // Colors and shading
-        _graph.DrawDebug(GetCanvasItem(), new Rect2I(), new Color(0.8f, 0, 0.8f, 0.6f), new Color(0, 0.6f, 1, 0.6f));
+        _graph.DrawDebug(GetCanvasItem(), new Rect2I(), new Color(0.8f, 0, 0.8f, 0.6f), new Color(0, 0.6f, 1, 0.6f), new Color(0.2f, 0.9f, 0.3f, 0.25f));
         GD.Print("Wall blocked: ", _graph.IsCellBlocked(new Vector2I(4, 0)));
         GD.Print("Cost of the shaded cell: ", _graph.GetCellCost(new Vector2I(2, 2)));
+
+        // Editor overlay per layer: the Debug group of the TileMapLayer (only used in the editor)
+        TileMapLayer layer = GetParent<TileMapLayer>();
+        layer.DebugShowPath = true;
+        layer.DebugShowNeighbors = true;
+        GD.Print("Debug toggles: ", layer.DebugShowPath, " ", layer.DebugShowNeighbors);
+        layer.DebugShowPath = false;
+        layer.DebugShowNeighbors = false;
         _graph.Updated -= QueueRedraw;
         GetTree().Quit();
     }
