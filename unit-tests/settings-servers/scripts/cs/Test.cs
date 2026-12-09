@@ -751,6 +751,8 @@ Expect(!FileAccess.GetFileAsString(list.FilePath).Contains("entries"), "entries 
         {
             ExpectEqual(ClassDB.GetParentClass(domain).ToString(), "Settings", $"{domain} extends Settings");
         }
+        ExpectEqual(ClassDB.GetParentClass("InputActions").ToString(), "Settings", "InputActions extends Settings");
+        Expect(InputMapSettingsServer.Singleton.GetDefaultSettings() is Settings, "the input_map domain resource is a Settings");
         ExpectEqual(ClassDB.GetParentClass("AudioBusSetting").ToString(), "Resource", "a record does not extend Settings");
         Expect(new SettingsServersTestSettingsCs() is Settings, "a script domain extends Settings");
         string path = "user://settings-servers-test-cs-old_language_settings.tres";

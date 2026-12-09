@@ -668,6 +668,8 @@ func _remove_dir(path: String) -> void:
 func _test_settings_base() -> void:
 	for domain in ["AccessibilitySettings", "AudioBusSettings", "AudioDeviceSettings", "Camera3DSettings", "EngineSettings", "GraphicsPresetSettings", "InputMapSettings", "InputSettings", "LanguageSettings", "RenderEffectSettings", "RenderQualitySettings", "ShadowSettings", "TextureSettings", "TextureStreamingSettings", "TTSPersonaSettings", "WindowSettings", "XRSettings"]:
 		expect_equal(ClassDB.get_parent_class(domain), "Settings", "%s extends Settings" % domain)
+	expect_equal(ClassDB.get_parent_class("InputActions"), "Settings", "InputActions extends Settings")
+	expect(InputMapSettingsServer.get_default_settings() is Settings, "the input_map domain resource is a Settings")
 	expect_equal(ClassDB.get_parent_class("AudioBusSetting"), "Resource", "a record does not extend Settings")
 	expect(SettingsServersTestSettings.new() is Settings, "a script domain extends Settings")
 	var path := DIR.path_join("old_language_settings.tres")
