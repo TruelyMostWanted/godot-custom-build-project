@@ -140,7 +140,7 @@ func _test_callable_button() -> void:
 
 
 func _test_project_setting() -> void:
-	expect(ProjectSettings.has_setting("application/callable_server/names"), "declared names setting exists")
+	expect(ProjectSettings.has_setting("application/callables/declared_names"), "declared names setting exists")
 
 
 func _test_expected_errors() -> void:

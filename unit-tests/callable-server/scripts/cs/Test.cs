@@ -142,7 +142,7 @@ public partial class Test : FeatureTest
 
     private void TestProjectSetting()
     {
-        Expect(ProjectSettings.HasSetting("application/callable_server/names"), "declared names setting exists");
+        Expect(ProjectSettings.HasSetting("application/callables/declared_names"), "declared names setting exists");
     }
 
     private void TestExpectedErrors()
