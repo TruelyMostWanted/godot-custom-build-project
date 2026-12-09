@@ -316,6 +316,14 @@ func _test_auto_update() -> void:
 	expect_equal(graph.get_cell_neighbors(Vector2i(2, 1)), fence, "auto_update: the fence tile mask is read")
 	expect(graph.get_cell_path(Vector2i(2, 1), Vector2i(4, 1)).is_empty(), "auto_update: the fence can't be left to the right")
 
+	# A hidden layer still drives its graph.
+	layer.visible = false
+	layer.update_internals()
+	layer.set_cell(Vector2i(2, 0), 0, FLOOR)
+	layer.update_internals()
+	expect(not graph.is_cell_blocked(Vector2i(2, 0)), "auto_update: a hidden layer still updates the graph")
+	layer.visible = true
+
 	# Off: the graph stays as it is until update_cells().
 	options.auto_update = false
 	layer.set_cell(Vector2i(2, 1), 0, WALL)

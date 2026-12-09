@@ -361,6 +361,14 @@ public partial class Test : FeatureTest
         ExpectEqual(graph.GetCellNeighbors(new Vector2I(2, 1)), fence, "AutoUpdate: the fence tile mask is read");
         Expect(graph.GetCellPath(new Vector2I(2, 1), new Vector2I(4, 1)).Count == 0, "AutoUpdate: the fence can't be left to the right");
 
+        // A hidden layer still drives its graph.
+        layer.Visible = false;
+        layer.UpdateInternals();
+        layer.SetCell(new Vector2I(2, 0), 0, Floor);
+        layer.UpdateInternals();
+        Expect(!graph.IsCellBlocked(new Vector2I(2, 0)), "AutoUpdate: a hidden layer still updates the graph");
+        layer.Visible = true;
+
         // Off: the graph stays as it is until UpdateCells().
         options.AutoUpdate = false;
         layer.SetCell(new Vector2I(2, 1), 0, Wall);
