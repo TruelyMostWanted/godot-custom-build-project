@@ -7,7 +7,7 @@ const GRAPH_PATH := "user://dialogue_graphs_shop.tres"
 const STATE_PATH := "user://dialogue_graphs_state.tres"
 const NEWS_TEXT := "The king is coming, you have {gold} gold."
 const VOICE_PATH := "user://dialogue_graphs_voice.tres"
-const SUBTITLE_PATH := "user://dialogue_graphs_scene.srt"
+const SUBTITLE_PATH := "user://dialogue_graphs_scene.vtt"
 
 var _previous_speakers: DialogueSpeakers
 

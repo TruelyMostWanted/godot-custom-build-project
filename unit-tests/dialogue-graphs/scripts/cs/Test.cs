@@ -16,7 +16,7 @@ public partial class Test : FeatureTest
     private const string StatePath = "user://dialogue_graphs_state_cs.tres";
     private const string NewsText = "The king is coming, you have {gold} gold.";
     private const string VoicePath = "user://dialogue_graphs_voice_cs.tres";
-    private const string SubtitleFile = "user://dialogue_graphs_scene_cs.srt";
+    private const string SubtitleFile = "user://dialogue_graphs_scene_cs.vtt";
 
     private DialogueSpeakers _previousSpeakers;
 
