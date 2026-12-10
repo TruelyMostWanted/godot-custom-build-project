@@ -54,6 +54,8 @@ public partial class Test : FeatureTest
     {
         var values = Godot.DataMapper.ToValues(MakeItem(), null).AsGodotDictionary();
         ExpectEqual(values["tint"].ToString(), "#ff800080", "a translucent color is written as #rrggbbaa");
+        var opaque = Godot.DataMapper.ToValues(new Color(1.0f, 0.5f, 0.0f), null).AsString();
+        ExpectEqual(opaque, "#ff8000ff", "an opaque color is written as #rrggbbaa too");
         var record = new Godot.Collections.Dictionary { { "tint", "#00ff00ff" } };
         var back = Godot.DataMapper.FromValues(record, _ruleScript).AsGodotObject();
         ExpectEqual((Color)back.Get("tint"), Colors.Green, "a color is read from its hex code");

@@ -33,6 +33,8 @@ func _test_enum() -> void:
 
 func _test_color() -> void:
 	expect_equal(DataMapper.to_values(_make_item()).tint, "#ff800080", "a translucent color is written as #rrggbbaa")
+	var opaque: String = DataMapper.to_values(Color(1.0, 0.5, 0.0))
+	expect_equal(opaque, "#ff8000ff", "an opaque color is written as #rrggbbaa too")
 	var back: RuleItem = DataMapper.from_values({"tint": "#00ff00ff"}, RuleItem)
 	expect_equal(back.tint, Color.GREEN, "a color is read from its hex code")
 
