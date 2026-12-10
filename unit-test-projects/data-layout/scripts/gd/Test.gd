@@ -16,7 +16,7 @@ func _test_create_from_class() -> void:
 	var layout := DataLayout.create_from_class(DlItem)
 	expect_equal(layout.columns.size(), 3, "create_from_class has one column per stored variable")
 	expect_equal(layout.columns[0].name, &"id", "the first column is id")
-	expect_equal(layout.columns[0].type, TYPE_INT, "id is an int")
+	expect_equal(layout.columns[0].value_type, TYPE_INT, "id is an int")
 	var options := DataMapperOptions.new()
 	options.selection = PropertySelection.new()
 	options.selection.properties = PackedStringArray(["id"])
@@ -32,11 +32,11 @@ func _test_create_from_array() -> void:
 
 func _test_create_from_record() -> void:
 	var layout := DataLayout.create_from_record({"a": "12", "b": "1.5", "c": "true", "d": "007", "e": "text"})
-	expect_equal(layout.get_column("a").type, TYPE_INT, "12 is an int")
-	expect_equal(layout.get_column("b").type, TYPE_FLOAT, "1.5 is a float")
-	expect_equal(layout.get_column("c").type, TYPE_BOOL, "true is a bool")
-	expect_equal(layout.get_column("d").type, TYPE_STRING, "a leading zero stays a String")
-	expect_equal(layout.get_column("e").type, TYPE_STRING, "text is a String")
+	expect_equal(layout.get_column("a").value_type, TYPE_INT, "12 is an int")
+	expect_equal(layout.get_column("b").value_type, TYPE_FLOAT, "1.5 is a float")
+	expect_equal(layout.get_column("c").value_type, TYPE_BOOL, "true is a bool")
+	expect_equal(layout.get_column("d").value_type, TYPE_STRING, "a leading zero stays a String")
+	expect_equal(layout.get_column("e").value_type, TYPE_STRING, "text is a String")
 
 
 func _test_find_and_get_column() -> void:
@@ -63,7 +63,7 @@ func _test_convert_values() -> void:
 func _test_column() -> void:
 	var column := DataLayoutColumn.new()
 	column.name = &"rarity"
-	column.type = TYPE_INT
+	column.value_type = TYPE_INT
 	column.kind = DataLayoutColumn.KIND_ENUM
 	column.enum_names = PackedStringArray(["COMMON", "RARE"])
 	column.object_class = &"Texture2D"
@@ -83,7 +83,7 @@ func _test_column() -> void:
 func _test_command_parameters() -> void:
 	var amount := DataLayoutColumn.new()
 	amount.name = &"ItemAmount"
-	amount.type = TYPE_INT
+	amount.value_type = TYPE_INT
 	var layout := DataLayout.new()
 	layout.columns = [amount]
 	var command := Command.new()

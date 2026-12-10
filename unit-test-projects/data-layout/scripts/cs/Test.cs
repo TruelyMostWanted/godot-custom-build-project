@@ -26,7 +26,7 @@ public partial class Test : FeatureTest
         var layout = Godot.DataLayout.CreateFromClass(_itemScript);
         ExpectEqual(layout.Columns.Count, 3, "CreateFromClass has one column per stored variable");
         ExpectEqual((string)layout.Columns[0].Name, "id", "the first column is id");
-        ExpectEqual(layout.Columns[0].Type, Variant.Type.Int, "id is an int");
+        ExpectEqual(layout.Columns[0].ValueType, Variant.Type.Int, "id is an int");
         var options = new DataMapperOptions { Selection = new PropertySelection { Properties = ["id"] } };
         ExpectEqual(Godot.DataLayout.CreateFromClass(_itemScript, options).Columns.Count, 1, "the selection picks the columns");
         ExpectEqual(Godot.DataLayout.CreateFromArray([]).Columns.Count, 0, "an empty untyped array gives an empty layout");
@@ -38,11 +38,11 @@ public partial class Test : FeatureTest
     {
         var record = new Godot.Collections.Dictionary { ["a"] = "12", ["b"] = "1.5", ["c"] = "true", ["d"] = "007", ["e"] = "text" };
         var layout = Godot.DataLayout.CreateFromRecord(record);
-        ExpectEqual(layout.GetColumn("a").Type, Variant.Type.Int, "12 is an int");
-        ExpectEqual(layout.GetColumn("b").Type, Variant.Type.Float, "1.5 is a float");
-        ExpectEqual(layout.GetColumn("c").Type, Variant.Type.Bool, "true is a bool");
-        ExpectEqual(layout.GetColumn("d").Type, Variant.Type.String, "a leading zero stays a String");
-        ExpectEqual(layout.GetColumn("e").Type, Variant.Type.String, "text is a String");
+        ExpectEqual(layout.GetColumn("a").ValueType, Variant.Type.Int, "12 is an int");
+        ExpectEqual(layout.GetColumn("b").ValueType, Variant.Type.Float, "1.5 is a float");
+        ExpectEqual(layout.GetColumn("c").ValueType, Variant.Type.Bool, "true is a bool");
+        ExpectEqual(layout.GetColumn("d").ValueType, Variant.Type.String, "a leading zero stays a String");
+        ExpectEqual(layout.GetColumn("e").ValueType, Variant.Type.String, "text is a String");
     }
 
     private void TestFindAndGetColumn()
@@ -74,7 +74,7 @@ public partial class Test : FeatureTest
         var column = new DataLayoutColumn
         {
             Name = "rarity",
-            Type = Variant.Type.Int,
+            ValueType = Variant.Type.Int,
             Kind = DataLayoutColumn.KindEnum.Enum,
             EnumNames = ["COMMON", "RARE"],
             ObjectClass = "Texture2D",
@@ -93,7 +93,7 @@ public partial class Test : FeatureTest
 
     private void TestCommandParameters()
     {
-        var amount = new DataLayoutColumn { Name = "ItemAmount", Type = Variant.Type.Int };
+        var amount = new DataLayoutColumn { Name = "ItemAmount", ValueType = Variant.Type.Int };
         var layout = new Godot.DataLayout { Columns = [amount] };
         var command = new Command { Domain = "item", Name = "add", Parameters = layout };
         ExpectEqual(command.GetUsage(), "/item add <ItemAmount: int>", "a parameter without a default is required");
