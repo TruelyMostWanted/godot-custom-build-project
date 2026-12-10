@@ -39,7 +39,7 @@ public partial class Test : FeatureTest
         var values = Godot.DataMapper.ToValues(MakeItem(3)).AsGodotDictionary();
         ExpectEqual((long)values["id"], 3L, "ToValues writes id");
         ExpectEqual((string)values["label"], "torch", "ToValues writes default values too");
-        ExpectEqual((string)values["rarity"], "RARE", "ToValues writes the enum name");
+        ExpectEqual((string)values["rarity"], "rare", "ToValues writes the enum name (lower case, model #828)");
         ExpectEqual((string)values["tint"], "#ff8000", "ToValues writes the color as hex");
         Expect(!values.ContainsKey("resource_name"), "ToValues does not map resource_name");
         var list = new Godot.Collections.Array { MakeItem(1), MakeItem(2) };

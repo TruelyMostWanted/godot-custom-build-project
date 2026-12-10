@@ -27,7 +27,7 @@ func _test_to_values() -> void:
 	var values: Variant = DataMapper.to_values(_make_item(3))
 	expect_equal(values.id, 3, "to_values writes id")
 	expect_equal(values.label, "torch", "to_values writes default values too")
-	expect_equal(values.rarity, "RARE", "to_values writes the enum name")
+	expect_equal(values.rarity, "rare", "to_values writes the enum name (lower case, model #828)")
 	expect_equal(values.tint, "#ff8000", "to_values writes the color as hex")
 	expect(not values.has("resource_name"), "to_values does not map resource_name")
 	var typed: Array[DmItem] = [_make_item(1), _make_item(2)]
