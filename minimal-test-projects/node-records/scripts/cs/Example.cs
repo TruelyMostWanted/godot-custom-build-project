@@ -15,7 +15,7 @@ public partial class Example : Node
         var records = Godot.NodeRecords.Collect(GetNode("Level"), selection, Godot.NodeRecords.Scope.SelfAndDescendants, null);
         GD.Print(records);
         // Apply: write the records back, a missing node is a warning
-        var result = Godot.NodeRecords.Apply(GetNode("Level"), records, null);
+        var result = Godot.NodeRecords.Apply(GetNode("Level"), (Godot.Collections.Array)records, null);
         GD.Print(result.GetValue(), " ", result.GetWarnings());
         // Path calls: the path of a node from the root and back
         var rat = GetNode("Level/Spawners/RatSpawner");

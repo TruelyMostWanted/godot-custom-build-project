@@ -69,11 +69,12 @@ public partial class Test : FeatureTest
         var level = MakeLevel();
         var records = Godot.NodeRecords.Collect(level, null, Godot.NodeRecords.Scope.SelfAndDescendants, null);
         ExpectEqual(records.Count, 3, "Collect gives one record per node with a chosen variable");
-        ExpectEqual(records[0].Keys[0].ToString(), "node_path", "a record starts with node_path");
-        ExpectEqual(records[0].Keys[1].ToString(), "type", "type is the second key");
-        ExpectEqual(records[0].Keys[2].ToString(), "script", "script is the third key");
-        ExpectEqual(records[0].Keys[3].ToString(), "enemy_id", "enemy_id follows the fixed keys");
-        ExpectEqual(records[0].Keys[4].ToString(), "count", "count is the last key");
+        var keys = new Godot.Collections.Array(records[0].Keys);
+        ExpectEqual(keys[0].ToString(), "node_path", "a record starts with node_path");
+        ExpectEqual(keys[1].ToString(), "type", "type is the second key");
+        ExpectEqual(keys[2].ToString(), "script", "script is the third key");
+        ExpectEqual(keys[3].ToString(), "enemy_id", "enemy_id follows the fixed keys");
+        ExpectEqual(keys[4].ToString(), "count", "count is the last key");
         ExpectEqual(records[0]["node_path"].ToString(), "Spawners/RatSpawner", "node_path is relative to the node passed");
         ExpectEqual(records[0]["type"].ToString(), "Marker2D", "type is the engine class");
         Expect(records[0]["script"].ToString().EndsWith("Spawner.gd"), "script is the script path");
@@ -122,16 +123,16 @@ public partial class Test : FeatureTest
         var level = MakeLevel();
         var records = Godot.NodeRecords.Collect(level, null, Godot.NodeRecords.Scope.SelfAndDescendants, null);
         records[1]["count"] = 9;
-        var result = Godot.NodeRecords.Apply(level, records, null);
+        var result = Godot.NodeRecords.Apply(level, (Godot.Collections.Array)records, null);
         ExpectEqual((long)result.GetValue(), 3L, "Apply gives the number of applied records");
-        ExpectEqual(result.GetWarnings().Count, 0, "a clean round trip has no warnings");
+        ExpectEqual(result.GetWarnings().Length, 0, "a clean round trip has no warnings");
         ExpectEqual((long)level.GetNode("Spawners/BatSpawner").Get("count"), 9L, "Apply writes count");
         var bad = new Godot.Collections.Array<Godot.Collections.Dictionary>();
         bad.Add(new Godot.Collections.Dictionary { { "node_path", "Missing" }, { "type", "Marker2D" } });
         bad.Add(new Godot.Collections.Dictionary { { "node_path", "Spawners/RatSpawner" }, { "type", "Area2D" }, { "count", 4 } });
-        var missing = Godot.NodeRecords.Apply(level, bad, null);
+        var missing = Godot.NodeRecords.Apply(level, (Godot.Collections.Array)bad, null);
         ExpectEqual((long)missing.GetValue(), 0L, "records without a node or of another type are not counted");
-        ExpectEqual(missing.GetWarnings().Count, 2, "each of them is one warning");
+        ExpectEqual(missing.GetWarnings().Length, 2, "each of them is one warning");
         ExpectEqual((long)level.GetNode("Spawners/RatSpawner").Get("count"), 5L, "a record of another type writes nothing");
         FreeLevel(level);
     }
@@ -144,7 +145,7 @@ public partial class Test : FeatureTest
         var records = Godot.NodeRecords.Collect(level, null, Godot.NodeRecords.Scope.SelfAndDescendants, null);
         Expect(records[2]["spawner"].ToString().EndsWith("RatSpawner"), "a node variable is written as a path");
         chest.Set("spawner", new Variant());
-        Godot.NodeRecords.Apply(level, records, null);
+        Godot.NodeRecords.Apply(level, (Godot.Collections.Array)records, null);
         Expect(chest.Get("spawner").AsGodotObject() == rat, "the path is read back to the same node");
         FreeLevel(level);
     }

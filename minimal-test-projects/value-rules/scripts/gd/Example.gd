@@ -7,7 +7,7 @@ func _ready() -> void:
 	# Flags: a list of names
 	var item := ValueRulesItem.new()
 	item.elements = 6
-	item.icon = load("res://resources/icon.png")
+	item.icon = load("res://value-rules/resources/icon.png")
 	var values: Variant = DataMapper.to_values(item)
 	print(values)
 	# Read back: the enum name, the color hex and the resource path
