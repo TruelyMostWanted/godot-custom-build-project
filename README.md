@@ -102,7 +102,7 @@ One folder per wiki guide, in `minimal-test-projects/` and in `unit-test-project
 | `graphics-presets/` | [Graphics-Presets](https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/Graphics-Presets) | #25 |
 | `http-requests/` | [HTTP-Requests](https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/HTTP-Requests) | #100 |
 | `image-files/` | [Image-Files](https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/Image-Files) | #101 |
-| `ini/` | [INI](https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/INI) | #73, #268 |
+| `ini/` | [INI](https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/INI) | #73, #268, #847, #848 |
 | `input-icons/` | [Input-Icons](https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/Input-Icons) | #198 |
 | `input-map-settings/` | [Input-Map-Settings](https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/Input-Map-Settings) | #18, #172, #191 |
 | `input-settings/` | [Input-Settings](https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/Input-Settings) | #19 |
