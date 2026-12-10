@@ -62,7 +62,7 @@ Source: origin/main of the old layout; guides from wiki page names; issues from 
 | localization-editor | localization-editor | #346 | #709 |
 | localization | localization | #344 | #709 |
 | localized-text | localized-text | #345 | #709 |
-| markdown | markdown-files | #617 | #709 |
+| markdown | markdown-validation | #617 | #709 |
 | mask-2d | mask2d | #627 | #709 |
 | node-tables | node-tables | #614 | #709 |
 | opus-audio | opus-audio | #195,#199 | #710 |
@@ -121,7 +121,7 @@ Source: origin/main of the old layout; guides from wiki page names; issues from 
 | xr-settings | xr-settings | #30 | #713 |
 | yaml | yaml | #155 | #713 |
 
-Guide notes (resolved by topic, not `?`): database-dock, dataset-dock -> data-docks; mask-2d -> mask2d; markdown -> markdown-files; user-class-rows* -> load-rows-into-your-own-classes. Issue numbers below 100 in commit subjects were engine PR numbers and were dropped.
+Guide notes (resolved by topic, not `?`): database-dock, dataset-dock -> data-docks; mask-2d -> mask2d; markdown -> markdown-validation; user-class-rows* -> load-rows-into-your-own-classes. Issue numbers below 100 in commit subjects were engine PR numbers and were dropped.
 
 Note user-class-rows (#713): `user-class-rows` and `user-class-rows-csharp` are one unit-test project (`Test.cs` derives from `TestCsharp`, the C# part of -csharp) and one guide (`ExampleCsharp` has its own scene `example_csharp_cs.tscn`, not run by the runner). `user-class-rows-gdextension` moved with #661 (the `Array(int)` constructor that made `Array(Variant)` ambiguous in godot-cpp's `typed_array.hpp`, MSVC error C2440, became the static `Array.with_capacity()`): the sources are in `unit-test-projects/load-rows-into-your-own-classes/native/`, built by `tools/run-project.ps1` before the import; its tests are `scripts/gd/TestNative.gd`, the base of `Test.gd`; the guide example `ExampleNative.gd` has its own scene `example_native_gd.tscn`, not run by the runner. -csharp had only test_cs, -gdextension only test_gd.
 
