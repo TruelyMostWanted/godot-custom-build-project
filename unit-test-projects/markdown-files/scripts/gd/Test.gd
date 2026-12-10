@@ -105,20 +105,42 @@ func _test_edits() -> void:
 	expect_equal(doc.get_sections()[3].level, 6, "level 6 is the deepest")
 
 
+func _kinds(issues: Array) -> Array:
+	var kinds := []
+	for issue in issues:
+		kinds.append(issue["kind"])
+	return kinds
+
+
 func _test_validate() -> void:
 	var issues := (load(GUIDE) as Markdown).validate()
-	expect_equal(issues.get_issue_count(), 1, "validate() finds the one broken link")
-	expect_equal(issues.get_issue_kind(0), DataTableValidation.ISSUE_KIND_LINK_BROKEN, "the kind is LINK_BROKEN")
-	expect_equal(issues.get_issue_line(0), 7, "get_issue_line() counts from 1")
-	expect(not issues.is_valid(), "is_valid() is false with an issue")
-	var quiet := (load(GUIDE) as Markdown).validate(null, [DataTableValidation.ISSUE_KIND_LINK_BROKEN])
-	expect(quiet.is_valid(), "disabled_kinds leaves the kind out")
+	var broken := issues.filter(func(issue): return issue["kind"] == Markdown.ISSUE_LINK_BROKEN)
+	expect_equal(broken.size(), 1, "validate() finds the one broken link")
+	expect_equal(broken[0]["line"], 7, "line counts from 1")
+	expect(String(broken[0]["message"]).length() > 0, "an issue has a message")
+	var quiet := (load(GUIDE) as Markdown).validate([Markdown.ISSUE_LINK_BROKEN])
+	expect(not _kinds(quiet).has(Markdown.ISSUE_LINK_BROKEN), "disabled_kinds leaves the kind out")
 	var skipped := Markdown.new()
 	skipped.set_text("# A\n### Deep\n")
-	expect_equal(skipped.validate().get_issue_kind(0), DataTableValidation.ISSUE_KIND_HEADING_LEVEL_SKIPPED, "a heading level is skipped")
+	expect_equal(_kinds(skipped.validate()), [Markdown.ISSUE_HEADING_LEVEL_SKIPPED], "a heading level is skipped")
 	var twins := Markdown.new()
 	twins.set_text("# A\n## B\n## B\n")
-	expect_equal(twins.validate().get_issue_kind(0), DataTableValidation.ISSUE_KIND_HEADING_DUPLICATE, "the same title twice under one parent")
+	expect_equal(_kinds(twins.validate()), [Markdown.ISSUE_HEADING_DUPLICATE], "the same title twice under one parent")
+	var fence := Markdown.new()
+	fence.set_text("# A\n```\ncode\n")
+	expect(_kinds(fence.validate()).has(Markdown.ISSUE_CODE_FENCE_UNCLOSED), "a code fence is never closed")
+	var table := Markdown.new()
+	table.set_text("# A\n\n| a | b |\n|---|---|\n| 1 |\n")
+	expect(_kinds(table.validate()).has(Markdown.ISSUE_TABLE_COLUMN_COUNT), "a row with another cell count than the header")
+	var spaces := Markdown.new()
+	spaces.set_text("# A\n\ntext   \nfine  \nnext\n")
+	var trailing := spaces.validate().filter(func(issue): return issue["kind"] == Markdown.ISSUE_TRAILING_SPACES)
+	expect_equal(trailing.size(), 1, "three trailing spaces are an issue, exactly two are a hard line break")
+	expect_equal(trailing[0]["line"], 3, "the line of the trailing spaces")
+	var anchor := Markdown.new()
+	anchor.set_text("# Real\n\n[ok](#real) [bad](#missing) [web](https://example.com/x.md)\n")
+	expect_equal(_kinds(anchor.validate()), [Markdown.ISSUE_LINK_BROKEN], "only the missing anchor is broken, a web link is never checked")
+	expect_equal(anchor.validate([Markdown.ISSUE_LINK_BROKEN]).size(), 0, "no issue is left")
 
 
 func _test_bbcode() -> void:

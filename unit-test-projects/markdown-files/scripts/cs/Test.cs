@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using Godot;
 using Godot.Collections;
@@ -107,20 +108,60 @@ public partial class Test : FeatureTest
         ExpectEqual(doc.GetSections()[3].Level, 6, "level 6 is the deepest");
     }
 
+    private static List<Markdown.IssueKind> Kinds(Godot.Collections.Array<Godot.Collections.Dictionary> issues)
+    {
+        var kinds = new List<Markdown.IssueKind>();
+        foreach (var issue in issues)
+        {
+            kinds.Add((Markdown.IssueKind)(long)issue["kind"]);
+        }
+        return kinds;
+    }
+
+    private static int CountKind(Godot.Collections.Array<Godot.Collections.Dictionary> issues, Markdown.IssueKind kind)
+    {
+        int count = 0;
+        foreach (var issue in issues)
+        {
+            if ((long)issue["kind"] == (long)kind)
+            {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    private static Markdown Doc(string text)
+    {
+        var doc = new Markdown();
+        doc.SetText(text);
+        return doc;
+    }
+
     private void TestValidate()
     {
-        DataTableValidation issues = GD.Load<Markdown>(Guide).Validate();
-        ExpectEqual(issues.GetIssueCount(), 1, "Validate() finds the one broken link");
-        ExpectEqual((long)issues.GetIssueKind(0), (long)DataTableValidation.IssueKind.LinkBroken, "the kind is LinkBroken");
-        ExpectEqual(issues.GetIssueLine(0), 7, "GetIssueLine() counts from 1");
-        Expect(!issues.IsValid(), "IsValid() is false with an issue");
-        Expect(GD.Load<Markdown>(Guide).Validate(null, new Array<int> { (int)DataTableValidation.IssueKind.LinkBroken }).IsValid(), "disabled kinds are not reported");
-        var skipped = new Markdown();
-        skipped.SetText("# A\n### Deep\n");
-        ExpectEqual((long)skipped.Validate().GetIssueKind(0), (long)DataTableValidation.IssueKind.HeadingLevelSkipped, "a heading level is skipped");
-        var twins = new Markdown();
-        twins.SetText("# A\n## B\n## B\n");
-        ExpectEqual((long)twins.Validate().GetIssueKind(0), (long)DataTableValidation.IssueKind.HeadingDuplicate, "the same title twice under one parent");
+        var issues = GD.Load<Markdown>(Guide).Validate();
+        ExpectEqual(CountKind(issues, Markdown.IssueKind.LinkBroken), 1, "Validate() finds the one broken link");
+        foreach (var issue in issues)
+        {
+            if ((long)issue["kind"] == (long)Markdown.IssueKind.LinkBroken)
+            {
+                ExpectEqual((long)issue["line"], 7L, "line counts from 1");
+                Expect(((string)issue["message"]).Length > 0, "an issue has a message");
+            }
+        }
+        var quiet = GD.Load<Markdown>(Guide).Validate(new Array<int> { (int)Markdown.IssueKind.LinkBroken });
+        ExpectEqual(CountKind(quiet, Markdown.IssueKind.LinkBroken), 0, "disabledKinds leaves the kind out");
+        ExpectEqual(CountKind(Doc("# A\n### Deep\n").Validate(), Markdown.IssueKind.HeadingLevelSkipped), 1, "a heading level is skipped");
+        ExpectEqual(CountKind(Doc("# A\n## B\n## B\n").Validate(), Markdown.IssueKind.HeadingDuplicate), 1, "the same title twice under one parent");
+        ExpectEqual(CountKind(Doc("# A\n```\ncode\n").Validate(), Markdown.IssueKind.CodeFenceUnclosed), 1, "a code fence is never closed");
+        ExpectEqual(CountKind(Doc("# A\n\n| a | b |\n|---|---|\n| 1 |\n").Validate(), Markdown.IssueKind.TableColumnCount), 1, "a row with another cell count than the header");
+        var trailing = Doc("# A\n\ntext   \nfine  \nnext\n").Validate();
+        ExpectEqual(CountKind(trailing, Markdown.IssueKind.TrailingSpaces), 1, "three trailing spaces are an issue, exactly two are a hard line break");
+        var anchor = Doc("# Real\n\n[ok](#real) [bad](#missing) [web](https://example.com/x.md)\n");
+        var kinds = Kinds(anchor.Validate());
+        ExpectEqual(kinds.Count, 1, "only the missing anchor is reported, a web link is never checked");
+        ExpectEqual(CountKind(anchor.Validate(new Array<int> { (int)Markdown.IssueKind.LinkBroken }), Markdown.IssueKind.LinkBroken), 0, "disabling the kind leaves no issue");
     }
 
     private void TestBbcode()

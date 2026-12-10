@@ -259,9 +259,17 @@ public partial class Test : FeatureTest
         ExpectEqual(_db.GetRowCount("items"), 2, "GetRowCount");
         ExpectEqual(_db.GetRowCount("Items"), 2, "GetRowCount ignores case");
         ExpectEqual(_db.GetRowCount(OddTable), 0, "GetRowCount of a quoted name");
+        DataLayout layout = _db.GetTableLayout("items");
+        ExpectEqual(layout.Columns.Count, 4, "GetTableLayout has one column per table column");
+        ExpectEqual(layout.GetColumn("id").ValueType, Variant.Type.Int, "INTEGER is Int");
+        ExpectEqual(layout.GetColumn("name").ValueType, Variant.Type.String, "VARCHAR is String");
+        ExpectEqual(layout.GetColumn("weight").ValueType, Variant.Type.Float, "DOUBLE is Float");
+        ExpectEqual(layout.GetColumn("price").ValueType, Variant.Type.Nil, "DECIMAL has no type");
+        ExpectEqual(_db.GetTableLayout("notes").GetColumn("body").ValueType, Variant.Type.Nil, "a column without a type has no type");
         ExpectEqual(_db.GetRowCount("missing"), -1, "GetRowCount of an unknown table is -1");
         ExpectEqual(_db.GetLastError(), Error.DoesNotExist, "an unknown table sets DoesNotExist");
         ExpectEqual(_db.GetColumns("missing").Count, 0, "GetColumns of an unknown table is empty");
+        Expect(_db.GetTableLayout("missing") == null, "GetTableLayout of an unknown table is null");
         ExpectEqual(_db.GetColumnCount("missing"), -1, "GetColumnCount of an unknown table is -1");
         ExpectEqual(_db.GetRowCount("items\"; DROP TABLE items; --"), -1, "a name with SQL in it is just an unknown table");
         Expect(_db.HasTable("items"), "the table is still there");

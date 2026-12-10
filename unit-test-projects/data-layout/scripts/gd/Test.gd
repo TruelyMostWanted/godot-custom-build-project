@@ -9,6 +9,7 @@ func _run_tests() -> void:
 	_test_find_and_get_column()
 	_test_convert_values()
 	_test_column()
+	_test_resource_path_kind()
 	_test_command_parameters()
 
 
@@ -78,6 +79,27 @@ func _test_column() -> void:
 	expect_equal(DataLayoutColumn.KIND_FLAGS, 2, "KIND_FLAGS")
 	expect_equal(DataLayoutColumn.KIND_RESOURCE_PATH, 3, "KIND_RESOURCE_PATH")
 	expect_equal(DataLayoutColumn.KIND_NODE_PATH, 4, "KIND_NODE_PATH")
+
+
+func _test_resource_path_kind() -> void:
+	var layout := DataLayout.create_from_class(DlPaths)
+	expect_equal(layout.columns.size(), 4, "create_from_class reads the four variables of DlPaths")
+	var icon := layout.get_column("icon")
+	expect_equal(icon.kind, DataLayoutColumn.KIND_RESOURCE_PATH, "an engine resource class is stored as its path")
+	expect_equal(icon.value_type, TYPE_OBJECT, "the value type of a resource column is TYPE_OBJECT")
+	expect_equal(icon.object_class, &"Texture2D", "the class of the resource column")
+	expect_equal(layout.get_column("icon_file").kind, DataLayoutColumn.KIND_RESOURCE_PATH, "a String with a file hint is a resource path")
+	expect_equal(layout.get_column("plain").kind, DataLayoutColumn.KIND_NONE, "a plain Resource has no path kind")
+	expect_equal(layout.get_column("inner").kind, DataLayoutColumn.KIND_NONE, "a script class is a record inside the record")
+	var info := icon.get_property_info()
+	expect_equal(info.hint, PROPERTY_HINT_RESOURCE_TYPE, "the property info of a resource path has the resource hint")
+	expect_equal(info.hint_string, "Texture2D", "the hint string is the class")
+	expect_equal(layout.get_column("icon_file").get_property_info().hint, PROPERTY_HINT_FILE, "a String path has the file hint")
+	var column := DataLayoutColumn.new()
+	column.name = &"any"
+	column.value_type = TYPE_OBJECT
+	column.kind = DataLayoutColumn.KIND_RESOURCE_PATH
+	expect_equal(column.get_property_info().hint_string, "Resource", "no class means Resource")
 
 
 func _test_command_parameters() -> void:

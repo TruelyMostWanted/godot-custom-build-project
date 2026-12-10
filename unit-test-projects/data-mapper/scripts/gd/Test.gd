@@ -11,6 +11,8 @@ func _run_tests() -> void:
 	_test_selection()
 	_test_converters()
 	_test_tables()
+	_test_parts()
+	_test_list_text()
 	_test_data_result()
 
 
@@ -129,6 +131,32 @@ func _test_tables() -> void:
 	expect_equal(tables["items.tags"].size(), 2, "inner table has 2 rows")
 	var back: Variant = DataMapper.tables_to_values(tables, "items")
 	expect_equal(back, records, "tables_to_values restores the records")
+
+
+func _test_parts() -> void:
+	var size: Dictionary = DataMapper.to_values(Vector2i(3, 4))
+	expect_equal(size.size(), 2, "a Vector2i is a record of 2 parts")
+	expect_equal(size["x"], 3, "the part x")
+	expect_equal(size["y"], 4, "the part y")
+	var rect: Dictionary = DataMapper.to_values(Rect2(1, 2, 3, 4))
+	expect(rect["position"].has("x"), "a Rect2 has a position record")
+	expect_equal(rect["size"]["y"], 4.0, "the size record has y")
+	expect_equal(DataMapper.from_values(rect, TYPE_RECT2), Rect2(1, 2, 3, 4), "a Rect2 reads back from its record")
+	var transform := Transform3D(Basis(Vector3(1, 2, 3), Vector3(4, 5, 6), Vector3(7, 8, 9)), Vector3(10, 11, 12))
+	var back: Transform3D = DataMapper.from_values(DataMapper.to_values(transform), TYPE_TRANSFORM3D)
+	expect(back.is_equal_approx(transform), "a Transform3D reads back from its record")
+	expect_equal(DataMapper.from_values([5, 6], TYPE_VECTOR2I), Vector2i(5, 6), "a Vector2i reads back from a list")
+
+
+func _test_list_text() -> void:
+	var item: DmItem = DataMapper.from_values({"tags": "x,\"y,z\""}, DmItem)
+	expect_equal(item.tags, PackedStringArray(["x", "y,z"]), "a text with a quoted comma is split into a list")
+	var empty: DmItem = DataMapper.from_values({"tags": ""}, DmItem)
+	expect_equal(empty.tags.size(), 0, "an empty text is an empty list")
+	var spaced: DmItem = DataMapper.from_values({"tags": "1, 2,3"}, DmItem)
+	expect_equal(spaced.tags.size(), 3, "three elements, spaces around a comma are dropped")
+	var written: Dictionary = DataMapper.to_values(item)
+	expect_equal(written["tags"], ["x", "y,z"], "to_values writes a list, not a text")
 
 
 func _test_data_result() -> void:

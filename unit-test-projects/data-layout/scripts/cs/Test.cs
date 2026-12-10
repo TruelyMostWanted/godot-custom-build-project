@@ -17,6 +17,7 @@ public partial class Test : FeatureTest
         TestFindAndGetColumn();
         TestConvertValues();
         TestColumn();
+        TestResourcePathKind();
         TestCommandParameters();
         return Task.CompletedTask;
     }
@@ -89,6 +90,25 @@ public partial class Test : FeatureTest
         ExpectEqual((int)DataLayoutColumn.KindEnum.Flags, 2, "Kind Flags");
         ExpectEqual((int)DataLayoutColumn.KindEnum.ResourcePath, 3, "Kind ResourcePath");
         ExpectEqual((int)DataLayoutColumn.KindEnum.NodePath, 4, "Kind NodePath");
+    }
+
+    private void TestResourcePathKind()
+    {
+        var layout = Godot.DataLayout.CreateFromClass(GD.Load<GDScript>("res://scripts/gd/PathItem.gd"));
+        ExpectEqual(layout.Columns.Count, 4, "CreateFromClass reads the four variables of DlPaths");
+        var icon = layout.GetColumn("icon");
+        ExpectEqual(icon.Kind, DataLayoutColumn.KindEnum.ResourcePath, "an engine resource class is stored as its path");
+        ExpectEqual(icon.ValueType, Variant.Type.Object, "the value type of a resource column is Object");
+        ExpectEqual((string)icon.ObjectClass, "Texture2D", "the class of the resource column");
+        ExpectEqual(layout.GetColumn("icon_file").Kind, DataLayoutColumn.KindEnum.ResourcePath, "a String with a file hint is a resource path");
+        ExpectEqual(layout.GetColumn("plain").Kind, DataLayoutColumn.KindEnum.None, "a plain Resource has no path kind");
+        ExpectEqual(layout.GetColumn("inner").Kind, DataLayoutColumn.KindEnum.None, "a script class is a record inside the record");
+        var info = icon.GetPropertyInfo();
+        ExpectEqual((int)info["hint"], (int)PropertyHint.ResourceType, "the property info of a resource path has the resource hint");
+        ExpectEqual((string)info["hint_string"], "Texture2D", "the hint string is the class");
+        ExpectEqual((int)layout.GetColumn("icon_file").GetPropertyInfo()["hint"], (int)PropertyHint.File, "a String path has the file hint");
+        var column = new DataLayoutColumn { Name = "any", ValueType = Variant.Type.Object, Kind = DataLayoutColumn.KindEnum.ResourcePath };
+        ExpectEqual((string)column.GetPropertyInfo()["hint_string"], "Resource", "no class means Resource");
     }
 
     private void TestCommandParameters()
