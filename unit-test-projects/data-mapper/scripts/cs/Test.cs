@@ -85,19 +85,19 @@ public partial class Test : FeatureTest
     {
         var options = new DataMapperOptions
         {
-            EnumForm = DataMapperOptions.EnumFormEnum.Number,
-            ColorForm = DataMapperOptions.ColorFormEnum.Parts,
-            NameCase = DataMapperOptions.NameCaseEnum.Pascal,
+            EnumForm = DataMapperOptions.EnumStyle.Number,
+            ColorForm = DataMapperOptions.ColorStyle.Parts,
+            NameCase = DataMapperOptions.NameStyle.Pascal,
         };
         var values = Godot.DataMapper.ToValues(MakeItem(1), options).AsGodotDictionary();
         ExpectEqual((long)values["Rarity"], 1L, "EnumForm Number writes the number");
         ExpectEqual((double)((Godot.Collections.Dictionary)values["Tint"])["r"], 1.0, "ColorForm Parts writes r");
-        options.NameCase = DataMapperOptions.NameCaseEnum.Camel;
+        options.NameCase = DataMapperOptions.NameStyle.Camel;
         Expect(Godot.DataMapper.ToValues(MakeItem(1), options).AsGodotDictionary().ContainsKey("id"), "NameCase Camel keeps id");
-        options.NameCase = DataMapperOptions.NameCaseEnum.AsDeclared;
+        options.NameCase = DataMapperOptions.NameStyle.AsDeclared;
         Expect(Godot.DataMapper.ToValues(MakeItem(1), options).AsGodotDictionary().ContainsKey("label"), "NameCase AsDeclared keeps label");
-        options.NameCase = DataMapperOptions.NameCaseEnum.Snake;
-        ExpectEqual(options.NameCase, DataMapperOptions.NameCaseEnum.Snake, "NameCase getter");
+        options.NameCase = DataMapperOptions.NameStyle.Snake;
+        ExpectEqual(options.NameCase, DataMapperOptions.NameStyle.Snake, "NameCase getter");
         Expect(DataMapperOptions.CreateFromProjectSettings() != null, "CreateFromProjectSettings returns options");
     }
 

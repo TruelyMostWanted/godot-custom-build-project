@@ -76,20 +76,20 @@ public partial class Test : FeatureTest
         {
             Name = "rarity",
             ValueType = Variant.Type.Int,
-            Kind = DataLayoutColumn.KindEnum.Enum,
+            Kind = DataLayoutColumn.ColumnKind.Enum,
             EnumNames = ["COMMON", "RARE"],
             ObjectClass = "Texture2D",
         };
-        ExpectEqual(column.Kind, DataLayoutColumn.KindEnum.Enum, "Kind getter");
+        ExpectEqual(column.Kind, DataLayoutColumn.ColumnKind.Enum, "Kind getter");
         ExpectEqual(column.EnumNames.Length, 2, "EnumNames getter");
         ExpectEqual((string)column.ObjectClass, "Texture2D", "ObjectClass getter");
         var info = column.GetPropertyInfo();
         ExpectEqual((string)info["name"], "rarity", "property info name");
         ExpectEqual((int)info["hint"], (int)PropertyHint.Enum, "property info hint");
-        ExpectEqual((int)DataLayoutColumn.KindEnum.None, 0, "Kind None");
-        ExpectEqual((int)DataLayoutColumn.KindEnum.Flags, 2, "Kind Flags");
-        ExpectEqual((int)DataLayoutColumn.KindEnum.ResourcePath, 3, "Kind ResourcePath");
-        ExpectEqual((int)DataLayoutColumn.KindEnum.NodePath, 4, "Kind NodePath");
+        ExpectEqual((int)DataLayoutColumn.ColumnKind.None, 0, "Kind None");
+        ExpectEqual((int)DataLayoutColumn.ColumnKind.Flags, 2, "Kind Flags");
+        ExpectEqual((int)DataLayoutColumn.ColumnKind.ResourcePath, 3, "Kind ResourcePath");
+        ExpectEqual((int)DataLayoutColumn.ColumnKind.NodePath, 4, "Kind NodePath");
     }
 
     private void TestResourcePathKind()
@@ -97,17 +97,17 @@ public partial class Test : FeatureTest
         var layout = Godot.DataLayout.CreateFromClass(GD.Load<GDScript>("res://scripts/gd/PathItem.gd"));
         ExpectEqual(layout.Columns.Count, 4, "CreateFromClass reads the four variables of DlPaths");
         var icon = layout.GetColumn("icon");
-        ExpectEqual(icon.Kind, DataLayoutColumn.KindEnum.ResourcePath, "an engine resource class is stored as its path");
+        ExpectEqual(icon.Kind, DataLayoutColumn.ColumnKind.ResourcePath, "an engine resource class is stored as its path");
         ExpectEqual(icon.ValueType, Variant.Type.Object, "the value type of a resource column is Object");
         ExpectEqual((string)icon.ObjectClass, "Texture2D", "the class of the resource column");
-        ExpectEqual(layout.GetColumn("icon_file").Kind, DataLayoutColumn.KindEnum.ResourcePath, "a String with a file hint is a resource path");
-        ExpectEqual(layout.GetColumn("plain").Kind, DataLayoutColumn.KindEnum.None, "a plain Resource has no path kind");
-        ExpectEqual(layout.GetColumn("inner").Kind, DataLayoutColumn.KindEnum.None, "a script class is a record inside the record");
+        ExpectEqual(layout.GetColumn("icon_file").Kind, DataLayoutColumn.ColumnKind.ResourcePath, "a String with a file hint is a resource path");
+        ExpectEqual(layout.GetColumn("plain").Kind, DataLayoutColumn.ColumnKind.None, "a plain Resource has no path kind");
+        ExpectEqual(layout.GetColumn("inner").Kind, DataLayoutColumn.ColumnKind.None, "a script class is a record inside the record");
         var info = icon.GetPropertyInfo();
         ExpectEqual((int)info["hint"], (int)PropertyHint.ResourceType, "the property info of a resource path has the resource hint");
         ExpectEqual((string)info["hint_string"], "Texture2D", "the hint string is the class");
         ExpectEqual((int)layout.GetColumn("icon_file").GetPropertyInfo()["hint"], (int)PropertyHint.File, "a String path has the file hint");
-        var column = new DataLayoutColumn { Name = "any", ValueType = Variant.Type.Object, Kind = DataLayoutColumn.KindEnum.ResourcePath };
+        var column = new DataLayoutColumn { Name = "any", ValueType = Variant.Type.Object, Kind = DataLayoutColumn.ColumnKind.ResourcePath };
         ExpectEqual((string)column.GetPropertyInfo()["hint_string"], "Resource", "no class means Resource");
     }
 
