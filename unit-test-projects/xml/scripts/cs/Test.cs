@@ -1,249 +1,299 @@
-using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Godot.Collections;
 using TruelyInteractive.Checks;
 
-namespace TruelyInteractive.XmlFormat;
+namespace TruelyInteractive.XmlModule;
 
-/// <summary>Full API test of XML: every method of Xml, XmlElement and XmlWriter, and the XML text of a resource. Same tests as scripts/gd/Test.gd.</summary>
+/// <summary>Full API test of the XML module: XmlOptions, XmlReader, XmlWriter, XmlSerializer, XmlDeserializer. Same tests as scripts/gd/Test.gd.</summary>
 public partial class Test : FeatureTest
 {
-    private const string Root = "user://xml/cs/";
-    private const string Level = "res://resources/level.xml";
-    private const string Scripts = "res://scripts/gd/";
-    private const string Book = "<?xml version=\"1.0\"?>\n<!-- comment -->\n<book id=\"7\" lang=\"en\">\n\t<title>Fish &amp; Chips</title>\n\t<p>Hello <b>big</b> world</p>\n\t<code><![CDATA[a < b]]></code>\n\t<empty/>\n</book>\n";
-    private const string Items = "<items version=\"2\"><item id=\"a\">Sword</item><group><item id=\"b\">Shield</item></group></items>";
-    private const string Written = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- levels -->\n<level name=\"A &amp; &quot;B&quot;\">\n  <music>forest.ogg</music>\n  <note>x &lt; y<![CDATA[a < b]]></note>\n  <empty/>\n</level>\n";
+    private const string Path = "user://xml_checks.xml";
+    private const string LayoutPath = "user://xml_checks_data_layout.xml";
+    private const string Declaration = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
+    private GDScript _itemScript;
+    private GDScript _questScript;
+    private GDScript _keyedScript;
 
-    protected override Task RunTests()
+    protected override async Task RunTests()
     {
-        DirAccess.MakeDirRecursiveAbsolute(Root);
-        TestDataFile();
-        TestParse();
-        TestParseErrors();
-        TestFind();
-        TestElement();
-        TestCreate();
-        TestStringify();
-        TestSerialize();
-        TestWriter();
-        TestWriterErrors();
-        return Task.CompletedTask;
+        _itemScript = GD.Load<GDScript>("res://scripts/gd/XmlItem.gd");
+        _questScript = GD.Load<GDScript>("res://scripts/gd/XmlQuest.gd");
+        _keyedScript = GD.Load<GDScript>("res://scripts/gd/XmlKeyed.gd");
+        TestFormatRules();
+        TestTypedRoundTrip();
+        TestNestedAndLists();
+        TestOneObjectAlone();
+        TestEnumsColorsEmptyValues();
+        TestNameAndOptions();
+        TestForeignFiles();
+        TestErrors();
+        TestFilesAndLayout();
+        TestReaderWriter();
+        await TestRequests();
+        Cleanup();
     }
 
-    private static Resource New(string script)
+    private GodotObject MakeItem(long id)
     {
-        var gdScript = GD.Load<GDScript>(Scripts + script);
-        return (Resource)gdScript.New();
+        var item = (GodotObject)_itemScript.New();
+        item.Set("id", id);
+        item.Set("rarity", 1);
+        item.Set("tags", new string[] { "melee", "metal" });
+        return item;
     }
 
-    private void TestDataFile()
+    private Godot.Collections.Array TypedArrayOf(string kind)
     {
-        var level = GD.Load<Xml>(Level);
-        Expect(level != null, "Load() of a plain .xml returns an Xml");
-        ExpectEqual(ResourceLoader.GetResourceType(Level), "XML", "GetResourceType() of a plain .xml");
-        Dictionary data = level.Data.AsGodotDictionary();
-        Expect(data.Keys.Select(key => (string)key).SequenceEqual(["name", "attributes", "children", "text"]), "Data is the root element: name, attributes, children, text");
-        Dictionary attributes = data["attributes"].AsGodotDictionary();
-        Expect(attributes.Count == 2 && (string)attributes["name"] == "Forest" && (string)attributes["time"] == "120", "attribute values are Strings");
-        ExpectEqual(data["children"].AsGodotArray().Count, 3, "the comment and the indentation are not part of Data");
+        var helper = GD.Load<GDScript>("res://scripts/gd/XmlTypedArrays.gd").New().AsGodotObject();
+        return helper.Call("make", kind).AsGodotArray();
     }
 
-    private void TestParse()
+    private static XmlOptions Named(string name)
     {
-        var xml = new Xml();
-        ExpectEqual(xml.Parse(Book), Error.Ok, "Parse() of a document");
-        Array children = xml.Data.AsGodotDictionary()["children"].AsGodotArray();
-        ExpectEqual(children.Count, 4, "indentation between elements is dropped");
-        ExpectEqual((string)children[0].AsGodotDictionary()["text"], "Fish & Chips", "entities are decoded");
-        Array mixed = children[1].AsGodotDictionary()["children"].AsGodotArray();
-        ExpectEqual((string)mixed[0], "Hello ", "mixed content: text first");
-        ExpectEqual((string)mixed[1].AsGodotDictionary()["name"], "b", "mixed content: the element in the middle");
-        ExpectEqual((string)mixed[2], " world", "mixed content: text last");
-        ExpectEqual((string)children[2].AsGodotDictionary()["text"], "a < b", "CDATA becomes text");
-        Dictionary empty = children[3].AsGodotDictionary();
-        ExpectEqual(empty["children"].AsGodotArray().Count, 0, "an empty element has no children");
-        ExpectEqual(empty["attributes"].AsGodotDictionary().Count, 0, "an empty element has no attributes");
-        Dictionary data = Xml.ParseString("<a x=\"1\"/>");
-        Expect((string)data["name"] == "a" && (string)data["attributes"].AsGodotDictionary()["x"] == "1" && (string)data["text"] == "", "ParseString() returns the root element");
+        var options = new XmlOptions();
+        options.Name = name;
+        return options;
     }
 
-    private void TestParseErrors()
+    private void TestFormatRules()
     {
-        var xml = new Xml();
-        ExpectEqual(xml.Parse("<a>\n<b>\n</a>"), Error.ParseError, "a wrong end tag fails");
-        ExpectEqual(xml.GetErrorLine(), 3, "error line of the wrong end tag");
-        Expect(xml.GetErrorMessage().Contains("</a>"), "the error message names the end tag");
-        ExpectEqual(xml.Parse("<a>\n<b/>"), Error.ParseError, "an unclosed element fails");
-        ExpectEqual(xml.GetErrorLine(), 1, "error line of the unclosed element");
-        ExpectEqual(xml.Parse("<a/>\n<b/>"), Error.ParseError, "a second root fails");
-        ExpectEqual(xml.GetErrorLine(), 2, "error line of the second root");
-        ExpectEqual(xml.Data.AsGodotDictionary().Count, 0, "Data is empty after an error");
-        ExpectEqual(xml.Parse("<a/>\r\n"), Error.Ok, "a trailing line break is no second root");
+        var first = new Godot.Collections.Dictionary { ["id"] = "first_blood", ["tags"] = new Godot.Collections.Array { "melee", "metal" }, ["reward"] = new Godot.Collections.Dictionary { ["gold"] = 50 } };
+        var records = new Godot.Collections.Array { first, new Godot.Collections.Dictionary { ["id"] = "survivor" } };
+        var text = XmlSerializer.Serialize(records);
+        ExpectEqual(text, Declaration + "<records>\n\t<record id=\"first_blood\" tags=\"melee,metal\">\n\t\t<reward gold=\"50\"/>\n\t</record>\n\t<record id=\"survivor\"/>\n</records>\n", "values are attributes, a nested object is a child element");
+        Expect(!text.Contains("$type"), "no type marker is written");
+        var back = XmlDeserializer.Deserialize(text, default).AsGodotArray();
+        ExpectEqual(back.Count, 2, "the file reads as two records");
+        ExpectEqual((string)back[0].AsGodotDictionary()["tags"], "melee,metal", "without a type every value is text");
+        var alone = new Godot.Collections.Dictionary { ["name"] = "Ada", ["position"] = new Godot.Collections.Dictionary { ["x"] = 4, ["y"] = 2 } };
+        ExpectEqual(XmlSerializer.Serialize(alone), Declaration + "<records name=\"Ada\">\n\t<position x=\"4\" y=\"2\"/>\n</records>\n", "one record alone is the top element with its attributes");
+        var escaped = XmlSerializer.Serialize(new Godot.Collections.Array { new Godot.Collections.Dictionary { ["a"] = "x & <y>\n\"q\"", ["b"] = new Godot.Collections.Array { "a,b", "c" } } });
+        Expect(escaped.Contains("a=\"x &amp; &lt;y>&#10;&quot;q&quot;\""), "an attribute escapes & < quotes and line breaks");
+        Expect(escaped.Contains("b=\"&quot;a,b&quot;,c\""), "a list of simple values is one text, an element with a comma is quoted");
+        var both = XmlDeserializer.Deserialize("<items><record><id>a</id></record><record id=\"b\"/></items>", default).AsGodotArray();
+        ExpectEqual((string)both[0].AsGodotDictionary()["id"], "a", "a child element with only text reads as a value");
+        ExpectEqual((string)both[1].AsGodotDictionary()["id"], "b", "an attribute reads as a value");
+        var compact = new XmlOptions();
+        compact.Indent = "";
+        var one = new Godot.Collections.Array { new Godot.Collections.Dictionary { ["id"] = "a" } };
+        ExpectEqual(XmlSerializer.Serialize(one, compact), Declaration + "<records><record id=\"a\"/></records>\n", "an empty indent writes one line");
+        ExpectEqual(XmlSerializer.Serialize(new Godot.Collections.Array()), Declaration + "<records/>\n", "an empty list is an empty top element");
+        Expect(XmlDeserializer.TryDeserialize("<records name=\"Ada\"/>", out Godot.Collections.Dictionary single, out DataResult singleResult), "TryDeserialize<T> reads one record");
+        ExpectEqual((string)single["name"], "Ada", "TryDeserialize<T> returns the typed value");
+        Expect(singleResult.IsOk(), "TryDeserialize<T> returns an ok DataResult");
     }
 
-    private void TestFind()
+    private void TestTypedRoundTrip()
     {
-        var xml = new Xml();
-        xml.Parse(Items);
-        XmlElement root = xml.GetRoot();
-        ExpectEqual(root.Name, "items", "GetRoot()");
-        ExpectEqual(root.GetAttribute("version"), "2", "GetAttribute()");
-        ExpectEqual(root.GetAttribute("missing", "none"), "none", "GetAttribute() returns the default");
-        ExpectEqual(root.GetChildren().Count, 2, "GetChildren()");
-        XmlElement shield = xml.FindFirst("group/item");
-        ExpectEqual(shield.Text, "Shield", "FindFirst() with a path");
-        Expect(xml.FindFirst("missing") == null, "FindFirst() of a missing path is null");
-        ExpectEqual(xml.FindAll("item").Count, 1, "FindAll() finds direct children of the root");
-        XmlElement group = root.FindFirst("group");
-        ExpectEqual(group.FindAll("item").Count, 1, "XmlElement.FindAll()");
-        ExpectEqual(root.GetChildrenByName("group").Count, 1, "GetChildrenByName()");
+        var items = new Godot.Collections.Array { MakeItem(1), MakeItem(2) };
+        var text = XmlSerializer.Serialize(items);
+        Expect(text.Contains("<record id=\"1\"") && text.Contains("<record id=\"2\""), "typed objects are record elements");
+        Expect(!text.Contains("$type") && !text.Contains("$script") && !text.Contains("XmlItem"), "no type marker and no class name");
+        var back = XmlDeserializer.Deserialize(text, TypedArrayOf("XmlItem")).AsGodotArray();
+        ExpectEqual(back.Count, 2, "the typed array reads back");
+        var second = back[1].AsGodotObject();
+        ExpectEqual((long)second.Get("id"), 2L, "an int variable reads from text");
+        ExpectEqual((string)second.Get("label"), "torch", "a String variable reads back");
+        ExpectEqual((Vector2I)second.Get("grid_size"), new Vector2I(2, 3), "a value with parts reads back from a child element");
+        ExpectEqual(((string[])second.Get("tags")).Length, 2, "a list of simple values reads back from one text");
+        var target = TypedArrayOf("XmlItem");
+        ExpectEqual(XmlDeserializer.DeserializeInto(text, target), Error.Ok, "DeserializeInto fills a typed array");
+        ExpectEqual(target.Count, 2, "the target holds both records");
+        var numbers = new Godot.Collections.Array<long> { 3, 5 };
+        var numbersText = XmlSerializer.Serialize(numbers);
+        ExpectEqual(numbersText, Declaration + "<records>\n\t<record value=\"3\"/>\n\t<record value=\"5\"/>\n</records>\n", "a simple value is the attribute value");
+        var numbersBack = XmlDeserializer.Deserialize(numbersText, new Godot.Collections.Array<long>()).AsGodotArray();
+        ExpectEqual((long)numbersBack[1], 5L, "a typed array of simple values reads back");
+        var prices = new Godot.Collections.Dictionary<string, long> { ["sword"] = 12, ["shield"] = 3 };
+        var pricesText = XmlSerializer.Serialize(prices);
+        ExpectEqual(pricesText, Declaration + "<records>\n\t<record key=\"sword\" value=\"12\"/>\n\t<record key=\"shield\" value=\"3\"/>\n</records>\n", "a dictionary is entries with the attribute key");
+        var pricesBack = XmlDeserializer.Deserialize(pricesText, new Godot.Collections.Dictionary<string, long>()).AsGodotDictionary();
+        ExpectEqual((long)pricesBack["sword"], 12L, "a typed dictionary reads back");
     }
 
-    private void TestElement()
+    private void TestNestedAndLists()
     {
-        var xml = new Xml();
-        xml.Parse(Items);
-        XmlElement root = xml.GetRoot();
-        XmlElement sword = root.FindFirst("item");
-        sword.SetAttribute("id", "c");
-        Expect(xml.EncodeToText().Contains("<item id=\"c\">Sword</item>"), "SetAttribute() writes through to the Xml resource");
-        Expect(sword.HasAttribute("id"), "HasAttribute()");
-        sword.RemoveAttribute("id");
-        Expect(!sword.HasAttribute("id"), "RemoveAttribute()");
-        Dictionary attributes = root.GetAttributes();
-        Expect(attributes.Count == 1 && (string)attributes["version"] == "2", "GetAttributes()");
-        sword.Text = "Axe";
-        sword.Name = "weapon";
-        Expect(xml.EncodeToText().Contains("<weapon>Axe</weapon>"), "Name and Text write through");
-        var bow = new XmlElement { Name = "item", Text = "Bow" };
-        root.AddChild(bow);
-        ExpectEqual(root.GetChildren().Count, 3, "AddChild()");
-        root.RemoveChild(sword);
-        ExpectEqual(root.GetChildren().Count, 2, "RemoveChild()");
-        Expect(!xml.EncodeToText().Contains("weapon"), "RemoveChild() writes through");
+        var quest = (GodotObject)_questScript.New();
+        quest.Set("id", "first_blood");
+        var reward = (GodotObject)GD.Load<GDScript>("res://scripts/gd/XmlReward.gd").New();
+        reward.Set("gold", 50);
+        quest.Set("reward", reward);
+        var objectiveScript = GD.Load<GDScript>("res://scripts/gd/XmlObjective.gd");
+        var objectives = TypedArrayOf("XmlObjective");
+        for (var i = 0; i < 2; i++)
+        {
+            var objective = (GodotObject)objectiveScript.New();
+            objective.Set("text", "kill " + i);
+            objective.Set("count", i + 1);
+            objectives.Add(objective);
+        }
+        quest.Set("objectives", objectives);
+        var text = XmlSerializer.Serialize(new Godot.Collections.Array { quest });
+        Expect(text.Contains("<reward gold=\"50\""), "a nested object is a child element");
+        Expect(text.Contains("<objectives>") && text.Contains("<record text=\"kill 1\" count=\"2\"/>"), "a list inside an object is record elements below the variable");
+        var back = XmlDeserializer.Deserialize(text, TypedArrayOf("XmlQuest")).AsGodotArray();
+        ExpectEqual(back.Count, 1, "the quest reads back");
+        var restored = back[0].AsGodotObject();
+        ExpectEqual((long)restored.Get("reward").AsGodotObject().Get("gold"), 50L, "the nested object reads back");
+        ExpectEqual(restored.Get("objectives").AsGodotArray().Count, 2, "the list reads back");
     }
 
-    private void TestCreate()
+    private void TestOneObjectAlone()
     {
-        var created = new Xml();
-        XmlElement root = created.CreateRoot("level");
-        root.SetAttribute("name", "Custom");
-        var spawn = new XmlElement { Name = "spawn" };
-        spawn.SetAttribute("enemy", "slime");
-        root.AddChild(spawn);
-        string path = Root + "custom_level.xml";
-        ExpectEqual(created.Save(path), Error.Ok, "Save() of a created document");
-        ExpectEqual(FileAccess.GetFileAsString(path), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<level name=\"Custom\">\n  <spawn enemy=\"slime\"/>\n</level>\n", "the text of the wiki guide");
+        var text = XmlSerializer.Serialize(MakeItem(5));
+        Expect(text.Contains("<records id=\"5\""), "one object alone is the top element with its attributes");
+        Expect(text.Contains("<grid_size x=\"2\" y=\"3\"/>"), "its value with parts is a child element");
+        var item = XmlDeserializer.Deserialize(text, _itemScript).AsGodotObject();
+        ExpectEqual((long)item.Get("id"), 5L, "one object alone reads back");
+        var target = (GodotObject)_itemScript.New();
+        ExpectEqual(XmlDeserializer.DeserializeInto(text, target), Error.Ok, "DeserializeInto fills an object");
+        ExpectEqual((long)target.Get("id"), 5L, "the object is filled");
     }
 
-    private void TestStringify()
+    private void TestEnumsColorsEmptyValues()
     {
-        Dictionary data = Xml.ParseString(Book);
-        string written = Xml.Stringify(data);
-        Expect(written.StartsWith("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"), "Stringify() writes the declaration");
-        ExpectEqual(Xml.Stringify(Xml.ParseString(written)), written, "Stringify() reads back");
-        var compactXml = new Xml { Indent = "" };
-        string oneLine = Xml.Stringify(data, null, compactXml);
-        ExpectEqual(Xml.Stringify(Xml.ParseString(oneLine)), written, "Stringify() without indent reads back");
-        var bareXml = new Xml { Declaration = false };
-        string without = Xml.Stringify(data, null, bareXml);
-        Expect(without.StartsWith("<book"), "XML Declaration = false leaves out the first line");
-        Expect(without.Contains("<p>Hello <b>big</b> world</p>"), "mixed content stays on one line");
+        var text = XmlSerializer.Serialize(MakeItem(1));
+        Expect(text.Contains("rarity=\"rare\""), "an enum is written by name");
+        Expect(text.Contains("tint=\"#ff8000ff\""), "a color is written as #rrggbbaa");
+        var item = XmlDeserializer.Deserialize(text, _itemScript).AsGodotObject();
+        ExpectEqual((long)item.Get("rarity"), 1L, "the enum name reads back");
+        Expect(((Color)item.Get("tint")).IsEqualApprox(new Color(1, 128f / 255f, 0)), "the color reads back");
+        var empty = XmlDeserializer.Deserialize("<records id=\"3\" label=\"\" tags=\"\"/>", _itemScript).AsGodotObject();
+        ExpectEqual((long)empty.Get("id"), 3L, "a value beside empty values reads");
+        ExpectEqual((string)empty.Get("label"), "", "an empty text reads as an empty String");
+        var clash = XmlDeserializer.Deserialize("<records value=\"9\"/>", _itemScript).AsGodotObject();
+        ExpectEqual((long)clash.Get("value"), 9L, "a variable called value is a normal attribute");
     }
 
-    private static SerializerOptions MetaOptions()
+    private void TestNameAndOptions()
     {
-        return new SerializerOptions { IncludeMetadata = true };
+        var options = Named("items");
+        var stats = new Godot.Collections.Array
+        {
+            new Godot.Collections.Dictionary { ["id"] = "kills", ["value"] = 3 },
+            new Godot.Collections.Dictionary { ["id"] = "deaths", ["value"] = 1 },
+        };
+        var text = XmlSerializer.Serialize(stats, options);
+        ExpectEqual(text, Declaration + "<items>\n\t<record id=\"kills\" value=\"3\"/>\n\t<record id=\"deaths\" value=\"1\"/>\n</items>\n", "a name gives the top element");
+        var back = XmlDeserializer.Deserialize(text, default, options).AsGodotArray();
+        ExpectEqual(back.Count, 2, "a read with a name takes exactly that element");
+        var entries = new XmlOptions();
+        entries.RecordName = "stat";
+        Expect(XmlSerializer.Serialize(stats, entries).Contains("<stat id=\"kills\" value=\"3\"/>"), "RecordName names the entries");
+        ExpectEqual(XmlDeserializer.Deserialize(XmlSerializer.Serialize(stats, entries), default).AsGodotArray().Count, 2, "a read ignores the names of the entries");
+        ExpectEqual(XmlOptions.CreateFromProjectSettings().Indent, "\t", "the project setting data_files/xml/indent defaults to a tab");
+        ExpectEqual(new XmlOptions().RecordName, "record", "the entries are record elements by default");
+        Expect(new XmlOptions().Mapping != null, "Mapping is never null");
     }
 
-    private void TestSerialize()
+    private void TestForeignFiles()
     {
-        Resource sword = New("item.gd");
-        sword.Set("name", "Sword");
-        sword.Set("code", "007");
-        string text = Xml.Serialize(sword, MetaOptions());
-        ExpectEqual(text, ResourceTextSerializer.Serialize(sword, ResourceTextSerializer.Format.Xml, MetaOptions()), "Serialize() is ResourceTextSerializer.Serialize(Xml)");
-        Expect(text.Contains("<resource type=\"Item\" format_version=\"1\">"), "the root element carries the type");
-        Expect(text.Contains("<code kind=\"string\">007</code>"), "kind=\"string\" for a String that would read back as a number");
-        Resource copy = Xml.Deserialize(text);
-        ExpectEqual((string)copy.Get("code"), "007", "Deserialize() restores the resource");
-
-        Resource inventory = New("inventory.gd");
-        var scores = (Dictionary)inventory.Get("scores");
-        scores["my key"] = 20;
-        var items = (Array)inventory.Get("items");
-        items.Add(sword);
-        string nested = Xml.Serialize(inventory);
-        Expect(nested.Contains("<entry key=\"my key\">20</entry>"), "a key that is no valid tag becomes <entry key=...>");
-        Expect(nested.Contains("<spare kind=\"null\"/>"), "null is kind=\"null\"");
-        Expect(nested.Contains("<items kind=\"array\">\n    <item>"), "an array is kind=\"array\" with one <item> per element");
-
-        var oneLineXml = new Xml { Indent = "" };
-        var options = new SerializerOptions { EnumsAsNames = false };
-        string oneLine = Xml.Serialize(sword, options, oneLineXml);
-        Expect(!oneLine.Contains('\n'), "Indent = \"\" writes one line");
-        Expect(oneLine.Contains("<rarity>0</rarity>"), "EnumsAsNames = false writes numbers");
-        var bareXmlFormat = new Xml { Declaration = false };
-        options = new SerializerOptions { IncludeMetadata = false };
-        string bare = Xml.Serialize(sword, options, bareXmlFormat);
-        Expect(bare.StartsWith("<resource>"), "no declaration, no type and no format_version");
-        Resource hinted = Xml.Deserialize(bare, "Item");
-        ExpectEqual((string)hinted.Get("code"), "007", "Deserialize() with a type hint");
-
-        string path = Root + "sword.xml";
-        ExpectEqual(ResourceSaver.Save(sword, path), Error.Ok, "ResourceSaver.Save() to .xml");
-        ExpectEqual(ResourceLoader.GetResourceType(path), "Resource", "GetResourceType() reads the type (native base of Item)");
-        Resource loaded = ResourceLoader.Load(path, "", ResourceLoader.CacheMode.Ignore);
-        ExpectEqual((string)loaded.Get("code"), "007", "an .xml with a type loads as its class");
+        var text = "<?xml version=\"1.0\"?>\n<!DOCTYPE root [<!ENTITY e \"x\">]>\n<!-- c -->\n<root xmlns:a=\"urn:a\">\n<a:item id=\"1\">hello<![CDATA[ <b> ]]></a:item>\n<a:item id=\"2\"/>\n</root>";
+        var result = XmlDeserializer.TryDeserialize(text, default);
+        Expect(result.IsOk(), "a foreign file reads");
+        ExpectEqual(result.GetWarnings().Length, 1, "a DOCTYPE is skipped with a warning");
+        var root = result.GetValue().AsGodotDictionary();
+        ExpectEqual((string)root["xmlns:a"], "urn:a", "a top element with an attribute is one record");
+        var items = root["a:item"].AsGodotArray();
+        ExpectEqual(items.Count, 2, "a name used twice is a list, a namespace prefix stays in the name");
+        ExpectEqual((string)items[0].AsGodotDictionary()["text"], "hello <b>", "text and CDATA are read as the value text");
+        var decoded = XmlDeserializer.Deserialize("<l><record>a&amp;b&#65;</record></l>", default).AsGodotArray();
+        ExpectEqual((string)decoded[0], "a&bA", "entities and character numbers are decoded");
     }
 
-    private void TestWriter()
+    private void TestErrors()
     {
-        var writer = new XmlWriter();
-        ExpectEqual(writer.Indent, "  ", "Indent defaults to two spaces");
-        ExpectEqual(writer.WriteDeclaration(), Error.Ok, "WriteDeclaration()");
-        ExpectEqual(writer.WriteComment(" levels "), Error.Ok, "WriteComment()");
-        ExpectEqual(writer.BeginElement("level"), Error.Ok, "BeginElement()");
-        ExpectEqual(writer.GetDepth(), 1, "GetDepth() after BeginElement()");
-        ExpectEqual(writer.AddAttribute("name", "A & \"B\""), Error.Ok, "AddAttribute()");
-        ExpectEqual(writer.WriteElement("music", "forest.ogg"), Error.Ok, "WriteElement() with text");
-        writer.BeginElement("note");
-        ExpectEqual(writer.WriteText("x < y"), Error.Ok, "WriteText()");
-        ExpectEqual(writer.WriteCdata("a < b"), Error.Ok, "WriteCdata()");
-        ExpectEqual(writer.EndElement(), Error.Ok, "EndElement()");
-        ExpectEqual(writer.WriteElement("empty"), Error.Ok, "WriteElement() without text");
-        ExpectEqual(writer.EndAll(), Error.Ok, "EndAll()");
-        ExpectEqual(writer.GetDepth(), 0, "GetDepth() after EndAll()");
-        ExpectEqual(writer.GetOutput(), Written, "GetOutput()");
-        Expect(writer.GetOutputBuffer().SequenceEqual(Written.ToUtf8Buffer()), "GetOutputBuffer() is the UTF-8 output");
-        string path = Root + "written.xml";
-        ExpectEqual(writer.Save(path), Error.Ok, "Save()");
-        ExpectEqual(FileAccess.GetFileAsString(path), Written, "Save() writes the output");
-        writer.Clear();
-        ExpectEqual(writer.GetOutput(), "", "Clear()");
-        writer.Indent = "";
-        writer.BeginElement("a");
-        writer.WriteElement("b", "1");
-        writer.EndAll();
-        ExpectEqual(writer.GetOutput(), "<a><b>1</b></a>", "Indent = \"\" writes one line");
-        Expect(XmlWriter.IsValidName("ok_1"), "IsValidName() of a valid name");
-        Expect(!XmlWriter.IsValidName("1bad"), "IsValidName() of a name that starts with a digit");
-        ExpectEqual(XmlWriter.EscapeText("a<b&c>\"'"), "a&lt;b&amp;c&gt;\"'", "EscapeText()");
-        ExpectEqual(XmlWriter.EscapeAttribute("a<b&c>\"'\n"), "a&lt;b&amp;c&gt;&quot;&apos;&#10;", "EscapeAttribute()");
+        var missing = XmlDeserializer.TryDeserialize(XmlSerializer.Serialize(new Godot.Collections.Array { new Godot.Collections.Dictionary { ["id"] = "a" } }, Named("items")), default, Named("quests"));
+        ExpectEqual(missing.GetError(), Error.DoesNotExist, "a name that is not the top element fails with DoesNotExist");
+        var mismatch = XmlDeserializer.TryDeserialize("<a>\n<b>\n</a>", default);
+        ExpectEqual(mismatch.GetError(), Error.ParseError, "a wrong end tag fails with ParseError");
+        ExpectEqual(mismatch.GetErrorLine(), 3, "the error has its line");
+        Expect(mismatch.GetValue().VariantType == Variant.Type.Nil, "an error carries no value");
+        ExpectEqual(XmlDeserializer.TryDeserialize("", default).GetError(), Error.ParseError, "a text without an element fails");
+        ExpectEqual(XmlDeserializer.TryDeserialize("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><a/>", default).GetError(), Error.InvalidData, "another encoding than UTF-8 fails with InvalidData");
+        var wrongFile = XmlDeserializer.TryDeserializeFromFileInto("user://xml_does_not_exist.xml", new Godot.Collections.Array());
+        Expect(!wrongFile.IsOk(), "a missing file fails");
+        var badValue = XmlDeserializer.TryDeserialize("<records id=\"abc\"/>", _itemScript);
+        Expect(!badValue.IsOk(), "a value that does not convert fails");
+        ExpectEqual(badValue.GetErrorVariable(), "id", "the error names the variable");
+        var invalid = XmlSerializer.TrySerialize(new Godot.Collections.Array { new Godot.Collections.Dictionary { ["v"] = "\u0001" } });
+        ExpectEqual(invalid.GetError(), Error.InvalidData, "a character XML cannot hold fails with InvalidData");
+        ExpectEqual(invalid.GetErrorVariable(), "v", "the error names the variable");
+        var clash = XmlSerializer.TrySerialize(new Godot.Collections.Dictionary { ["a"] = (GodotObject)_keyedScript.New() });
+        ExpectEqual(clash.GetError(), Error.DuplicateSymbol, "a variable called key in a dictionary entry fails with DuplicateSymbol");
+        var keyed = new Godot.Collections.Array { (GodotObject)_keyedScript.New() };
+        Expect(XmlSerializer.TrySerialize(keyed).IsOk(), "the same class in an array is written");
     }
 
-    private void TestWriterErrors()
+    private void TestFilesAndLayout()
     {
-        var writer = new XmlWriter();
-        ExpectEqual(writer.EndElement(), Error.DoesNotExist, "EndElement() without an open element");
-        ExpectEqual(writer.BeginElement("1bad"), Error.InvalidParameter, "BeginElement() of an invalid name");
-        writer.BeginElement("a");
-        writer.WriteText("text");
-        ExpectEqual(writer.AddAttribute("x", "1"), Error.Unconfigured, "AddAttribute() after content");
-        ExpectEqual(writer.WriteComment("a -- b"), Error.InvalidParameter, "WriteComment() with \"--\"");
-        ExpectEqual(writer.WriteCdata("x ]]> y"), Error.Ok, "WriteCdata() splits \"]]>\"");
-        Expect(writer.GetOutput().EndsWith("<![CDATA[x ]]]]><![CDATA[> y]]>"), "the split CDATA sections");
+        var items = new Godot.Collections.Array { MakeItem(7) };
+        ExpectEqual(XmlSerializer.SerializeToFile(Path, items), Error.Ok, "SerializeToFile writes the file");
+        Expect(!FileAccess.FileExists(Path + ".tmp"), "the temp file is renamed");
+        Expect(FileAccess.GetFileAsString(Path).Contains("<xml_checks>"), "the file name is the top element");
+        Expect(FileAccess.FileExists(LayoutPath), "the layout file is written next to the data");
+        var layoutText = FileAccess.GetFileAsString(LayoutPath);
+        Expect(layoutText.Contains("type=") && !layoutText.Contains("value_type"), "the layout file keeps the column key type");
+        var records = XmlDeserializer.DeserializeFromFile(Path, default).AsGodotArray();
+        ExpectEqual((long)records[0].AsGodotDictionary()["id"], 7L, "a read without a type is typed by the layout file");
+        var typed = XmlDeserializer.DeserializeFromFile(Path, TypedArrayOf("XmlItem")).AsGodotArray();
+        ExpectEqual((long)typed[0].AsGodotObject().Get("id"), 7L, "DeserializeFromFile reads typed objects");
+        var target = TypedArrayOf("XmlItem");
+        ExpectEqual(XmlDeserializer.DeserializeFromFileInto(Path, target), Error.Ok, "DeserializeFromFileInto fills the target");
+        Expect(XmlDeserializer.TryDeserializeFromFileInto(Path, target).IsOk(), "TryDeserializeFromFileInto is ok");
+        var replacement = new Godot.Collections.Array { new Godot.Collections.Dictionary { ["id"] = "new" } };
+        ExpectEqual(XmlSerializer.SerializeToFile(Path, replacement, Named("other")), Error.Ok, "a write replaces the whole file");
+        var written = FileAccess.GetFileAsString(Path);
+        Expect(written.Contains("<other>") && !written.Contains("xml_checks"), "the new top element replaces the old file");
+    }
+
+    private void TestReaderWriter()
+    {
+        var writer = XmlWriter.Open(Path);
+        var records = new Godot.Collections.Array();
+        foreach (var id in new[] { "a", "b", "c" })
+        {
+            records.Add(new Godot.Collections.Dictionary { ["id"] = id });
+        }
+        ExpectEqual(writer.WriteRecords(records), Error.Ok, "WriteRecords writes");
+        ExpectEqual(writer.Close(), Error.Ok, "Close renames the temp file");
+        var reader = XmlReader.Open(Path);
+        Expect(reader.IsOpen(), "the reader is open");
+        Expect(!reader.IsEof(), "IsEof is false before the last record");
+        ExpectEqual((string)reader.ReadRecord().AsGodotDictionary()["id"], "a", "ReadRecord returns the first record");
+        ExpectEqual(reader.ReadRecords(5).Count, 2, "ReadRecords returns the rest");
+        Expect(reader.IsEof(), "IsEof after the last record");
+        Expect(reader.ReadRecord().VariantType == Variant.Type.Nil, "ReadRecord returns null at the end");
+        Expect(reader.GetResult().IsOk(), "the result is ok");
+        Expect(reader.GetLine() > 0, "GetLine counts lines");
+        reader.Close();
+        var missing = XmlReader.Open("user://xml_does_not_exist.xml");
+        Expect(!missing.IsOpen(), "open of a missing file returns a reader that is not open");
+        Expect(missing.GetResult().GetError() != Error.Ok, "and its result holds the error");
+    }
+
+    private async Task TestRequests()
+    {
+        var items = new Godot.Collections.Array { MakeItem(3) };
+        var save = XmlSerializer.RequestSerializeToFile(Path, items);
+        await ToSignal(save, LoadRequest.SignalName.Finished);
+        Expect(save.GetResult().IsOk(), "RequestSerializeToFile writes the file");
+        var target = TypedArrayOf("XmlItem");
+        var load = XmlDeserializer.RequestDeserializeFromFileInto(Path, target);
+        await ToSignal(load, LoadRequest.SignalName.Finished);
+        Expect(load.GetResult().IsOk(), "RequestDeserializeFromFileInto reads the file");
+        ExpectEqual(target.Count, 1, "the target is filled on the main thread");
+    }
+
+    private void Cleanup()
+    {
+        foreach (var path in new[] { Path, LayoutPath })
+        {
+            if (FileAccess.FileExists(path))
+            {
+                DirAccess.RemoveAbsolute(path);
+            }
+        }
     }
 }
