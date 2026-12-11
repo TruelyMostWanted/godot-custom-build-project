@@ -80,7 +80,7 @@ func _validate_yaml() -> void:
 	schema.extra_columns = DataTableSchema.EXTRA_COLUMN_POLICY_ALLOW
 	schema.get_column("enemies").element_schema.extra_columns = DataTableSchema.EXTRA_COLUMN_POLICY_ALLOW
 	var options := DataTableValidationOptions.new()
-	var result := (load("res://data-schemas/resources/enemies.yaml") as YAML).validate(schema, options)
+	var result := schema.validate(YAMLDeserializer.deserialize_from_file("res://data-schemas/resources/enemies.yaml"), options)
 	print("enemies.yaml valid: ", result.is_valid())
 
 

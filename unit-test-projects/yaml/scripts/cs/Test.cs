@@ -1,230 +1,332 @@
-using System.Linq;
 using System.Threading.Tasks;
 using Godot;
-using Godot.Collections;
 using TruelyInteractive.Checks;
 
-namespace TruelyInteractive.YamlFormat;
+namespace TruelyInteractive.YamlModule;
 
-/// <summary>
-/// Full API test of YAML: every method of the Yaml class, paths, documents, the parser, the writer and the YAML text of
-/// a resource. Same tests as scripts/gd/Test.gd.
-/// </summary>
+/// <summary>Full API test of the YAML module: YamlOptions, YamlReader, YamlWriter, YamlSerializer, YamlDeserializer. Same tests as scripts/gd/Test.gd.</summary>
 public partial class Test : FeatureTest
 {
-    private const string Root = "user://yaml/cs/";
-    private const string Enemies = "res://resources/enemies.yaml";
-    private const string Scripts = "res://scripts/gd/";
-    private const string HandWritten = "# Hand-written\n---\ntitle: YAML # comment\nquoted: \"tab\\tend\"\nsingle: 'it''s'\nhex: 0x1F\nbig: 1e3\nup: .inf\nyes: yes\nnone: ~\nlist:\n- one\n- {a: 1, b: [true, null]}\nwindow:\n  width: 1280\n  size: [1280, 720]\ntext: |\n  line 1\n  line 2\n";
-    // The text of the wiki section "Save your own resource as YAML".
-    private const string SettingsYaml = "$type: GameSettings\n$format_version: 1\ntitle: Space Trader\nquality: High\nresolution: [1920, 1080]\nfullscreen: true\naudio:\n  master_volume: 1.0\n  music_volume: 0.5\n  muted: false\nprofiles:\n  - name: Ann\n    level: 12\n";
-    private const int High = 2;
+    private const string Dir = "user://yaml_checks";
+    private const int MaxFrames = 600;
 
-    protected override Task RunTests()
+    private GDScript _itemScript;
+
+    protected override async Task RunTests()
     {
-        DirAccess.MakeDirRecursiveAbsolute(Root);
-        TestDataFile();
-        TestPaths();
-        TestParse();
-        TestParseErrors();
+        _itemScript = GD.Load<GDScript>("res://scripts/gd/Item.gd");
+        DirAccess.MakeDirRecursiveAbsolute(Dir);
+        TestScalars();
+        TestReader();
         TestDocuments();
-        TestStringify();
-        TestSerialize();
-        TestDeserialize();
-        TestFiles();
-        return Task.CompletedTask;
+        TestRefused();
+        TestRoundTrip();
+        TestOneObjectAndValues();
+        TestNamedEntry();
+        TestWriter();
+        TestOptions();
+        TestLayoutFiles();
+        await TestRequest();
+        Cleanup();
     }
 
-    private static Resource New(string script)
+    private static void Write(string path, string text)
     {
-        var gdScript = GD.Load<GDScript>(Scripts + script);
-        return (Resource)gdScript.New();
+        using var file = FileAccess.Open(path, FileAccess.ModeFlags.Write);
+        file.StoreString(text);
     }
 
-    private static Resource MakeSettings()
+    private static string Read(string path) => FileAccess.GetFileAsString(path);
+
+    private GodotObject Factory() => (GodotObject)_itemScript.New();
+
+    private Godot.Collections.Array Items() => Factory().Call("make_items").AsGodotArray();
+
+    private Variant TypedArray() => Factory().Call("make_typed_array");
+
+    private static YamlOptions Named(string entry) => new YamlOptions { Name = entry };
+
+    private void TestScalars()
     {
-        Resource settings = New("game_settings.gd");
-        settings.Set("title", "Space Trader");
-        settings.Set("quality", High);
-        settings.Set("resolution", new Vector2I(1920, 1080));
-        settings.Set("fullscreen", true);
-        settings.Set("audio", New("audio_settings.gd"));
-        Resource ann = New("player_profile.gd");
-        ann.Set("name", "Ann");
-        ann.Set("level", 12);
-        var profiles = (Array)settings.Get("profiles");
-        profiles.Add(ann);
-        return settings;
+        string text = "a: true\nb: yes\nc: ~\nd: 0x1F\ne: 3.0\nf: 2001-12-14\ng: 'it''s'\nh: |\n  line1\n  line2\n";
+        var record = YamlDeserializer.Deserialize(text).AsGodotDictionary();
+        ExpectEqual(record["a"].VariantType, Variant.Type.Bool, "only true and false are booleans");
+        ExpectEqual((string)record["b"], "yes", "yes is text");
+        ExpectEqual(record["c"].VariantType, Variant.Type.Nil, "~ is null");
+        ExpectEqual((long)record["d"], 31L, "a hex number is an int");
+        ExpectEqual(record["e"].VariantType, Variant.Type.Float, "a number with a point is a float");
+        ExpectEqual((string)record["f"], "2001-12-14", "a date is text");
+        ExpectEqual((string)record["g"], "it's", "a single-quoted text");
+        ExpectEqual((string)record["h"], "line1\nline2\n", "a block text keeps its line breaks");
     }
 
-    private void TestDataFile()
+    private void TestReader()
     {
-        var enemies = GD.Load<Yaml>(Enemies);
-        Expect(enemies != null, "Load() of a plain .yaml returns a Yaml");
-        Dictionary data = enemies.Data.AsGodotDictionary();
-        Expect(data.Keys.Select(key => (string)key).SequenceEqual(["enemies", "boss"]), "Data keeps the key order of the file");
-        ExpectEqual(enemies.GetValue("enemies/0/hp").VariantType, Variant.Type.Int, "hp: 12 is an int");
-        ExpectEqual(enemies.GetValue("enemies/0/speed").VariantType, Variant.Type.Float, "speed: 1.5 is a float");
-        ExpectEqual((bool)enemies.GetValue("enemies/1/flying"), true, "flying: true is a bool");
-        ExpectEqual((string)enemies.GetValue("enemies/0/drops").AsGodotArray()[0], "gel", "a flow sequence");
-        Expect(enemies.HasValue("boss"), "boss: null has a key");
-        ExpectEqual(enemies.GetValue("boss", 1).VariantType, Variant.Type.Nil, "boss: null is null");
-        ExpectEqual(ResourceLoader.GetResourceType(Enemies), "YAML", "GetResourceType() of a plain .yaml");
-    }
+        string path = Dir + "/stream.yaml";
+        Write(path, "- id: 1\n- id: 2\r\n- id: 3\n");
+        var reader = YamlReader.Open(path);
+        Expect(reader.IsOpen(), "YAMLReader.Open opens the file");
+        long sum = 0;
+        int count = 0;
+        while (!reader.IsEof())
+        {
+            var record = reader.ReadRecord().AsGodotDictionary();
+            sum += (long)record["id"];
+            count++;
+        }
+        ExpectEqual(count, 3, "the reader gives every record");
+        ExpectEqual(sum, 6L, "the records come in order");
+        Expect(reader.GetResult().IsOk(), "no error after the last record");
+        ExpectEqual(reader.ReadRecord().VariantType, Variant.Type.Nil, "ReadRecord returns null at the end");
+        reader.Close();
+        Expect(!reader.IsOpen(), "Close ends the reader");
 
-    private void TestPaths()
-    {
-        var yaml = new Yaml();
-        yaml.Parse("enemies:\n  - name: Slime\n\"a/b\": 2\n\"c~d\": 3\n");
-        ExpectEqual((string)yaml.GetValue("enemies/0/name"), "Slime", "GetValue() with a path of keys and indices");
-        ExpectEqual((string)yaml.GetValue("enemies/5/name", "none"), "none", "GetValue() returns the default");
-        ExpectEqual((int)yaml.GetValue("a~1b"), 2, "~1 is a / in a key");
-        ExpectEqual((int)yaml.GetValue("c~0d"), 3, "~0 is a ~ in a key");
-        Expect(yaml.HasValue("enemies/0"), "HasValue()");
-        Expect(!yaml.HasValue("enemies/1"), "HasValue() of a missing index");
-        yaml.SetValue("enemies/0/hp", 12);
-        ExpectEqual((int)yaml.GetValue("enemies/0/hp"), 12, "SetValue() adds a key");
-        yaml.SetValue("enemies/1", new Dictionary { ["name"] = "Ghost", ["hp"] = 20 });
-        ExpectEqual((string)yaml.GetValue("enemies/1/name"), "Ghost", "SetValue() with an index equal to the size appends");
-        yaml.EraseValue("a~1b");
-        Expect(!yaml.HasValue("a~1b"), "EraseValue()");
-    }
+        var again = YamlReader.Open(path);
+        ExpectEqual(again.ReadRecords(2).Count, 2, "ReadRecords reads up to count records");
+        again.Close();
 
-    private void TestParse()
-    {
-        var yaml = new Yaml();
-        ExpectEqual(yaml.Parse(HandWritten), Error.Ok, "Parse() of a hand-written document");
-        Dictionary data = yaml.Data.AsGodotDictionary();
-        ExpectEqual((string)data["title"], "YAML", "a plain scalar, the comment is dropped");
-        ExpectEqual((string)data["quoted"], "tab\tend", "a double-quoted scalar with an escape");
-        ExpectEqual((string)data["single"], "it's", "a single-quoted scalar");
-        ExpectEqual((int)data["hex"], 31, "a hex integer");
-        ExpectEqual(data["big"].VariantType, Variant.Type.Float, "1e3 is a float");
-        Expect(double.IsInfinity((double)data["up"]), ".inf");
-        ExpectEqual((string)data["yes"], "yes", "yes is a String (YAML 1.2)");
-        Expect(data.ContainsKey("none"), "~ has a key");
-        ExpectEqual(data["none"].VariantType, Variant.Type.Nil, "~ is null");
-        Array flow = data["list"].AsGodotArray()[1].AsGodotDictionary()["b"].AsGodotArray();
-        Expect(flow.Count == 2 && (bool)flow[0] && flow[1].VariantType == Variant.Type.Nil, "a block sequence with a flow mapping");
-        Array size = data["window"].AsGodotDictionary()["size"].AsGodotArray();
-        Expect(size.Select(value => (int)value).SequenceEqual([1280, 720]), "a nested mapping with a flow sequence");
-        ExpectEqual((string)data["text"], "line 1\nline 2\n", "a literal block scalar");
-        Expect(data.Keys.Select(key => (string)key).SequenceEqual(["title", "quoted", "single", "hex", "big", "up", "yes", "none", "list", "window", "text"]), "keys keep the file order");
-        Array parsed = Yaml.ParseString("- 1\n- 2\n").AsGodotArray();
-        Expect(parsed.Select(value => (int)value).SequenceEqual([1, 2]), "ParseString() of a sequence");
-    }
+        var missing = YamlReader.Open(Dir + "/missing.yaml");
+        Expect(!missing.IsOpen(), "a failed open leaves the reader closed");
+        ExpectEqual(missing.GetResult().GetError(), Error.FileNotFound, "the result holds the open error");
+        Expect(missing.IsEof(), "a failed reader is at its end");
 
-    private void TestParseErrors()
-    {
-        var yaml = new Yaml();
-        ExpectEqual(yaml.Parse("root:\n  a: 1\n b: 2\n"), Error.ParseError, "broken indentation fails");
-        ExpectEqual(yaml.GetErrorLine(), 3, "GetErrorLine()");
-        ExpectEqual(yaml.GetErrorColumn(), 2, "GetErrorColumn()");
-        Expect(yaml.GetErrorMessage().Contains("indentation"), "GetErrorMessage()");
-        ExpectEqual(yaml.Parse("a:\n\t- 1\n"), Error.ParseError, "a tab in the indentation fails");
-        ExpectEqual(yaml.GetErrorMessage(), "Tabs can't be used for indentation.", "error message of the tab");
-        ExpectEqual(yaml.Parse("list: [1, 2\nnext: 3\n"), Error.ParseError, "an unclosed flow sequence fails");
-        ExpectEqual(yaml.GetErrorLine(), 1, "error line where the flow sequence starts");
-        Expect(yaml.GetErrorMessage().Contains("not closed"), "error message of the unclosed flow sequence");
-        ExpectEqual(yaml.Parse("a: &x 1\nb: *x\n"), Error.ParseError, "anchors and aliases are rejected");
+        string anchors = Dir + "/anchors.yaml";
+        Write(anchors, "base: &b {hp: 10, speed: 2}\nunit:\n  <<: *b\n  hp: 20\ncopy: *b\n");
+        var anchorReader = YamlReader.Open(anchors);
+        var anchored = anchorReader.ReadRecord().AsGodotDictionary();
+        var unit = (Godot.Collections.Dictionary)anchored["unit"];
+        ExpectEqual((long)unit["hp"], 20L, "an own key wins over a merge key");
+        ExpectEqual((long)unit["speed"], 2L, "a merge key adds the anchored keys");
+        ExpectEqual((long)((Godot.Collections.Dictionary)anchored["copy"])["hp"], 10L, "an alias is a copy of the anchored value");
+        anchorReader.Close();
     }
 
     private void TestDocuments()
     {
-        ExpectEqual(new Yaml().GetDocumentCount(), 1, "a new Yaml has one document");
-        var yaml = new Yaml();
-        ExpectEqual(yaml.Parse("a: 1\n---\n- x\n...\n---\nb: 2\n"), Error.Ok, "Parse() of several documents");
-        ExpectEqual(yaml.GetDocumentCount(), 3, "GetDocumentCount()");
-        ExpectEqual((int)yaml.GetValue("a"), 1, "Data is the first document");
-        ExpectEqual((string)yaml.GetDocument(1).AsGodotArray()[0], "x", "GetDocument()");
-        yaml.AddDocument(new Dictionary { ["c"] = 3 });
-        ExpectEqual(yaml.GetDocumentCount(), 4, "AddDocument()");
-        yaml.RemoveDocument(1);
-        ExpectEqual(yaml.EncodeToText(), "a: 1\n---\nb: 2\n---\nc: 3\n", "documents are written with ---");
-        string path = Root + "documents.yaml";
-        ExpectEqual(yaml.Save(path), Error.Ok, "Save() of several documents");
-        var loaded = new Yaml();
-        ExpectEqual(loaded.Load(path), Error.Ok, "Load() of several documents");
-        ExpectEqual(loaded.GetDocumentCount(), 3, "the documents survive Save() and Load()");
-        yaml.RemoveDocument(0);
-        ExpectEqual((int)yaml.GetValue("b"), 2, "RemoveDocument(0) makes the next document Data");
-        Dictionary first = Yaml.ParseString("a: 1\n---\nb: 2\n").AsGodotDictionary();
-        Expect(first.Count == 1 && (int)first["a"] == 1, "ParseString() reads the first document only");
+        string path = Dir + "/documents.yaml";
+        Write(path, "- 1\n---\n- 2\n");
+        var reader = YamlReader.Open(path);
+        ExpectEqual(reader.ReadRecords(10).Count, 1, "only the first document is read");
+        ExpectEqual(reader.GetResult().GetWarnings().Count, 1, "the reader says that more documents follow");
+        reader.Close();
+        var all = YamlReader.Open(path);
+        ExpectEqual(all.ReadDocuments().Count, 2, "ReadDocuments gives every document");
+        Expect(all.IsEof(), "the reader is at its end afterwards");
+        all.Close();
+        var late = YamlReader.Open(path);
+        late.ReadRecord();
+        ExpectEqual(late.ReadDocuments().Count, 0, "ReadDocuments after a read gives nothing");
+        ExpectEqual(late.GetResult().GetError(), Error.Unavailable, "the result holds ERR_UNAVAILABLE");
+        late.Close();
     }
 
-    private void TestStringify()
+    private void TestRefused()
     {
-        var data = new Dictionary
+        var indent = YamlDeserializer.TryDeserialize("a:\n  b: 1\n c: 2\n");
+        Expect(!indent.IsOk(), "a wrong indent is refused");
+        ExpectEqual(indent.GetError(), Error.ParseError, "a wrong indent is a parse error");
+        ExpectEqual(indent.GetErrorLine(), 3, "the error names the line");
+        Expect(indent.GetErrorColumn() > 0, "the error names the column");
+        ExpectEqual(indent.GetValue().VariantType, Variant.Type.Nil, "an error result has no value");
+        ExpectEqual(YamlDeserializer.TryDeserialize("a: *nothing\n").GetError(), Error.ParseError, "an unknown alias is a parse error");
+        ExpectEqual(YamlDeserializer.TryDeserializeFromFile(Dir + "/none.yaml").GetError(), Error.FileNotFound, "a missing file is ERR_FILE_NOT_FOUND");
+    }
+
+    private void TestRoundTrip()
+    {
+        string path = Dir + "/items.yaml";
+        var items = Items();
+        ExpectEqual(YamlSerializer.SerializeToFile(path, items), Error.Ok, "SerializeToFile writes the array");
+        string text = Read(path);
+        Expect(!text.Contains("$type"), "no type marker is written");
+        Expect(text.StartsWith("- id: 1\n"), "records are written as a block sequence");
+        var back = TypedArray();
+        ExpectEqual(YamlDeserializer.DeserializeFromFileInto(path, back), Error.Ok, "DeserializeFromFileInto reads the typed array");
+        var list = back.AsGodotArray();
+        ExpectEqual(list.Count, 2, "both records come back");
+        var first = (GodotObject)list[0];
+        ExpectEqual((long)first.Get("id"), 1L, "the id");
+        ExpectEqual((long)first.Get("rarity"), 1L, "the enum");
+        Expect(((Color)first.Get("tint")).IsEqualApprox(new Color(1, 128f / 255f, 0)), "the color, stored as 8-bit hex");
+        ExpectEqual(((string[])first.Get("tags")).Length, 2, "the packed array");
+        ExpectEqual((long)((GodotObject)first.Get("child")).Get("id"), 10L, "the nested object");
+        var second = (GodotObject)list[1];
+        ExpectEqual((string)second.Get("label"), "bow", "the second record");
+        Expect(second.Get("child").Obj == null, "a null object stays null");
+
+        var tryText = YamlSerializer.TrySerialize(items);
+        Expect(tryText.IsOk(), "TrySerialize is ok");
+        ExpectEqual(tryText.GetValue().VariantType, Variant.Type.String, "TrySerialize returns the text");
+        Expect(YamlSerializer.TrySerializeToFile(path, items).IsOk(), "TrySerializeToFile is ok");
+        Expect(YamlDeserializer.TryDeserializeFromFileInto(path, TypedArray()).IsOk(), "TryDeserializeFromFileInto is ok");
+        var backThree = TypedArray();
+        Expect(YamlDeserializer.TryDeserializeInto(YamlSerializer.Serialize(items), backThree).IsOk(), "TryDeserializeInto is ok");
+        ExpectEqual(backThree.AsGodotArray().Count, 2, "the text form reads the typed array too");
+        ExpectEqual(YamlDeserializer.DeserializeFromFile(path).AsGodotArray().Count, 2, "without a type the plain values come back");
+        ExpectEqual(YamlDeserializer.TryDeserializeFromFile(path).GetValue().AsGodotArray().Count, 2, "TryDeserializeFromFile returns the plain values");
+        ExpectEqual(YamlSerializer.Serialize(new Godot.Collections.Array()), "[]\n", "an empty list is []");
+    }
+
+    private void TestOneObjectAndValues()
+    {
+        var item = Items()[0];
+        string text = YamlSerializer.Serialize(item);
+        Expect(!text.StartsWith("-"), "one object is one mapping");
+        var back = (GodotObject)YamlDeserializer.Deserialize(text, _itemScript);
+        ExpectEqual((long)back.Get("id"), 1L, "Deserialize builds the object from a script");
+        var into = Factory();
+        ExpectEqual(YamlDeserializer.DeserializeInto(text, into), Error.Ok, "DeserializeInto fills an object");
+        ExpectEqual((long)((GodotObject)into.Get("child")).Get("id"), 10L, "DeserializeInto reads the nested object");
+        var document = new Godot.Collections.Dictionary
         {
-            ["name"] = "Game",
-            ["window"] = new Dictionary { ["width"] = 1280, ["scale"] = 1.5 },
-            ["tags"] = new Array { "a", "b: c" },
-            ["players"] = new Array { new Dictionary { ["name"] = "Ann", ["level"] = 3 } },
-            ["nothing"] = default,
-            ["flag"] = "true",
+            ["list"] = new Godot.Collections.Array { new Godot.Collections.Array { 1, 2 }, new Godot.Collections.Array(), new Godot.Collections.Dictionary() },
+            ["text"] = "",
+            ["flag"] = true,
+            ["word"] = "yes",
+            ["number"] = "3",
         };
-        string text = Yaml.Stringify(data);
-        Expect(text.StartsWith("name: Game\nwindow:\n  width: 1280\n  scale: 1.5\ntags:\n  - a\n  - \"b: c\"\nplayers:\n  - name: Ann\n    level: 3\n"), "Stringify(): block style in key order");
-        Expect(text.Contains("\nnothing: null\nflag: \"true\"\n"), "Stringify(): null, and quotes for a String that looks like a bool");
-        ExpectEqual(Yaml.Stringify(Yaml.ParseString(text)), text, "Stringify() reads back");
-        var yaml = new Yaml { Indent = "" };
-        ExpectEqual(Yaml.Stringify(data["players"], null, yaml), "[{name: Ann, level: 3}]\n", "Stringify() with an empty Indent writes flow style");
+        var backDocument = YamlDeserializer.Deserialize(YamlSerializer.Serialize(document)).AsGodotDictionary();
+        ExpectEqual(backDocument.Count, 5, "every key round-trips");
+        ExpectEqual(((Godot.Collections.Array)backDocument["list"]).Count, 3, "the nested lists round-trip");
+        ExpectEqual((string)backDocument["word"], "yes", "a text like a word for true stays text");
+        ExpectEqual(backDocument["number"].VariantType, Variant.Type.String, "a text like a number stays text");
+        ExpectEqual((long)((Godot.Collections.Array)((Godot.Collections.Array)backDocument["list"])[0])[1], 2L, "an int stays an int");
     }
 
-    private void TestSerialize()
+    private void TestNamedEntry()
     {
-        Resource settings = MakeSettings();
-        var meta = new SerializerOptions { IncludeMetadata = true };
-        string text = Yaml.Serialize(settings, meta);
-        ExpectEqual(text, SettingsYaml, "Serialize() writes the text of the wiki guide");
-        ExpectEqual(text, ResourceTextSerializer.Serialize(settings, ResourceTextSerializer.Format.Yaml, meta), "Serialize() is ResourceTextSerializer.Serialize(Yaml)");
-        settings.Set("title", "Main \"menu\": first line\nsecond line");
-        string block = Yaml.Serialize(settings);
-        Expect(block.Contains("title: |-\n  Main \"menu\": first line\n  second line\n"), "a String with a line break is a | block");
-        settings.Set("title", "- Cleo");
-        string dash = Yaml.Serialize(settings);
-        Expect(dash.Contains("title: \"- Cleo\""), "a String that YAML would misread is quoted");
-        var options = new SerializerOptions { EnumsAsNames = false };
-        string numbers = Yaml.Serialize(settings, options);
-        Expect(numbers.Contains("quality: 2"), "EnumsAsNames = false writes numbers");
-        var wideYaml = new Yaml { Indent = "    " };
-        string wide = Yaml.Serialize(MakeSettings(), null, wideYaml);
-        Expect(wide.Contains("\n    music_volume: 0.5\n"), "indent sets the spaces of a nesting level");
+        string path = Dir + "/named.yaml";
+        Write(path, "# header\ntitle: Game # inline\n# the list\nitems:\n  - id: old\n# tail comment\nother:\n  a: 1\n");
+        var options = Named("items");
+        ExpectEqual(YamlSerializer.SerializeToFile(path, Items(), options), Error.Ok, "a named write succeeds");
+        string text = Read(path);
+        Expect(text.StartsWith("# header\ntitle: Game # inline\n# the list\nitems:\n"), "the entries and comments before are kept");
+        Expect(text.Contains("# tail comment\nother:\n  a: 1\n"), "the entry after is kept with its comment");
+        Expect(!text.Contains("old"), "the named entry is replaced");
+        var back = TypedArray();
+        ExpectEqual(YamlDeserializer.DeserializeFromFileInto(path, back, options), Error.Ok, "a named read takes that entry");
+        ExpectEqual(back.AsGodotArray().Count, 2, "both records of the entry");
+        ExpectEqual(YamlDeserializer.TryDeserializeFromFile(path, default(Variant), Named("nothing")).GetError(), Error.DoesNotExist, "a missing entry is ERR_DOES_NOT_EXIST");
+        var reader = YamlReader.Open(path, options);
+        ExpectEqual(reader.ReadRecords(10).Count, 2, "YAMLReader takes the named entry");
+        reader.Close();
+        string fresh = Dir + "/named_new.yaml";
+        YamlSerializer.SerializeToFile(fresh, Items(), options);
+        Expect(Read(fresh).StartsWith("items:\n  - id: 1\n"), "a new file puts the list under the entry");
     }
 
-    private void TestDeserialize()
+    private void TestWriter()
     {
-        Resource copy = Yaml.Deserialize(SettingsYaml);
-        ExpectEqual((int)copy.Get("quality"), High, "Deserialize(): enum by name");
-        ExpectEqual((Vector2I)copy.Get("resolution"), new Vector2I(1920, 1080), "Deserialize(): Vector2i");
-        ExpectEqual((double)copy.Get("audio").As<Resource>().Get("music_volume"), 0.5, "Deserialize(): nested resource");
-        var profiles = (Array)copy.Get("profiles");
-        ExpectEqual((int)profiles[0].As<Resource>().Get("level"), 12, "Deserialize(): a sequence of mappings");
-        Resource low = Yaml.Deserialize("title: Low\nquality: 0\n", "GameSettings");
-        ExpectEqual((int)low.Get("quality"), 0, "Deserialize() with a type hint, enum by number");
-        ExpectEqual((Vector2I)low.Get("resolution"), new Vector2I(1280, 720), "missing values keep the defaults");
-        var options = new SerializerOptions { SortKeys = true, IncludeMetadata = true };
-        string sorted = Yaml.Serialize(MakeSettings(), options);
-        Resource fromSorted = Yaml.Deserialize(sorted, "", options);
-        ExpectEqual((string)fromSorted.Get("title"), "Space Trader", "SortKeys reads back");
+        string path = Dir + "/writer.yaml";
+        var writer = YamlWriter.Open(path);
+        ExpectEqual(writer.WriteRecord(new Godot.Collections.Dictionary { ["id"] = "kills", ["value"] = 3 }), Error.Ok, "WriteRecord");
+        var more = new Godot.Collections.Array { new Godot.Collections.Dictionary { ["id"] = "no", ["tags"] = new Godot.Collections.Array { "a" } } };
+        ExpectEqual(writer.WriteRecords(more), Error.Ok, "WriteRecords");
+        ExpectEqual(writer.Close(), Error.Ok, "Close finishes the file");
+        ExpectEqual(Read(path), "- id: kills\n  value: 3\n- id: \"no\"\n  tags:\n    - a\n", "block style, and a text like a boolean is quoted");
+        Expect(!FileAccess.FileExists(path + ".tmp"), "the temp file is gone after Close");
+        var reader = YamlReader.Open(path);
+        var record = reader.ReadRecord().AsGodotDictionary();
+        ExpectEqual(record["value"].VariantType, Variant.Type.Int, "value reads back as int");
+        reader.Close();
+        Write(path, "a: [1\n");
+        var bad = YamlWriter.Open(path, Named("a"));
+        bad.WriteRecord(new Godot.Collections.Dictionary { ["id"] = 1 });
+        ExpectEqual(bad.Close(), Error.InvalidData, "a named write into invalid YAML is refused");
+        ExpectEqual(Read(path), "a: [1\n", "the old file stays untouched");
     }
 
-    private void TestFiles()
+    private void TestOptions()
     {
-        foreach (string extension in new[] { "yaml", "yml" })
+        var options = new YamlOptions();
+        ExpectEqual(options.IndentWidth, 2, "the default indent width is 2");
+        ExpectEqual(options.Quotes, YamlOptions.QuoteStyle.Double, "the default quote style is double");
+        ExpectEqual(options.Name, "", "the default name is empty");
+        Expect(options.Layout == null, "the default layout is null");
+        Expect(!options.BuildOnWorker, "BuildOnWorker is off");
+        Expect(options.Mapping != null, "Mapping is never null");
+        options.Mapping = null;
+        Expect(options.Mapping != null, "setting Mapping to null gives a fresh one");
+        ExpectEqual(YamlOptions.CreateFromProjectSettings().IndentWidth, 2, "CreateFromProjectSettings uses the project setting");
+        options.IndentWidth = 4;
+        options.Quotes = YamlOptions.QuoteStyle.Single;
+        var record = new Godot.Collections.Dictionary { ["a"] = "3", ["b"] = "line\nbreak", ["c"] = new Godot.Collections.Array { 1, 2 } };
+        string text = YamlSerializer.Serialize(record, options);
+        Expect(text.Contains("a: '3'\n"), "single quotes are applied");
+        Expect(text.Contains("b: \"line\\nbreak\"\n"), "a text with a line break stays double-quoted");
+        Expect(text.Contains("c:\n    - 1\n"), "the indent width is applied");
+
+        options.Name = "items";
+        options.BuildOnWorker = true;
+        options.Mapping.Set("name_case", 2);
+        string path = Dir + "/options.tres";
+        ExpectEqual(ResourceSaver.Save(options, path), Error.Ok, "YAMLOptions saves as .tres");
+        var loaded = GD.Load<YamlOptions>(path);
+        ExpectEqual(loaded.IndentWidth, 4, "indent_width is saved");
+        ExpectEqual(loaded.Quotes, YamlOptions.QuoteStyle.Single, "quotes is saved");
+        ExpectEqual(loaded.Name, "items", "name is saved");
+        Expect(loaded.BuildOnWorker, "BuildOnWorker is saved");
+        ExpectEqual((long)loaded.Mapping.Get("name_case"), 2L, "the mapping sub-resource is saved");
+    }
+
+    private void TestLayoutFiles()
+    {
+        var id = new DataLayoutColumn { Name = "id", ValueType = Variant.Type.String };
+        var grid = new DataLayoutColumn { Name = "grid_size", ValueType = Variant.Type.Vector2I };
+        var layout = new DataLayout { Columns = new Godot.Collections.Array<DataLayoutColumn> { id, grid } };
+        string path = Dir + "/stats.yaml";
+        ExpectEqual(YamlSerializer.GetLayoutPath(path), Dir + "/stats_data_layout.yaml", "the layout file sits next to the data");
+        ExpectEqual(YamlSerializer.GetLayoutPath(path, "objectives"), Dir + "/stats.objectives_data_layout.yaml", "one layout file per table");
+        ExpectEqual(YamlSerializer.SaveLayout(path, layout), Error.Ok, "SaveLayout writes the layout file");
+        string text = Read(YamlSerializer.GetLayoutPath(path));
+        Expect(text.Contains("type: vector2i"), "the column key stays type");
+        Expect(!text.Contains("value_type"), "value_type is not written");
+        var loaded = YamlDeserializer.LoadLayout(path);
+        ExpectEqual(loaded.Columns.Count, 2, "LoadLayout reads both columns");
+        ExpectEqual(loaded.Columns[1].ValueType, Variant.Type.Vector2I, "type: vector2i loads into ValueType");
+        ExpectEqual((string)loaded.Columns[1].Name, "grid_size", "the name");
+        Expect(YamlSerializer.TrySaveLayout(path, layout, "objectives").IsOk(), "TrySaveLayout is ok");
+        Expect(YamlDeserializer.TryLoadLayout(path, "objectives").IsOk(), "TryLoadLayout is ok");
+        ExpectEqual(YamlDeserializer.TryLoadLayout(Dir + "/none.yaml").GetError(), Error.FileNotFound, "a missing layout file is ERR_FILE_NOT_FOUND");
+    }
+
+    private async Task Wait(LoadRequest request)
+    {
+        int frames = 0;
+        await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+        while (request.GetState() == LoadRequest.State.Running && frames < MaxFrames)
         {
-            string path = Root + "settings." + extension;
-            ExpectEqual(ResourceSaver.Save(MakeSettings(), path), Error.Ok, $"ResourceSaver.Save() to .{extension}");
-            ExpectEqual(ResourceLoader.GetResourceType(path), "Resource", $".{extension}: GetResourceType() reads $type");
-            Resource loaded = ResourceLoader.Load(path, "", ResourceLoader.CacheMode.Ignore);
-            ExpectEqual((string)loaded.Get("title"), "Space Trader", $".{extension} with $type loads as its class");
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            frames++;
         }
-        string plainPath = Root + "plain.yml";
-        var plain = new Yaml();
-        plain.SetValue("name", "Short");
-        ExpectEqual(plain.Save(plainPath), Error.Ok, "Save() of a plain .yml");
-        var again = (Yaml)ResourceLoader.Load(plainPath, "", ResourceLoader.CacheMode.Ignore);
-        ExpectEqual((string)again.GetValue("name"), "Short", "a plain .yml loads as Yaml");
-        Expect(ClassDB.ClassExists("YAML"), "the yaml module is built");
+    }
+
+    private async Task TestRequest()
+    {
+        string path = Dir + "/request.yaml";
+        var writeRequest = YamlSerializer.RequestSerializeToFile(path, Items());
+        await Wait(writeRequest);
+        ExpectEqual(writeRequest.GetState(), LoadRequest.State.Finished, "RequestSerializeToFile finishes");
+        Expect(writeRequest.GetResult().IsOk(), "the write result is ok");
+        var back = TypedArray();
+        var request = YamlDeserializer.RequestDeserializeFromFileInto(path, back);
+        await Wait(request);
+        ExpectEqual(request.GetState(), LoadRequest.State.Finished, "RequestDeserializeFromFileInto finishes");
+        Expect(request.GetResult().IsOk(), "the read result is ok");
+        ExpectEqual(back.AsGodotArray().Count, 2, "the request filled the typed array");
+        var failed = YamlDeserializer.RequestDeserializeFromFileInto(Dir + "/gone.yaml", TypedArray());
+        await Wait(failed);
+        ExpectEqual(failed.GetState(), LoadRequest.State.Failed, "a missing file fails the request");
+        ExpectEqual(failed.GetResult().GetError(), Error.FileNotFound, "the result holds the error");
+    }
+
+    private static void Cleanup()
+    {
+        using var dir = DirAccess.Open(Dir);
+        foreach (string file in dir.GetFiles())
+        {
+            dir.Remove(file);
+        }
+        DirAccess.RemoveAbsolute(Dir);
     }
 }

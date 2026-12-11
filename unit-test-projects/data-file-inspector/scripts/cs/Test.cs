@@ -63,8 +63,6 @@ public partial class Test : FeatureTest
         ExpectEqual(enemies.Data.AsGodotDictionary().Count, 2, "JSON: Dictionary, 2 keys");
         var server = GD.Load<Toml>("res://resources/server.toml");
         ExpectEqual(server.Data.AsGodotDictionary().Count, 3, "TOML: Dictionary, 3 keys");
-        var yaml = GD.Load<Yaml>("res://resources/enemies.yaml");
-        ExpectEqual(yaml.Data.AsGodotDictionary().Count, 2, "YAML: Dictionary, 2 keys");
     }
 
     private void TestParseStatus()
@@ -92,8 +90,6 @@ public partial class Test : FeatureTest
 
     private void TestTreeTypes()
     {
-        var yaml = GD.Load<Yaml>("res://resources/enemies.yaml");
-        ExpectEqual(yaml.GetValue("enemies/0/hp").VariantType, Variant.Type.Int, "YAML: hp is an int");
         var settings = GD.Load<Ini>("res://resources/settings.ini");
         ExpectEqual(settings.GetValue("video", "width").VariantType, Variant.Type.Int, "INI: width is an int");
         ExpectEqual(settings.GetValue("video", "vsync").VariantType, Variant.Type.Bool, "INI: vsync is a bool");
@@ -107,7 +103,7 @@ public partial class Test : FeatureTest
 
     private void TestStoredProperties()
     {
-        foreach (string formatClass in new[] { "CSV", "JSON", "YAML", "TOML", "INI", "XML" })
+        foreach (string formatClass in new[] { "CSV", "JSON", "TOML", "INI", "XML" })
         {
             GodotObject instance = ClassDB.Instantiate(formatClass).AsGodotObject();
             Expect(Stored(instance).Contains("data"), $"{formatClass}.data is stored and in the editor (Raw Properties)");
@@ -124,7 +120,6 @@ public partial class Test : FeatureTest
 
     private const string IniText = "version=2\n\n[player]\nname=\"knight\"\nhp=100\n\n[audio]\nvolume=0.8\n";
     private const string XmlText = "<units version=\"1\"><unit id=\"knight\" hp=\"100\"/><unit id=\"archer\" hp=\"80\"/></units>\n";
-    private const string YamlText = "name: knight\n---\nname: archer\n---\n- 1\n- 2\n";
     private const string TomlText = "title = \"Game\"\n\n[server]\nport = 8080\n\n[[unit]]\nname = \"knight\"\n\n[[unit]]\nname = \"archer\"\n";
     private const string CsvText = "name,hp\nknight,100\narcher,80\n";
 
@@ -132,7 +127,6 @@ public partial class Test : FeatureTest
     {
         TestIni();
         TestXml();
-        TestYaml();
         TestToml();
         TestCsv();
         TestTextDocument();
@@ -160,16 +154,6 @@ public partial class Test : FeatureTest
         Expect(children.Count == 2, "XML: 2 child nodes");
         GDict archer = children[1].AsGodotDictionary();
         Expect(archer["attributes"].AsGodotDictionary()["id"].AsString() == "archer", "XML: attribute id of the second unit");
-    }
-
-    private void TestYaml()
-    {
-        var yaml = new Yaml();
-        ExpectEqual(yaml.Parse(YamlText), Error.Ok, "YAML parses");
-        Expect(yaml.GetDocumentCount() == 3, "YAML: 3 documents");
-        Expect(yaml.Data.AsGodotDictionary()["name"].AsString() == "knight", "YAML: data is the first document");
-        Expect(yaml.GetDocument(1).AsGodotDictionary()["name"].AsString() == "archer", "YAML: second document");
-        Expect(yaml.GetDocument(2).AsGodotArray().Count == 2, "YAML: third document has 2 items");
     }
 
     private void TestToml()
@@ -202,7 +186,6 @@ public partial class Test : FeatureTest
             ("INI", IniText),
             ("XML", XmlText),
             ("TOML", TomlText),
-            ("YAML", YamlText),
         };
         foreach (var (cls, text) in texts)
         {
@@ -223,7 +206,6 @@ public partial class Test : FeatureTest
             ("INI", "[broken\n"),
             ("XML", "<a>"),
             ("TOML", "[a\n"),
-            ("YAML", "a: [1,\n"),
         };
         foreach (var (cls, text) in broken)
         {
