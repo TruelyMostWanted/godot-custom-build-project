@@ -8,8 +8,8 @@ Every wiki guide of the engine has a folder here with two parts, each in **GDScr
 
 | Meta | Value |
 |---|---|
-| **Engine** | custom build of `truely-godot-engine` (Godot 4.8 beta, .NET / Mono) |
-| **C# SDK** | `Godot.NET.Sdk/4.8.0-beta`, built locally from the engine and served from a local NuGet folder |
+| **Engine** | custom build of `truely-godot-engine` (Godot 4.8 stable, .NET / Mono) |
+| **C# SDK** | `Godot.NET.Sdk/4.8.0`, built locally from the engine and served from a local NuGet folder |
 | **.NET** | `net11.0` |
 | **Feature docs** | [Wiki of the engine](https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki) |
 | **Workflow** | [`truely/FEATURE-WORKFLOW.md`](https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/blob/truely-godot-engine/truely/FEATURE-WORKFLOW.md) in the engine repository |
@@ -49,7 +49,7 @@ whose `Sdk` version or `TargetFramework` differs from its own: keep both in the 
    (see `truely/FEATURE-WORKFLOW.md`, section 3). The local folder is `../nuget-local` next to this repository
    (`P:/Projects/GitHub/nuget-local`).
    For a release instead of a local build, `tools/use-engine.ps1 -Godot <editor exe>` copies the packages of the
-   release (`GodotSharp/Tools/nupkgs`) to the local folder and sets the SDK version in every csproj (e.g. `4.8.0-beta.5`).
+   release (`GodotSharp/Tools/nupkgs`) to the local folder and sets the SDK version in every csproj (e.g. `4.8.0`).
 2. Run all unit tests and guide examples:
    ```powershell
    ./tools/run-checks.ps1 -Godot P:/Projects/GitHub/truelymostwanted-godot-engine/bin/godot.windows.editor.x86_64.mono.console.exe -All -Guides -Jobs 4

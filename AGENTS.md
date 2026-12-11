@@ -18,8 +18,8 @@ Der vollständige Ablauf steht in der Engine unter `truely/FEATURE-WORKFLOW.md`.
 | `tools/shared/checks/` | gemeinsame Basis der Tests (`FeatureTest` in GDScript und C#), kopiert nach `unit-test-projects/<guide>/addons/truely_checks/` (`tools/sync-shared.ps1`) |
 | `tools/templates/` | Vorlagen `unit-test/` und `guide/` für `tools/new-feature.ps1` |
 
-- **Engine:** eigener Build von `truely-godot-engine` (Godot 4.8 beta, Mono), C#-SDK `Godot.NET.Sdk/<version der engine>` aus dem lokalen NuGet-Ordner `../nuget-local`
-  (`4.8.0-beta` aus lokalen Builds, `4.8.0-beta.5` aus Releases). `tools/use-engine.ps1 -Godot <exe>` kopiert die Pakete einer Engine dorthin und setzt die Version in jedem csproj; `run-checks.ps1` ruft es selbst auf.
+- **Engine:** eigener Build von `truely-godot-engine` (Godot 4.8 stable, Mono), C#-SDK `Godot.NET.Sdk/<version der engine>` aus dem lokalen NuGet-Ordner `../nuget-local`
+  (`4.8.0` bei stable, `4.8.0-rc.N` bei Vorabversionen). `tools/use-engine.ps1 -Godot <exe>` kopiert die Pakete einer Engine dorthin und setzt die Version in jedem csproj; `run-checks.ps1` ruft es selbst auf.
 - **C#:** .NET 11 (`net11.0`), Namespace-Root `TruelyInteractive`. Der Namespace eines Guide-Ordners ist sein Name in PascalCase:
   `audio-bus-settings` → `TruelyInteractive.AudioBusSettings`, Klassen `Example` und `Test`.
 - **Bauen:** `tools/run-checks.ps1` baut jedes Projekt, das es ausführt; das Ergebnis hat 0 Fehler und 0 Warnungen.
