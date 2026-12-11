@@ -1,226 +1,245 @@
 extends FeatureTest
-## Full API test of XML: every method of XML, XMLElement and XMLWriter, and the XML text of a resource.
-## Same tests as scripts/cs/Test.cs.
+## Full API test of the XML module: XMLOptions, XMLReader, XMLWriter, XMLSerializer, XMLDeserializer. Same tests as scripts/cs/Test.cs.
 
-const ROOT := "user://xml/gd/"
-const LEVEL := "res://resources/level.xml"
-const BOOK := "<?xml version=\"1.0\"?>\n<!-- comment -->\n<book id=\"7\" lang=\"en\">\n\t<title>Fish &amp; Chips</title>\n\t<p>Hello <b>big</b> world</p>\n\t<code><![CDATA[a < b]]></code>\n\t<empty/>\n</book>\n"
-const ITEMS := "<items version=\"2\"><item id=\"a\">Sword</item><group><item id=\"b\">Shield</item></group></items>"
-const WRITTEN := "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<!-- levels -->\n<level name=\"A &amp; &quot;B&quot;\">\n  <music>forest.ogg</music>\n  <note>x &lt; y<![CDATA[a < b]]></note>\n  <empty/>\n</level>\n"
+const PATH := "user://xml_checks.xml"
+const LAYOUT_PATH := "user://xml_checks_data_layout.xml"
+const DECLARATION := "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
 
 
 func _run_tests() -> void:
-	DirAccess.make_dir_recursive_absolute(ROOT)
-	_test_data_file()
-	_test_parse()
-	_test_parse_errors()
-	_test_find()
-	_test_element()
-	_test_create()
-	_test_stringify()
-	_test_serialize()
-	_test_writer()
-	_test_writer_errors()
+	_test_format_rules()
+	_test_typed_round_trip()
+	_test_nested_and_lists()
+	_test_one_object_alone()
+	_test_enums_colors_empty_values()
+	_test_name_and_options()
+	_test_foreign_files()
+	_test_errors()
+	_test_files_and_layout()
+	_test_reader_writer()
+	await _test_requests()
+	_cleanup()
 
 
-func _test_data_file() -> void:
-	var level := load(LEVEL) as XML
-	expect(level != null, "load() of a plain .xml returns an XML")
-	expect_equal(ResourceLoader.get_resource_type(LEVEL), "XML", "get_resource_type() of a plain .xml")
-	var data: Dictionary = level.data
-	expect_equal(data.keys(), ["name", "attributes", "children", "text"], "data is the root element: name, attributes, children, text")
-	expect_equal(data["attributes"], { "name": "Forest", "time": "120" }, "attribute values are Strings")
-	expect_equal(data["children"].size(), 3, "the comment and the indentation are not part of data")
+func _make_item(id: int) -> XmlItem:
+	var item := XmlItem.new()
+	item.id = id
+	item.rarity = XmlItem.Rarity.RARE
+	item.tags = PackedStringArray(["melee", "metal"])
+	return item
 
 
-func _test_parse() -> void:
-	var xml := XML.new()
-	expect_equal(xml.parse(BOOK), OK, "parse() of a document")
-	var children: Array = xml.data["children"]
-	expect_equal(children.size(), 4, "indentation between elements is dropped")
-	expect_equal(children[0]["text"], "Fish & Chips", "entities are decoded")
-	var mixed: Array = children[1]["children"]
-	expect_equal(mixed[0], "Hello ", "mixed content: text first")
-	expect_equal(mixed[1]["name"], "b", "mixed content: the element in the middle")
-	expect_equal(mixed[2], " world", "mixed content: text last")
-	expect_equal(children[2]["text"], "a < b", "CDATA becomes text")
-	expect_equal(children[3]["children"], [], "an empty element has no children")
-	expect_equal(children[3]["attributes"], {}, "an empty element has no attributes")
-	var data: Dictionary = XML.parse_string("<a x=\"1\"/>")
-	expect_equal(data, { "name": "a", "attributes": { "x": "1" }, "children": [], "text": "" }, "parse_string() returns the root element")
+func _item_type() -> Array[XmlItem]:
+	var proto: Array[XmlItem] = []
+	return proto
 
 
-func _test_parse_errors() -> void:
-	var xml := XML.new()
-	expect_equal(xml.parse("<a>\n<b>\n</a>"), ERR_PARSE_ERROR, "a wrong end tag fails")
-	expect_equal(xml.get_error_line(), 3, "error line of the wrong end tag")
-	expect(xml.get_error_message().contains("</a>"), "the error message names the end tag")
-	expect_equal(xml.parse("<a>\n<b/>"), ERR_PARSE_ERROR, "an unclosed element fails")
-	expect_equal(xml.get_error_line(), 1, "error line of the unclosed element")
-	expect_equal(xml.parse("<a/>\n<b/>"), ERR_PARSE_ERROR, "a second root fails")
-	expect_equal(xml.get_error_line(), 2, "error line of the second root")
-	expect_equal(xml.data, {}, "data is empty after an error")
-	expect_equal(xml.parse("<a/>\r\n"), OK, "a trailing line break is no second root")
-
-
-func _test_find() -> void:
-	var xml := XML.new()
-	xml.parse(ITEMS)
-	var root: XMLElement = xml.get_root()
-	expect_equal(root.name, "items", "get_root()")
-	expect_equal(root.get_attribute("version"), "2", "get_attribute()")
-	expect_equal(root.get_attribute("missing", "none"), "none", "get_attribute() returns the default")
-	expect_equal(root.get_children().size(), 2, "get_children()")
-	var shield: XMLElement = xml.find_first("group/item")
-	expect_equal(shield.text, "Shield", "find_first() with a path")
-	expect(xml.find_first("missing") == null, "find_first() of a missing path is null")
-	expect_equal(xml.find_all("item").size(), 1, "find_all() finds direct children of the root")
-	var group: XMLElement = root.find_first("group")
-	expect_equal(group.find_all("item").size(), 1, "XMLElement.find_all()")
-	expect_equal(root.get_children_by_name("group").size(), 1, "get_children_by_name()")
-
-
-func _test_element() -> void:
-	var xml := XML.new()
-	xml.parse(ITEMS)
-	var root: XMLElement = xml.get_root()
-	var sword: XMLElement = root.find_first("item")
-	sword.set_attribute("id", "c")
-	expect(xml.encode_to_text().contains("<item id=\"c\">Sword</item>"), "set_attribute() writes through to the XML resource")
-	expect(sword.has_attribute("id"), "has_attribute()")
-	sword.remove_attribute("id")
-	expect(not sword.has_attribute("id"), "remove_attribute()")
-	expect_equal(root.get_attributes(), { "version": "2" }, "get_attributes()")
-	sword.text = "Axe"
-	sword.name = "weapon"
-	expect(xml.encode_to_text().contains("<weapon>Axe</weapon>"), "name and text write through")
-	var bow := XMLElement.new()
-	bow.name = "item"
-	bow.text = "Bow"
-	root.add_child(bow)
-	expect_equal(root.get_children().size(), 3, "add_child()")
-	root.remove_child(sword)
-	expect_equal(root.get_children().size(), 2, "remove_child()")
-	expect(not xml.encode_to_text().contains("weapon"), "remove_child() writes through")
-
-
-func _test_create() -> void:
-	var created := XML.new()
-	var root: XMLElement = created.create_root("level")
-	root.set_attribute("name", "Custom")
-	var spawn := XMLElement.new()
-	spawn.name = "spawn"
-	spawn.set_attribute("enemy", "slime")
-	root.add_child(spawn)
-	var path := ROOT + "custom_level.xml"
-	expect_equal(created.save(path), OK, "save() of a created document")
-	expect_equal(FileAccess.get_file_as_string(path), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<level name=\"Custom\">\n  <spawn enemy=\"slime\"/>\n</level>\n", "the text of the wiki guide")
-
-
-func _test_stringify() -> void:
-	var data: Dictionary = XML.parse_string(BOOK)
-	var written: String = XML.stringify(data)
-	expect(written.begins_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"), "stringify() writes the declaration")
-	expect_equal(XML.parse_string(written), data, "stringify() reads back")
-	var compact_xml := XML.new()
-	compact_xml.indent = ""
-	expect_equal(XML.parse_string(XML.stringify(data, null, compact_xml)), data, "stringify() without indent reads back")
-	var bare_xml := XML.new()
-	bare_xml.declaration = false
-	var without: String = XML.stringify(data, null, bare_xml)
-	expect(without.begins_with("<book"), "XML declaration = false leaves out the first line")
-	expect(without.contains("<p>Hello <b>big</b> world</p>"), "mixed content stays on one line")
-
-
-func _with_metadata() -> SerializerOptions:
-	var options := SerializerOptions.new()
-	options.include_metadata = true
+func _named(name: String) -> XMLOptions:
+	var options := XMLOptions.new()
+	options.name = name
 	return options
 
 
-func _test_serialize() -> void:
-	var sword := Item.new()
-	sword.name = "Sword"
-	sword.code = "007"
-	var text: String = XML.serialize(sword, _with_metadata())
-	expect_equal(text, ResourceTextSerializer.serialize(sword, ResourceTextSerializer.FORMAT_XML, _with_metadata()), "serialize() is ResourceTextSerializer.serialize(FORMAT_XML)")
-	expect(text.contains("<resource type=\"Item\" format_version=\"1\">"), "the root element carries the type")
-	expect(text.contains("<code kind=\"string\">007</code>"), "kind=\"string\" for a String that would read back as a number")
-	var copy := XML.deserialize(text) as Item
-	expect_equal(copy.code, "007", "deserialize() restores the resource")
-
-	var inventory := Inventory.new()
-	inventory.scores = { "my key": 20 }
-	inventory.items = [sword]
-	var nested: String = XML.serialize(inventory)
-	expect(nested.contains("<entry key=\"my key\">20</entry>"), "a key that is no valid tag becomes <entry key=...>")
-	expect(nested.contains("<spare kind=\"null\"/>"), "null is kind=\"null\"")
-	expect(nested.contains("<items kind=\"array\">\n    <item>"), "an array is kind=\"array\" with one <item> per element")
-
-	var one_line_xml := XML.new()
-	one_line_xml.indent = ""
-	var options := SerializerOptions.new()
-	options.enums_as_names = false
-	var one_line: String = XML.serialize(sword, options, one_line_xml)
-	expect(not one_line.contains("\n"), "indent = \"\" writes one line")
-	expect(one_line.contains("<rarity>0</rarity>"), "enums_as_names = false writes numbers")
-	var bare_xml_format := XML.new()
-	bare_xml_format.declaration = false
-	options = SerializerOptions.new()
-	options.include_metadata = false
-	var bare: String = XML.serialize(sword, options, bare_xml_format)
-	expect(bare.begins_with("<resource>"), "no declaration, no type and no format_version")
-	var hinted := XML.deserialize(bare, &"Item") as Item
-	expect_equal(hinted.code, "007", "deserialize() with a type hint")
-
-	var path := ROOT + "sword.xml"
-	expect_equal(ResourceSaver.save(sword, path), OK, "ResourceSaver.save() to .xml")
-	expect_equal(ResourceLoader.get_resource_type(path), "Resource", "get_resource_type() reads the type (native base of Item)")
-	var loaded := ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as Item
-	expect_equal(loaded.code, "007", "an .xml with a type loads as its class")
+func _test_format_rules() -> void:
+	var records: Array = [{"id": "first_blood", "tags": ["melee", "metal"], "reward": {"gold": 50}}, {"id": "survivor"}]
+	var text := XMLSerializer.serialize(records)
+	expect_equal(text, DECLARATION + "<records>\n\t<record id=\"first_blood\" tags=\"melee,metal\">\n\t\t<reward gold=\"50\"/>\n\t</record>\n\t<record id=\"survivor\"/>\n</records>\n", "values are attributes, a nested object is a child element")
+	expect(not text.contains("$type"), "no type marker is written")
+	var back: Array = XMLDeserializer.deserialize(text, null)
+	expect_equal(back.size(), 2, "the file reads as two records")
+	expect_equal(back[0].tags, "melee,metal", "without a type every value is text")
+	expect_equal(back[0].reward.gold, "50", "a nested object reads as a dictionary")
+	var alone := XMLSerializer.serialize({"name": "Ada", "position": {"x": 4, "y": 2}})
+	expect_equal(alone, DECLARATION + "<records name=\"Ada\">\n\t<position x=\"4\" y=\"2\"/>\n</records>\n", "one record alone is the top element with its attributes")
+	var escaped := XMLSerializer.serialize([{"a": "x & <y>\n\"q\"", "b": ["a,b", "c"]}])
+	expect(escaped.contains("a=\"x &amp; &lt;y>&#10;&quot;q&quot;\""), "an attribute escapes & < quotes and line breaks")
+	expect(escaped.contains("b=\"&quot;a,b&quot;,c\""), "a list of simple values is one text, an element with a comma is quoted")
+	var both: Array = XMLDeserializer.deserialize("<items><record><id>a</id></record><record id=\"b\"/></items>", null)
+	expect_equal(both[0].id, "a", "a child element with only text reads as a value")
+	expect_equal(both[1].id, "b", "an attribute reads as a value")
+	var compact := XMLOptions.new()
+	compact.indent = ""
+	expect_equal(XMLSerializer.serialize([{"id": "a"}], compact), DECLARATION + "<records><record id=\"a\"/></records>\n", "an empty indent writes one line")
+	expect_equal(XMLSerializer.serialize([]), DECLARATION + "<records/>\n", "an empty list is an empty top element")
 
 
-func _test_writer() -> void:
-	var writer := XMLWriter.new()
-	expect_equal(writer.indent, "  ", "indent defaults to two spaces")
-	expect_equal(writer.write_declaration(), OK, "write_declaration()")
-	expect_equal(writer.write_comment(" levels "), OK, "write_comment()")
-	expect_equal(writer.begin_element("level"), OK, "begin_element()")
-	expect_equal(writer.get_depth(), 1, "get_depth() after begin_element()")
-	expect_equal(writer.add_attribute("name", "A & \"B\""), OK, "add_attribute()")
-	expect_equal(writer.write_element("music", "forest.ogg"), OK, "write_element() with text")
-	writer.begin_element("note")
-	expect_equal(writer.write_text("x < y"), OK, "write_text()")
-	expect_equal(writer.write_cdata("a < b"), OK, "write_cdata()")
-	expect_equal(writer.end_element(), OK, "end_element()")
-	expect_equal(writer.write_element("empty"), OK, "write_element() without text")
-	expect_equal(writer.end_all(), OK, "end_all()")
-	expect_equal(writer.get_depth(), 0, "get_depth() after end_all()")
-	expect_equal(writer.get_output(), WRITTEN, "get_output()")
-	expect_equal(writer.get_output_buffer(), WRITTEN.to_utf8_buffer(), "get_output_buffer() is the UTF-8 output")
-	var path := ROOT + "written.xml"
-	expect_equal(writer.save(path), OK, "save()")
-	expect_equal(FileAccess.get_file_as_string(path), WRITTEN, "save() writes the output")
-	writer.clear()
-	expect_equal(writer.get_output(), "", "clear()")
-	writer.indent = ""
-	writer.begin_element("a")
-	writer.write_element("b", "1")
-	writer.end_all()
-	expect_equal(writer.get_output(), "<a><b>1</b></a>", "indent = \"\" writes one line")
-	expect(XMLWriter.is_valid_name("ok_1"), "is_valid_name() of a valid name")
-	expect(not XMLWriter.is_valid_name("1bad"), "is_valid_name() of a name that starts with a digit")
-	expect_equal(XMLWriter.escape_text("a<b&c>\"'"), "a&lt;b&amp;c&gt;\"'", "escape_text()")
-	expect_equal(XMLWriter.escape_attribute("a<b&c>\"'\n"), "a&lt;b&amp;c&gt;&quot;&apos;&#10;", "escape_attribute()")
+func _test_typed_round_trip() -> void:
+	var items: Array[XmlItem] = [_make_item(1), _make_item(2)]
+	var text := XMLSerializer.serialize(items)
+	expect(text.contains("<record id=\"1\"") and text.contains("<record id=\"2\""), "typed objects are record elements")
+	expect(not text.contains("$type") and not text.contains("$script") and not text.contains("XmlItem"), "no type marker and no class name")
+	var back: Array = XMLDeserializer.deserialize(text, _item_type())
+	expect_equal(back.size(), 2, "the typed array reads back")
+	expect_equal(back[1].id, 2, "an int variable reads from text")
+	expect_equal(back[1].label, "torch", "a String variable reads back")
+	expect_equal(back[1].grid_size, Vector2i(2, 3), "a value with parts reads back from a child element")
+	expect_equal(back[1].tags, PackedStringArray(["melee", "metal"]), "a list of simple values reads back from one text")
+	var target: Array[XmlItem] = []
+	expect_equal(XMLDeserializer.deserialize_into(text, target), OK, "deserialize_into fills a typed array")
+	expect_equal(target.size(), 2, "the target holds both records")
+	var numbers: Array[int] = [3, 5]
+	var numbers_text := XMLSerializer.serialize(numbers)
+	expect_equal(numbers_text, DECLARATION + "<records>\n\t<record value=\"3\"/>\n\t<record value=\"5\"/>\n</records>\n", "a simple value is the attribute value")
+	var proto: Array[int] = []
+	expect_equal(XMLDeserializer.deserialize(numbers_text, proto), numbers, "a typed array of simple values reads back")
+	var prices: Dictionary[String, int] = {"sword": 12, "shield": 3}
+	var prices_text := XMLSerializer.serialize(prices)
+	expect_equal(prices_text, DECLARATION + "<records>\n\t<record key=\"sword\" value=\"12\"/>\n\t<record key=\"shield\" value=\"3\"/>\n</records>\n", "a dictionary is entries with the attribute key")
+	var prices_proto: Dictionary[String, int] = {}
+	expect_equal(XMLDeserializer.deserialize(prices_text, prices_proto), prices, "a typed dictionary reads back")
 
 
-func _test_writer_errors() -> void:
-	var writer := XMLWriter.new()
-	expect_equal(writer.end_element(), ERR_DOES_NOT_EXIST, "end_element() without an open element")
-	expect_equal(writer.begin_element("1bad"), ERR_INVALID_PARAMETER, "begin_element() of an invalid name")
-	writer.begin_element("a")
-	writer.write_text("text")
-	expect_equal(writer.add_attribute("x", "1"), ERR_UNCONFIGURED, "add_attribute() after content")
-	expect_equal(writer.write_comment("a -- b"), ERR_INVALID_PARAMETER, "write_comment() with \"--\"")
-	expect_equal(writer.write_cdata("x ]]> y"), OK, "write_cdata() splits \"]]>\"")
-	expect(writer.get_output().ends_with("<![CDATA[x ]]]]><![CDATA[> y]]>"), "the split CDATA sections")
+func _test_nested_and_lists() -> void:
+	var quest := XmlQuest.new()
+	quest.id = "first_blood"
+	quest.reward = XmlReward.new()
+	quest.reward.gold = 50
+	for i in 2:
+		var objective := XmlObjective.new()
+		objective.text = "kill %d" % i
+		objective.count = i + 1
+		quest.objectives.append(objective)
+	var quests: Array[XmlQuest] = [quest]
+	var text := XMLSerializer.serialize(quests)
+	expect(text.contains("<reward gold=\"50\""), "a nested object is a child element")
+	expect(text.contains("<objectives>") and text.contains("<record text=\"kill 1\" count=\"2\"/>"), "a list inside an object is record elements below the variable")
+	var proto: Array[XmlQuest] = []
+	var back: Array = XMLDeserializer.deserialize(text, proto)
+	expect_equal(back.size(), 1, "the quest reads back")
+	expect_equal(back[0].reward.gold, 50, "the nested object reads back")
+	expect_equal(back[0].objectives.size(), 2, "the list reads back")
+	expect_equal(back[0].objectives[1].count, 2, "an element of the list reads back")
+
+
+func _test_one_object_alone() -> void:
+	var text := XMLSerializer.serialize(_make_item(5))
+	expect(text.contains("<records id=\"5\""), "one object alone is the top element with its attributes")
+	expect(text.contains("<grid_size x=\"2\" y=\"3\"/>"), "its value with parts is a child element")
+	var item: XmlItem = XMLDeserializer.deserialize(text, XmlItem)
+	expect_equal(item.id, 5, "one object alone reads back")
+	var target := XmlItem.new()
+	expect_equal(XMLDeserializer.deserialize_into(text, target), OK, "deserialize_into fills an object")
+	expect_equal(target.id, 5, "the object is filled")
+
+
+func _test_enums_colors_empty_values() -> void:
+	var text := XMLSerializer.serialize(_make_item(1))
+	expect(text.contains("rarity=\"rare\""), "an enum is written by name")
+	expect(text.contains("tint=\"#ff8000ff\""), "a color is written as #rrggbbaa")
+	var item: XmlItem = XMLDeserializer.deserialize(text, XmlItem)
+	expect_equal(item.rarity, XmlItem.Rarity.RARE, "the enum name reads back")
+	expect(item.tint.is_equal_approx(Color(1, 128.0 / 255.0, 0)), "the color reads back")
+	var empty: XmlItem = XMLDeserializer.deserialize("<records id=\"3\" label=\"\" tags=\"\"/>", XmlItem)
+	expect_equal(empty.id, 3, "a value beside empty values reads")
+	expect_equal(empty.label, "", "an empty text reads as an empty String")
+	expect_equal(empty.tags.size(), 0, "an empty list reads as an empty list")
+	var clash: XmlItem = XMLDeserializer.deserialize("<records value=\"9\"/>", XmlItem)
+	expect_equal(clash.value, 9, "a variable called value is a normal attribute")
+
+
+func _test_name_and_options() -> void:
+	var options := _named("items")
+	var stats: Array = [{"id": "kills", "value": 3}, {"id": "deaths", "value": 1}]
+	var text := XMLSerializer.serialize(stats, options)
+	expect_equal(text, DECLARATION + "<items>\n\t<record id=\"kills\" value=\"3\"/>\n\t<record id=\"deaths\" value=\"1\"/>\n</items>\n", "a name gives the top element")
+	var back: Array = XMLDeserializer.deserialize(text, null, options)
+	expect_equal(back.size(), 2, "a read with a name takes exactly that element")
+	expect_equal(back[0].value, "3", "the value reads as text without a type")
+	var entries := XMLOptions.new()
+	entries.record_name = "stat"
+	expect(XMLSerializer.serialize(stats, entries).contains("<stat id=\"kills\" value=\"3\"/>"), "record_name names the entries")
+	expect_equal(XMLDeserializer.deserialize(XMLSerializer.serialize(stats, entries), null).size(), 2, "a read ignores the names of the entries")
+	expect_equal(XMLOptions.create_from_project_settings().indent, "\t", "the project setting data_files/xml/indent defaults to a tab")
+	expect_equal(XMLOptions.new().record_name, "record", "the entries are record elements by default")
+	expect(XMLOptions.new().mapping != null, "mapping is never null")
+
+
+func _test_foreign_files() -> void:
+	var text := "<?xml version=\"1.0\"?>\n<!DOCTYPE root [<!ENTITY e \"x\">]>\n<!-- c -->\n<root xmlns:a=\"urn:a\">\n<a:item id=\"1\">hello<![CDATA[ <b> ]]></a:item>\n<a:item id=\"2\"/>\n</root>"
+	var result := XMLDeserializer.try_deserialize(text, null)
+	expect(result.is_ok(), "a foreign file reads")
+	expect_equal(result.get_warnings().size(), 1, "a DOCTYPE is skipped with a warning")
+	var root: Dictionary = result.get_value()
+	expect_equal(root["xmlns:a"], "urn:a", "a top element with an attribute is one record")
+	expect_equal(root["a:item"].size(), 2, "a name used twice is a list, a namespace prefix stays in the name")
+	expect_equal(root["a:item"][0]["text"], "hello <b>", "text and CDATA are read as the value text")
+	expect_equal(XMLDeserializer.deserialize("<l><record>a&amp;b&#65;</record></l>", null)[0], "a&bA", "entities and character numbers are decoded")
+
+
+func _test_errors() -> void:
+	var missing := XMLDeserializer.try_deserialize(XMLSerializer.serialize([{"id": "a"}], _named("items")), null, _named("quests"))
+	expect_equal(missing.get_error(), ERR_DOES_NOT_EXIST, "a name that is not the top element fails with ERR_DOES_NOT_EXIST")
+	var mismatch := XMLDeserializer.try_deserialize("<a>\n<b>\n</a>", null)
+	expect_equal(mismatch.get_error(), ERR_PARSE_ERROR, "a wrong end tag fails with ERR_PARSE_ERROR")
+	expect_equal(mismatch.get_error_line(), 3, "the error has its line")
+	expect(mismatch.get_value() == null, "an error carries no value")
+	expect_equal(XMLDeserializer.try_deserialize("", null).get_error(), ERR_PARSE_ERROR, "a text without an element fails")
+	expect_equal(XMLDeserializer.try_deserialize("<?xml version=\"1.0\" encoding=\"ISO-8859-1\"?><a/>", null).get_error(), ERR_INVALID_DATA, "another encoding than UTF-8 fails with ERR_INVALID_DATA")
+	var wrong_file := XMLDeserializer.try_deserialize_from_file_into("user://xml_does_not_exist.xml", [])
+	expect(not wrong_file.is_ok(), "a missing file fails")
+	var bad_value := XMLDeserializer.try_deserialize("<records id=\"abc\"/>", XmlItem)
+	expect(not bad_value.is_ok(), "a value that does not convert fails")
+	expect_equal(bad_value.get_error_variable(), "id", "the error names the variable")
+	var invalid := XMLSerializer.try_serialize([{"v": char(1)}])
+	expect_equal(invalid.get_error(), ERR_INVALID_DATA, "a character XML cannot hold fails with ERR_INVALID_DATA")
+	expect_equal(invalid.get_error_variable(), "v", "the error names the variable")
+	var clash := XMLSerializer.try_serialize({"a": XmlKeyed.new()})
+	expect_equal(clash.get_error(), ERR_DUPLICATE_SYMBOL, "a variable called key in a dictionary entry fails with ERR_DUPLICATE_SYMBOL")
+	var keyed: Array[XmlKeyed] = [XmlKeyed.new()]
+	expect(XMLSerializer.try_serialize(keyed).is_ok(), "the same class in an array is written")
+
+
+func _test_files_and_layout() -> void:
+	var items: Array[XmlItem] = [_make_item(7)]
+	expect_equal(XMLSerializer.serialize_to_file(PATH, items), OK, "serialize_to_file writes the file")
+	expect(not FileAccess.file_exists(PATH + ".tmp"), "the temp file is renamed")
+	expect(FileAccess.get_file_as_string(PATH).contains("<xml_checks>"), "the file name is the top element")
+	expect(FileAccess.file_exists(LAYOUT_PATH), "the layout file is written next to the data")
+	var layout_text := FileAccess.get_file_as_string(LAYOUT_PATH)
+	expect(layout_text.contains("type=") and not layout_text.contains("value_type"), "the layout file keeps the column key type")
+	var records: Array = XMLDeserializer.deserialize_from_file(PATH, null)
+	expect_equal(records[0].id, 7, "a read without a type is typed by the layout file")
+	var typed: Array = XMLDeserializer.deserialize_from_file(PATH, _item_type())
+	expect_equal(typed[0].id, 7, "deserialize_from_file reads typed objects")
+	var target: Array[XmlItem] = []
+	expect_equal(XMLDeserializer.deserialize_from_file_into(PATH, target), OK, "deserialize_from_file_into fills the target")
+	expect(XMLDeserializer.try_deserialize_from_file_into(PATH, target).is_ok(), "try_deserialize_from_file_into is ok")
+	expect_equal(XMLSerializer.serialize_to_file(PATH, [{"id": "new"}], _named("other")), OK, "a write replaces the whole file")
+	expect(FileAccess.get_file_as_string(PATH).contains("<other>") and not FileAccess.get_file_as_string(PATH).contains("xml_checks"), "the new top element replaces the old file")
+
+
+func _test_reader_writer() -> void:
+	var writer := XMLWriter.open(PATH)
+	expect_equal(writer.write_records([{"id": "a"}, {"id": "b"}, {"id": "c"}]), OK, "write_records writes")
+	expect_equal(writer.close(), OK, "close renames the temp file")
+	var reader := XMLReader.open(PATH)
+	expect(reader.is_open(), "the reader is open")
+	expect(not reader.is_eof(), "is_eof is false before the last record")
+	expect_equal(reader.read_record().id, "a", "read_record returns the first record")
+	expect_equal(reader.read_records(5).size(), 2, "read_records returns the rest")
+	expect(reader.is_eof(), "is_eof after the last record")
+	expect(reader.read_record() == null, "read_record returns null at the end")
+	expect(reader.get_result().is_ok(), "the result is ok")
+	expect(reader.get_line() > 0, "get_line counts lines")
+	reader.close()
+	var missing := XMLReader.open("user://xml_does_not_exist.xml")
+	expect(not missing.is_open(), "open of a missing file returns a reader that is not open")
+	expect(missing.get_result().get_error() != OK, "and its result holds the error")
+
+
+func _test_requests() -> void:
+	var items: Array[XmlItem] = [_make_item(3)]
+	var save := XMLSerializer.request_serialize_to_file(PATH, items)
+	await save.finished
+	expect(save.get_result().is_ok(), "request_serialize_to_file writes the file")
+	var target: Array[XmlItem] = []
+	var load_request := XMLDeserializer.request_deserialize_from_file_into(PATH, target)
+	await load_request.finished
+	expect(load_request.get_result().is_ok(), "request_deserialize_from_file_into reads the file")
+	expect_equal(target.size(), 1, "the target is filled on the main thread")
+
+
+func _cleanup() -> void:
+	for path in [PATH, LAYOUT_PATH]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)
