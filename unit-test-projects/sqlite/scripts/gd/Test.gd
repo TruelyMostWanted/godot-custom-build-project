@@ -386,7 +386,7 @@ func _test_table_round_trip() -> void:
 	expect_equal(target[0].price, 120, "an int reads back")
 	expect_equal(target[0].ratio, 0.5, "a float reads back")
 	expect_equal(target[0].active, true, "a bool reads back")
-	expect_equal(target[0].kind, SqliteItem.Kind.COMMON, "an enum reads back")
+	expect_equal(target[0].kind, SqliteItem.Kind.RARE, "an enum reads back")
 	expect_equal(target[1].id, "shield", "the second item")
 	expect_equal(target[0].tint.to_html(), Color(1, 0, 0).to_html(), "a color reads back")
 	expect_equal(target[0].grid_size, Vector2i(2, 1), "a value with parts reads back")
