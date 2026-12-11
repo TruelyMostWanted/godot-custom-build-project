@@ -13,14 +13,14 @@ public partial class Example : Node
             new Godot.Collections.Dictionary { ["id"] = "sword", ["power"] = 3 },
             new Godot.Collections.Dictionary { ["id"] = "shield", ["power"] = 5 },
         };
-        var text = CSVSerializer.Serialize(records);
+        var text = CsvSerializer.Serialize(records);
         GD.Print(text);
-        GD.Print(CSVDeserializer.Deserialize(text));
+        GD.Print(CsvDeserializer.Deserialize(text));
         // Options: separator and line ending
-        var options = new CSVOptions { Separator = ";" };
-        GD.Print(CSVSerializer.Serialize(records, options));
+        var options = new CsvOptions { Separator = ";" };
+        GD.Print(CsvSerializer.Serialize(records, options));
         // A result without printing an error
-        var result = CSVDeserializer.TryDeserialize("id,power\n\"open\n");
+        var result = CsvDeserializer.TryDeserialize("id,power\n\"open\n");
         if (!result.IsOk())
         {
             GD.Print(result.GetErrorMessage(), " at line ", result.GetErrorLine());
