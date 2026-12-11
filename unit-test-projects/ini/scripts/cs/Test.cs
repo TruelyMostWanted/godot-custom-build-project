@@ -67,6 +67,9 @@ public partial class Test : FeatureTest
         Expect(quoted.Contains("a=\"  padded \"") && quoted.Contains("b=\";x\"") && quoted.Contains("d=plain text"), "text is quoted only where needed");
         var commented = IniDeserializer.Deserialize("; one\n# two\n[0]\n id = a \n", default).AsGodotArray();
         ExpectEqual((string)commented[0].AsGodotDictionary()["id"], "a", "comments are skipped and spaces around the equal sign are trimmed");
+        Expect(IniDeserializer.TryDeserialize("name=Ada\n", out Godot.Collections.Dictionary one, out DataResult oneResult), "TryDeserialize<T> reads one record");
+        ExpectEqual((string)one["name"], "Ada", "TryDeserialize<T> returns the typed value");
+        Expect(oneResult.IsOk(), "TryDeserialize<T> returns an ok DataResult");
     }
 
     private void TestTypedRoundTrip()
