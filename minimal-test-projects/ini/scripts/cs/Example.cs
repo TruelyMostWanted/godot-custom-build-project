@@ -2,7 +2,8 @@ using Godot;
 
 namespace TruelyInteractive.IniModule;
 
-/// <summary>Minimal example of INI: the snippets of the wiki guide, in order. Same as scripts/gd/Example.gd.</summary>
+/// <summary>Minimal example of INI: the snippets of the wiki guide, in order. Same as scripts/gd/Example.gd.
+/// Wiki: https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/INI</summary>
 public partial class Example : Node
 {
     public override void _Ready()
