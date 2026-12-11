@@ -1,172 +1,232 @@
 extends FeatureTest
-## Full API test of TOML: every method of the TOML class, the parser, the writer and the TOML text of a resource.
-## Same tests as scripts/cs/Test.cs.
+## Full API test of the TOML module: TOMLOptions, TOMLReader, TOMLWriter, TOMLSerializer, TOMLDeserializer. Same tests as scripts/cs/Test.cs.
 
-const ROOT := "user://toml/gd/"
-const SERVER := "res://resources/server.toml"
-const HAND_WRITTEN := "# Hand-written\ntitle = \"TOML\"\nliteral = 'C:\\path'\nhex = 0xff\nbig = 1_000_000\npi = 3.14\nup = inf\nwhen = 1979-05-27T07:32:00Z\nlist = [1, \"two\", { three = 3 }]\n\n[window]\nwidth = 1280\nsize.height = 720\n\n[[players]]\nname = \"Ann\"\n\n[[players]]\nname = \"Bob\"\n"
-# The text of the wiki section "Save your own resource as TOML".
-const SETTINGS_TOML := "\"$type\" = \"GameSettings\"\n\"$format_version\" = 1\ntitle = \"Space Trader\"\nquality = \"High\"\nresolution = [1920, 1080]\nfullscreen = true\n\n[audio]\nmaster_volume = 1.0\nmusic_volume = 0.5\nmuted = false\n\n[[profiles]]\nname = \"Ann\"\nlevel = 12\n"
+const PATH := "user://toml_checks.toml"
+const LAYOUT_PATH := "user://toml_checks_data_layout.toml"
 
 
 func _run_tests() -> void:
-	DirAccess.make_dir_recursive_absolute(ROOT)
-	_test_data_file()
-	_test_parse()
-	_test_parse_errors()
-	_test_tables()
-	_test_copy()
-	_test_stringify()
-	_test_serialize()
-	_test_deserialize()
-	_test_files()
+	_test_format_rules()
+	_test_typed_round_trip()
+	_test_nested_and_lists()
+	_test_one_object_alone()
+	_test_empty_values_and_null()
+	_test_read_forms()
+	_test_name_and_options()
+	_test_errors()
+	_test_files_and_layout()
+	_test_reader_writer()
+	await _test_requests()
+	_cleanup()
 
 
-func _make_settings() -> GameSettings:
-	var settings := GameSettings.new()
-	settings.title = "Space Trader"
-	settings.quality = GameSettings.Quality.High
-	settings.resolution = Vector2i(1920, 1080)
-	settings.fullscreen = true
-	settings.audio = AudioSettings.new()
-	var ann := PlayerProfile.new()
-	ann.name = "Ann"
-	ann.level = 12
-	settings.profiles = [ann]
-	return settings
+func _make_item(id: int) -> TomlItem:
+	var item := TomlItem.new()
+	item.id = id
+	item.rarity = TomlItem.Rarity.RARE
+	item.tags = PackedStringArray(["melee", "metal"])
+	return item
 
 
-func _test_data_file() -> void:
-	var config := load(SERVER) as TOML
-	expect(config != null, "load() of a plain .toml returns a TOML")
-	expect_equal(config.data.keys(), ["title", "server", "maps"], "data keeps the key order of the file")
-	expect_equal(config.get_value("", "title"), "Arena", "get_value() of the root table \"\"")
-	expect_equal(config.get_value("server", "port"), 8080, "get_value() of a table")
-	expect_equal(config.get_value("server.limits", "players"), 16, "get_value() with a dotted table path")
-	expect_equal(config.get_value("server.limits", "tick_rate"), 30.0, "a float keeps its type")
-	expect_equal(config.get_value("server", "missing", 7), 7, "get_value() returns the default")
-	expect_equal(config.data["maps"][1]["name"], "Desert", "[[maps]] is an Array of Dictionaries")
-	expect_equal(config.get_tables(), PackedStringArray(["server", "server.limits"]), "get_tables() lists the tables in file order")
-	expect_equal(config.get_table_keys("server"), PackedStringArray(["port", "public", "limits"]), "get_table_keys()")
+func _item_type() -> Array[TomlItem]:
+	var proto: Array[TomlItem] = []
+	return proto
 
 
-func _test_parse() -> void:
-	var toml := TOML.new()
-	expect_equal(toml.parse(HAND_WRITTEN), OK, "parse() of a hand-written document")
-	var data: Dictionary = toml.data
-	expect_equal(data["title"], "TOML", "a basic string")
-	expect_equal(data["literal"], "C:\\path", "a literal string")
-	expect_equal(data["hex"], 255, "a hex integer")
-	expect_equal(data["big"], 1000000, "an integer with underscores")
-	expect(is_equal_approx(data["pi"], 3.14), "a float")
-	expect(is_inf(data["up"]), "inf")
-	expect_equal(data["when"], "1979-05-27T07:32:00Z", "a date stays a String")
-	expect_equal(data["list"][2]["three"], 3, "a mixed array with an inline table")
-	expect_equal(data["window"]["size"]["height"], 720, "a dotted key")
-	expect_equal(data["players"][1]["name"], "Bob", "an array of tables")
-	expect_equal(data.keys(), ["title", "literal", "hex", "big", "pi", "up", "when", "list", "window", "players"], "keys keep the file order")
-	var parsed: Dictionary = TOML.parse_string("a = 1")
-	expect_equal(parsed, { "a": 1 }, "parse_string()")
-
-
-func _test_parse_errors() -> void:
-	var toml := TOML.new()
-	expect_equal(toml.parse("a = 1\nb = 2\na = 3\n"), ERR_PARSE_ERROR, "a duplicate key fails")
-	expect_equal(toml.get_error_line(), 3, "get_error_line()")
-	expect_equal(toml.get_error_column(), 6, "get_error_column()")
-	expect_equal(toml.get_error_message(), "The key 'a' is defined twice.", "get_error_message()")
-	expect_equal(toml.parse("x = { a = 1 }\n[x.b]\n"), ERR_PARSE_ERROR, "an inline table can't be extended")
-	expect_equal(toml.parse("x = \"open\n"), ERR_PARSE_ERROR, "an unclosed string fails")
-
-
-func _test_tables() -> void:
-	var toml := TOML.new()
-	toml.set_value("server.limits", "players", 16)
-	expect(toml.has_table("server"), "set_value() creates the parent table")
-	expect(toml.has_table("server.limits"), "has_table() with a dotted path")
-	expect(toml.has_table_key("server.limits", "players"), "has_table_key()")
-	expect(not toml.has_table_key("server", "players"), "has_table_key() of another table")
-	toml.set_value(r"a\.b", "k", 2)
-	expect_equal(toml.data["a.b"], { "k": 2 }, "a\\.b is the one table a.b")
-	toml.set_value("", "title", "Arena")
-	expect_equal(toml.data["title"], "Arena", "the empty path is the root table")
-	toml.erase_table_key("server.limits", "players")
-	expect(not toml.has_table_key("server.limits", "players"), "erase_table_key()")
-	toml.erase_table("server")
-	expect(not toml.has_table("server.limits"), "erase_table() removes the sub-tables too")
-
-
-func _test_copy() -> void:
-	var config := load(SERVER) as TOML
-	var mine := TOML.new()
-	mine.parse(config.encode_to_text())
-	mine.set_value("server.limits", "players", 32)
-	expect_equal(config.get_value("server.limits", "players"), 16, "a parsed copy leaves the cached resource unchanged")
-	var path := ROOT + "server.toml"
-	expect_equal(mine.save(path), OK, "save()")
-	var again := TOML.new()
-	expect_equal(again.load(path), OK, "load()")
-	expect_equal(again.get_value("server.limits", "players"), 32, "load() reads the saved value")
-
-
-func _test_stringify() -> void:
-	var data := { "name": "Game", "window": { "width": 1280, "scale": 1.5 }, "volume": 0.1, "tags": PackedStringArray(["a", "b"]), "nothing": null }
-	var text: String = TOML.stringify(data)
-	expect(text.begins_with("name = \"Game\"\nvolume = 0.1\ntags = [\"a\", \"b\"]\n"), "stringify(): plain keys first, in order")
-	expect(not text.contains("nothing"), "stringify(): a null key is left out (#402)")
-	expect(text.contains("\n[window]\nwidth = 1280\nscale = 1.5\n"), "stringify(): a nested Dictionary is a table")
-	var back: Dictionary = TOML.parse_string(text)
-	expect_equal(back["window"], { "width": 1280, "scale": 1.5 }, "stringify() reads back")
-
-
-func _with_metadata() -> SerializerOptions:
-	var options := SerializerOptions.new()
-	options.include_metadata = true
+func _named(name: String) -> TOMLOptions:
+	var options := TOMLOptions.new()
+	options.name = name
 	return options
 
 
-func _test_serialize() -> void:
-	var settings := _make_settings()
-	var text: String = TOML.serialize(settings, _with_metadata())
-	expect_equal(text, SETTINGS_TOML, "serialize() writes the text of the wiki guide")
-	expect_equal(text, ResourceTextSerializer.serialize(settings, ResourceTextSerializer.FORMAT_TOML, _with_metadata()), "serialize() is ResourceTextSerializer.serialize(FORMAT_TOML)")
-	var options := SerializerOptions.new()
-	options.enums_as_names = false
-	var numbers: String = TOML.serialize(settings, options)
-	expect(numbers.contains("quality = 2"), "enums_as_names = false writes numbers")
-	options = SerializerOptions.new()
-	options.include_metadata = false
-	var untyped: String = TOML.serialize(settings, options)
-	expect(not untyped.contains("$type"), "include_metadata = false leaves out \"$type\"")
-	settings.profiles.append(PlayerProfile.new())
-	var two: String = TOML.serialize(settings)
-	expect_equal(two.count("\n[[profiles]]\n"), 2, "an array of resources is an array of tables")
+func _test_format_rules() -> void:
+	var records: Array = [{"id": "first_blood", "tags": ["melee", "metal"], "reward": {"gold": 50}}, {"id": "survivor"}]
+	var text := TOMLSerializer.serialize(records)
+	expect_equal(text, "[[records]]\nid = \"first_blood\"\ntags = [\"melee\", \"metal\"]\n\n[records.reward]\ngold = 50\n\n[[records]]\nid = \"survivor\"\n", "a list is [[records]] tables without a name, a nested object a [records.reward] table")
+	expect(not text.contains("$type"), "no type marker is written")
+	var back: Array = TOMLDeserializer.deserialize(text, null)
+	expect_equal(back.size(), 2, "the file reads as two records")
+	expect_equal(back[0].tags, ["melee", "metal"], "a list of values reads as an array")
+	expect_equal(back[0].reward.gold, 50, "a number stays a number and a nested object reads as a dictionary")
+	var named := TOMLSerializer.serialize(records, _named("quests"))
+	expect(named.begins_with("[[quests]]\n"), "options.name is the name of the list")
+	var no_blank := TOMLOptions.new()
+	no_blank.blank_line = false
+	expect(not TOMLSerializer.serialize(records, no_blank).contains("\n\n"), "blank_line false writes no empty line")
+	var floats := TOMLSerializer.serialize({"a": 3.5, "b": 128.0, "c": INF, "d": -INF})
+	expect_equal(floats, "a = 3.5\nb = 128.0\nc = inf\nd = -inf\n", "a float always has a decimal point, inf and -inf are written as words")
+	var quoted := TOMLSerializer.serialize({"a": "line\none", "b": "say \"hi\"", "c": "5"})
+	expect(quoted.contains("a = \"line\\none\"") and quoted.contains("b = \"say \\\"hi\\\"\"") and quoted.contains("c = \"5\""), "text is always quoted")
+	expect(TOMLDeserializer.try_deserialize("# one\n[[a]]\nid = 1 # two\n", null).is_ok(), "comments are skipped")
 
 
-func _test_deserialize() -> void:
-	var copy := TOML.deserialize(SETTINGS_TOML) as GameSettings
-	expect_equal(copy.quality, GameSettings.Quality.High, "deserialize(): enum by name")
-	expect_equal(copy.resolution, Vector2i(1920, 1080), "deserialize(): Vector2i")
-	expect_equal(copy.audio.music_volume, 0.5, "deserialize(): nested resource")
-	expect_equal(copy.profiles[0].level, 12, "deserialize(): array of tables")
-	var hand_written := "title = \"Low\"\nquality = 0\n"
-	var low := TOML.deserialize(hand_written, &"GameSettings") as GameSettings
-	expect_equal(low.quality, GameSettings.Quality.Low, "deserialize() with a type hint, enum by number")
-	expect_equal(low.resolution, Vector2i(1280, 720), "missing values keep the defaults")
-	var empty := TOML.deserialize("audio = \"\"\nfullscreen = \"\"\n", &"GameSettings") as GameSettings
-	expect(empty.audio == null, "an empty string sets an object property to null")
-	expect_equal(empty.fullscreen, false, "an empty string keeps the default of a bool property")
-	var options := SerializerOptions.new()
-	options.sort_keys = true
-	var sorted: String = TOML.serialize(_make_settings(), options)
-	var from_sorted := TOML.deserialize(sorted, &"GameSettings", options) as GameSettings
-	expect_equal(from_sorted.title, "Space Trader", "sort_keys reads back")
+func _test_typed_round_trip() -> void:
+	var items: Array[TomlItem] = [_make_item(1), _make_item(2)]
+	var text := TOMLSerializer.serialize(items)
+	expect(text.contains("[[records]]") and text.contains("[records.grid_size]"), "typed objects are [[records]] tables, a value with parts a table")
+	expect(text.contains("rarity = \"rare\""), "an enum is its lower-case name")
+	expect(not text.contains("$type") and not text.contains("$script"), "no type marker for objects")
+	var back: Array = TOMLDeserializer.deserialize(text, _item_type())
+	expect_equal(back.size(), 2, "the typed array reads back")
+	expect_equal(back[1].id, 2, "an int variable reads back")
+	expect_equal(back[1].label, "torch", "a String variable reads back")
+	expect_equal(back[1].rarity, TomlItem.Rarity.RARE, "an enum reads back from its name")
+	expect_equal(back[1].tint.to_html(), Color(1, 0.5, 0).to_html(), "a color reads back")
+	expect_equal(back[1].grid_size, Vector2i(2, 3), "a value with parts reads back from its table")
+	expect_equal(back[1].tags, PackedStringArray(["melee", "metal"]), "a list of simple values reads back")
+	var target: Array[TomlItem] = []
+	expect_equal(TOMLDeserializer.deserialize_into(text, target), OK, "deserialize_into fills a typed array")
+	expect_equal(target.size(), 2, "the target holds both records")
 
 
-func _test_files() -> void:
-	var path := ROOT + "settings.toml"
-	expect_equal(ResourceSaver.save(_make_settings(), path), OK, "ResourceSaver.save() to .toml")
-	var loaded := ResourceLoader.load(path, "GameSettings", ResourceLoader.CACHE_MODE_IGNORE) as GameSettings
-	expect_equal(loaded.title, "Space Trader", "a .toml without a marker loads with the type hint")
-	expect_equal(ResourceLoader.get_resource_type(SERVER), "TOML", "get_resource_type() of a plain .toml")
-	expect(ClassDB.class_exists("TOML"), "the toml module is built")
+func _test_nested_and_lists() -> void:
+	var quest := TomlQuest.new()
+	quest.id = "first_blood"
+	quest.reward = TomlReward.new()
+	quest.reward.gold = 50
+	for i in 2:
+		var objective := TomlObjective.new()
+		objective.text = "kill %d" % i
+		objective.count = i + 1
+		quest.objectives.append(objective)
+	var quests: Array[TomlQuest] = [quest]
+	var text := TOMLSerializer.serialize(quests, _named("quests"))
+	expect(text.contains("[quests.reward]\ngold = 50"), "a nested object is a [quests.reward] table")
+	expect(text.contains("[[quests.objectives]]"), "a list inside an object is [[quests.objectives]] tables")
+	var proto: Array[TomlQuest] = []
+	var back: Array = TOMLDeserializer.deserialize(text, proto, _named("quests"))
+	expect_equal(back.size(), 1, "the quest reads back")
+	expect_equal(back[0].reward.gold, 50, "the nested object reads back")
+	expect_equal(back[0].objectives.size(), 2, "the list of objects reads back")
+	expect_equal(back[0].objectives[1].count, 2, "an element of the list reads back")
+	var inline := TOMLSerializer.serialize({"grid": [[{"x": 1}, {"x": 2}], [{"x": 3}]]})
+	expect_equal(inline, "grid = [[{ x = 1 }, { x = 2 }], [{ x = 3 }]]\n", "a list of lists of records is written inline")
+
+
+func _test_one_object_alone() -> void:
+	var alone := TOMLSerializer.serialize({"name": "Ada", "position": {"x": 4, "y": 2}})
+	expect_equal(alone, "name = \"Ada\"\n\n[position]\nx = 4\ny = 2\n", "one record alone is the values at the top")
+	var profile := TOMLSerializer.serialize({"name": "Ada", "position": {"x": 4, "y": 2}}, _named("profile"))
+	expect_equal(profile, "[profile]\nname = \"Ada\"\n\n[profile.position]\nx = 4\ny = 2\n", "with a name it is under [profile]")
+	var back: Dictionary = TOMLDeserializer.deserialize(alone, null)
+	expect_equal(back.name, "Ada", "the top table reads as one dictionary")
+	var named: Dictionary = TOMLDeserializer.deserialize(profile, null, _named("profile"))
+	expect_equal(named.position.y, 2, "the named table reads as one dictionary")
+	expect(TOMLDeserializer.deserialize("", null) == null or TOMLDeserializer.deserialize("", null) == [], "an empty file has no records")
+
+
+func _test_empty_values_and_null() -> void:
+	var text := TOMLSerializer.serialize({"items": [], "label": "", "gone": null, "n": 1})
+	expect_equal(text, "items = []\nlabel = \"\"\nn = 1\n", "an empty list is [], empty text is \"\", null leaves the name out")
+	var with_null := TOMLSerializer.try_serialize({"list": [1, null]})
+	expect_equal(with_null.get_error(), ERR_INVALID_DATA, "a null element of a list fails with ERR_INVALID_DATA")
+	var empty_list := TOMLSerializer.serialize([], _named("items"))
+	expect_equal(empty_list, "items = []\n", "an empty list with a name is items = []")
+	expect_equal(TOMLSerializer.serialize([]), "", "an empty list without a name is an empty text")
+
+
+func _test_read_forms() -> void:
+	var text := "when = 2026-12-11\nclock = 07:32:00\npos = { x = 1, y = 2 }\nbig = 1_000\nhex = 0xFF\nflag = true\nratio = +inf\n"
+	var data: Dictionary = TOMLDeserializer.deserialize(text, null)
+	expect_equal(data.when, "2026-12-11", "a date reads as text in the form of the file")
+	expect_equal(data.clock, "07:32:00", "a time reads as text")
+	expect_equal(data.pos.x, 1, "an inline table reads as a dictionary")
+	expect_equal(data.big, 1000, "an integer with _ reads")
+	expect_equal(data.hex, 255, "a hex integer reads")
+	expect_equal(data.flag, true, "a bool reads")
+	expect(is_inf(data.ratio), "+inf reads")
+
+
+func _test_name_and_options() -> void:
+	var options := TOMLOptions.create_from_project_settings()
+	expect_equal(options.blank_line, ProjectSettings.get_setting("data_files/toml/blank_line"), "create_from_project_settings reads data_files/toml/blank_line")
+	expect_equal(options.name, "", "the name has no setting")
+	var first := {"a": 1}
+	expect_equal(TOMLSerializer.serialize_to_file(PATH, first, _named("first")), OK, "a named write creates the file")
+	expect_equal(TOMLSerializer.serialize_to_file(PATH, {"b": 2}, _named("second")), OK, "a second name is appended")
+	expect_equal(TOMLSerializer.serialize_to_file(PATH, {"a": 5}, _named("first")), OK, "the first name is replaced")
+	var text := FileAccess.get_file_as_string(PATH)
+	expect_equal(text, "[first]\na = 5\n\n[second]\nb = 2\n", "the other entry is copied and the named one replaced in place")
+	var second: Dictionary = TOMLDeserializer.deserialize_from_file(PATH, null, _named("second"))
+	expect_equal(second.b, 2, "a named read takes exactly that entry")
+	_cleanup()
+
+
+func _test_errors() -> void:
+	var missing := TOMLDeserializer.try_deserialize("[[items]]\nid = \"a\"\n", null, _named("quests"))
+	expect_equal(missing.get_error(), ERR_DOES_NOT_EXIST, "a name without an entry fails with ERR_DOES_NOT_EXIST")
+	var broken := TOMLDeserializer.try_deserialize("id = 1\nno equal sign\n", null)
+	expect_equal(broken.get_error(), ERR_PARSE_ERROR, "a line without an equal sign fails with ERR_PARSE_ERROR")
+	expect_equal(broken.get_error_line(), 2, "the error has its line")
+	expect(broken.get_value() == null, "an error carries no value")
+	var twice := TOMLDeserializer.try_deserialize("a = 1\na = 2\n", null)
+	expect_equal(twice.get_error(), ERR_PARSE_ERROR, "a key twice fails with ERR_PARSE_ERROR")
+	var too_big := TOMLDeserializer.try_deserialize("n = 9223372036854775808\n", null)
+	expect(not too_big.is_ok(), "an integer outside int64 fails")
+	var wrong_file := TOMLDeserializer.try_deserialize_from_file_into("user://toml_does_not_exist.toml", [])
+	expect(not wrong_file.is_ok(), "a missing file fails")
+	var bad_value := TOMLDeserializer.try_deserialize("id = \"abc\"\n", TomlItem)
+	expect(not bad_value.is_ok(), "a value that does not convert fails")
+	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	file.store_string("not = = valid\n")
+	file.close()
+	var before := FileAccess.get_file_as_string(PATH)
+	expect_equal(TOMLSerializer.try_serialize_to_file(PATH, {"a": 1}, _named("first")).get_error(), ERR_INVALID_DATA, "a named write over an invalid file fails with ERR_INVALID_DATA")
+	expect_equal(FileAccess.get_file_as_string(PATH), before, "the old file stays as it was")
+	_cleanup()
+
+
+func _test_files_and_layout() -> void:
+	var items: Array[TomlItem] = [_make_item(1), _make_item(2)]
+	expect_equal(TOMLSerializer.serialize_to_file(PATH, items), OK, "serialize_to_file writes the file")
+	expect(FileAccess.file_exists(LAYOUT_PATH), "typed objects write the layout file next to the data")
+	expect(FileAccess.get_file_as_string(PATH).begins_with("[[toml_checks]]"), "without a name the list is named after the file")
+	var plain: Array = TOMLDeserializer.deserialize_from_file(PATH, null)
+	expect_equal(plain.size(), 2, "the file reads without a type")
+	expect_equal(plain[1].id, 2, "the layout file types the values")
+	var typed: Array = TOMLDeserializer.deserialize_from_file(PATH, _item_type())
+	expect_equal(typed[0].tags.size(), 2, "the file reads as typed objects")
+	var target: Array[TomlItem] = []
+	var result := TOMLDeserializer.try_deserialize_from_file_into(PATH, target)
+	expect(result.is_ok(), "try_deserialize_from_file_into returns an ok result")
+	expect_equal(target.size(), 2, "and fills the target")
+	_cleanup()
+
+
+func _test_reader_writer() -> void:
+	var writer := TOMLWriter.open(PATH)
+	var records: Array = []
+	for id in ["a", "b", "c"]:
+		records.append({"id": id})
+	expect_equal(writer.write_records(records), OK, "write_records writes")
+	expect_equal(writer.close(), OK, "close renames the temp file")
+	var reader := TOMLReader.open(PATH)
+	expect(reader.is_open(), "the reader is open")
+	expect_equal(reader.read_record().id, "a", "read_record returns the first record")
+	expect_equal(reader.read_records(5).size(), 2, "read_records returns the rest")
+	expect(reader.is_eof(), "is_eof after the last record")
+	expect(reader.read_record() == null, "read_record returns null at the end")
+	expect(reader.get_result().is_ok(), "the result is ok")
+	reader.close()
+	var missing := TOMLReader.open("user://toml_does_not_exist.toml")
+	expect(not missing.is_open(), "open of a missing file returns a reader that is not open")
+	expect(missing.get_result().get_error() != OK, "and its result holds the error")
+	_cleanup()
+
+
+func _test_requests() -> void:
+	var items: Array[TomlItem] = [_make_item(3)]
+	var save := TOMLSerializer.request_serialize_to_file(PATH, items)
+	await save.finished
+	expect(save.get_result().is_ok(), "request_serialize_to_file writes the file")
+	var target: Array[TomlItem] = []
+	var load_request := TOMLDeserializer.request_deserialize_from_file_into(PATH, target)
+	await load_request.finished
+	expect(load_request.get_result().is_ok(), "request_deserialize_from_file_into reads the file")
+	expect_equal(target.size(), 1, "the target is filled on the main thread")
+
+
+func _cleanup() -> void:
+	for path in [PATH, LAYOUT_PATH, PATH + ".tmp"]:
+		if FileAccess.file_exists(path):
+			DirAccess.remove_absolute(path)

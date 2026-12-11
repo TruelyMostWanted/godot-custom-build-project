@@ -1,212 +1,268 @@
-using System.Linq;
 using System.Threading.Tasks;
 using Godot;
 using Godot.Collections;
 using TruelyInteractive.Checks;
 
-namespace TruelyInteractive.TomlFormat;
+namespace TruelyInteractive.TomlModule;
 
-/// <summary>Full API test of TOML: every method of the Toml class, the parser, the writer and the TOML text of a resource. Same tests as scripts/gd/Test.gd.</summary>
+/// <summary>Full API test of the TOML module: TomlOptions, TomlReader, TomlWriter, TomlSerializer, TomlDeserializer. Same tests as scripts/gd/Test.gd.</summary>
 public partial class Test : FeatureTest
 {
-    private const string Root = "user://toml/cs/";
-    private const string Server = "res://resources/server.toml";
-    private const string Scripts = "res://scripts/gd/";
-    private const string HandWritten = "# Hand-written\ntitle = \"TOML\"\nliteral = 'C:\\path'\nhex = 0xff\nbig = 1_000_000\npi = 3.14\nup = inf\nwhen = 1979-05-27T07:32:00Z\nlist = [1, \"two\", { three = 3 }]\n\n[window]\nwidth = 1280\nsize.height = 720\n\n[[players]]\nname = \"Ann\"\n\n[[players]]\nname = \"Bob\"\n";
-    // The text of the wiki section "Save your own resource as TOML".
-    private const string SettingsToml = "\"$type\" = \"GameSettings\"\n\"$format_version\" = 1\ntitle = \"Space Trader\"\nquality = \"High\"\nresolution = [1920, 1080]\nfullscreen = true\n\n[audio]\nmaster_volume = 1.0\nmusic_volume = 0.5\nmuted = false\n\n[[profiles]]\nname = \"Ann\"\nlevel = 12\n";
-    private const int High = 2;
+    private const string Path = "user://toml_checks.toml";
+    private const string LayoutPath = "user://toml_checks_data_layout.toml";
+    private GDScript _itemScript;
+    private GDScript _questScript;
 
-    protected override Task RunTests()
+    protected override async Task RunTests()
     {
-        DirAccess.MakeDirRecursiveAbsolute(Root);
-        TestDataFile();
-        TestParse();
-        TestParseErrors();
-        TestTables();
-        TestCopy();
-        TestStringify();
-        TestSerialize();
-        TestDeserialize();
-        TestFiles();
-        return Task.CompletedTask;
+        _itemScript = GD.Load<GDScript>("res://scripts/gd/TomlItem.gd");
+        _questScript = GD.Load<GDScript>("res://scripts/gd/TomlQuest.gd");
+        TestFormatRules();
+        TestTypedRoundTrip();
+        TestNestedAndLists();
+        TestOneObjectAlone();
+        TestEmptyValuesAndNull();
+        TestReadForms();
+        TestNameAndOptions();
+        TestErrors();
+        TestFilesAndLayout();
+        TestReaderWriter();
+        await TestRequests();
+        Cleanup();
     }
 
-    private static Resource New(string script)
+    private GodotObject MakeItem(long id)
     {
-        var gdScript = GD.Load<GDScript>(Scripts + script);
-        return (Resource)gdScript.New();
+        var item = (GodotObject)_itemScript.New();
+        item.Set("id", id);
+        item.Set("rarity", 1);
+        item.Set("tags", new string[] { "melee", "metal" });
+        return item;
     }
 
-    private static Resource MakeSettings()
+    private Godot.Collections.Array TypedArrayOf(GDScript script)
     {
-        Resource settings = New("game_settings.gd");
-        settings.Set("title", "Space Trader");
-        settings.Set("quality", High);
-        settings.Set("resolution", new Vector2I(1920, 1080));
-        settings.Set("fullscreen", true);
-        settings.Set("audio", New("audio_settings.gd"));
-        Resource ann = New("player_profile.gd");
-        ann.Set("name", "Ann");
-        ann.Set("level", 12);
-        var profiles = (Array)settings.Get("profiles");
-        profiles.Add(ann);
-        return settings;
+        var kind = script.ResourcePath.GetFile().GetBaseName();
+        var helper = GD.Load<GDScript>("res://scripts/gd/TomlTypedArrays.gd").New().AsGodotObject();
+        return helper.Call("make", kind).AsGodotArray();
     }
 
-    private void TestDataFile()
+    private static TomlOptions Named(string name)
     {
-        var config = GD.Load<Toml>(Server);
-        Expect(config != null, "Load() of a plain .toml returns a Toml");
-        Dictionary data = config.Data.AsGodotDictionary();
-        Expect(data.Keys.Select(key => (string)key).SequenceEqual(["title", "server", "maps"]), "Data keeps the key order of the file");
-        ExpectEqual((string)config.GetValue("", "title"), "Arena", "GetValue() of the root table \"\"");
-        ExpectEqual((int)config.GetValue("server", "port"), 8080, "GetValue() of a table");
-        ExpectEqual((int)config.GetValue("server.limits", "players"), 16, "GetValue() with a dotted table path");
-        ExpectEqual(config.GetValue("server.limits", "tick_rate").VariantType, Variant.Type.Float, "a float keeps its type");
-        ExpectEqual((int)config.GetValue("server", "missing", 7), 7, "GetValue() returns the default");
-        Dictionary desert = data["maps"].AsGodotArray()[1].AsGodotDictionary();
-        ExpectEqual((string)desert["name"], "Desert", "[[maps]] is an Array of Dictionaries");
-        Expect(config.GetTables().SequenceEqual(["server", "server.limits"]), "GetTables() lists the tables in file order");
-        Expect(config.GetTableKeys("server").SequenceEqual(["port", "public", "limits"]), "GetTableKeys()");
+        var options = new TomlOptions();
+        options.Name = name;
+        return options;
     }
 
-    private void TestParse()
+    private void TestFormatRules()
     {
-        var toml = new Toml();
-        ExpectEqual(toml.Parse(HandWritten), Error.Ok, "Parse() of a hand-written document");
-        Dictionary data = toml.Data.AsGodotDictionary();
-        ExpectEqual((string)data["title"], "TOML", "a basic string");
-        ExpectEqual((string)data["literal"], "C:\\path", "a literal string");
-        ExpectEqual((int)data["hex"], 255, "a hex integer");
-        ExpectEqual((int)data["big"], 1000000, "an integer with underscores");
-        Expect(Mathf.IsEqualApprox((double)data["pi"], 3.14), "a float");
-        Expect(double.IsInfinity((double)data["up"]), "inf");
-        ExpectEqual((string)data["when"], "1979-05-27T07:32:00Z", "a date stays a String");
-        Dictionary inline = data["list"].AsGodotArray()[2].AsGodotDictionary();
-        ExpectEqual((int)inline["three"], 3, "a mixed array with an inline table");
-        Dictionary size = data["window"].AsGodotDictionary()["size"].AsGodotDictionary();
-        ExpectEqual((int)size["height"], 720, "a dotted key");
-        Dictionary bob = data["players"].AsGodotArray()[1].AsGodotDictionary();
-        ExpectEqual((string)bob["name"], "Bob", "an array of tables");
-        Expect(data.Keys.Select(key => (string)key).SequenceEqual(["title", "literal", "hex", "big", "pi", "up", "when", "list", "window", "players"]), "keys keep the file order");
-        Dictionary parsed = Toml.ParseString("a = 1");
-        Expect(parsed.Count == 1 && (int)parsed["a"] == 1, "ParseString()");
+        var first = new Godot.Collections.Dictionary { ["id"] = "first_blood", ["tags"] = new Godot.Collections.Array { "melee", "metal" }, ["reward"] = new Godot.Collections.Dictionary { ["gold"] = 50 } };
+        var records = new Godot.Collections.Array { first, new Godot.Collections.Dictionary { ["id"] = "survivor" } };
+        var text = TomlSerializer.Serialize(records);
+        ExpectEqual(text, "[[records]]\nid = \"first_blood\"\ntags = [\"melee\", \"metal\"]\n\n[records.reward]\ngold = 50\n\n[[records]]\nid = \"survivor\"\n", "a list is [[records]] tables without a name, a nested object a [records.reward] table");
+        Expect(!text.Contains("$type"), "no type marker is written");
+        var back = TomlDeserializer.Deserialize(text, default).AsGodotArray();
+        ExpectEqual(back.Count, 2, "the file reads as two records");
+        ExpectEqual(back[0].AsGodotDictionary()["tags"].AsGodotArray().Count, 2, "a list of values reads as an array");
+        ExpectEqual((long)back[0].AsGodotDictionary()["reward"].AsGodotDictionary()["gold"], 50L, "a number stays a number and a nested object reads as a dictionary");
+        Expect(TomlSerializer.Serialize(records, Named("quests")).StartsWith("[[quests]]\n"), "options.Name is the name of the list");
+        var noBlank = new TomlOptions();
+        noBlank.BlankLine = false;
+        Expect(!TomlSerializer.Serialize(records, noBlank).Contains("\n\n"), "BlankLine false writes no empty line");
+        var floats = TomlSerializer.Serialize(new Godot.Collections.Dictionary { ["a"] = 3.5, ["b"] = 128.0, ["c"] = double.PositiveInfinity, ["d"] = double.NegativeInfinity });
+        ExpectEqual(floats, "a = 3.5\nb = 128.0\nc = inf\nd = -inf\n", "a float always has a decimal point, inf and -inf are written as words");
+        Expect(TomlDeserializer.TryDeserialize("# one\n[[a]]\nid = 1 # two\n", default).IsOk(), "comments are skipped");
+        Expect(TomlDeserializer.TryDeserialize("name = \"Ada\"\n", out Godot.Collections.Dictionary one, out DataResult oneResult), "TryDeserialize<T> reads one record");
+        ExpectEqual((string)one["name"], "Ada", "TryDeserialize<T> returns the typed value");
+        Expect(oneResult.IsOk(), "TryDeserialize<T> returns an ok DataResult");
     }
 
-    private void TestParseErrors()
+    private void TestTypedRoundTrip()
     {
-        var toml = new Toml();
-        ExpectEqual(toml.Parse("a = 1\nb = 2\na = 3\n"), Error.ParseError, "a duplicate key fails");
-        ExpectEqual(toml.GetErrorLine(), 3, "GetErrorLine()");
-        ExpectEqual(toml.GetErrorColumn(), 6, "GetErrorColumn()");
-        ExpectEqual(toml.GetErrorMessage(), "The key 'a' is defined twice.", "GetErrorMessage()");
-        ExpectEqual(toml.Parse("x = { a = 1 }\n[x.b]\n"), Error.ParseError, "an inline table can't be extended");
-        ExpectEqual(toml.Parse("x = \"open\n"), Error.ParseError, "an unclosed string fails");
+        var items = new Godot.Collections.Array { MakeItem(1), MakeItem(2) };
+        var text = TomlSerializer.Serialize(items);
+        Expect(text.Contains("[[records]]") && text.Contains("[records.grid_size]"), "typed objects are [[records]] tables, a value with parts a table");
+        Expect(text.Contains("rarity = \"rare\""), "an enum is its lower-case name");
+        Expect(!text.Contains("$type") && !text.Contains("$script"), "no type marker for objects");
+        var back = TomlDeserializer.Deserialize(text, TypedArrayOf(_itemScript)).AsGodotArray();
+        ExpectEqual(back.Count, 2, "the typed array reads back");
+        var second = back[1].AsGodotObject();
+        ExpectEqual((long)second.Get("id"), 2L, "an int variable reads back");
+        ExpectEqual((string)second.Get("label"), "torch", "a String variable reads back");
+        ExpectEqual((long)second.Get("rarity"), 1L, "an enum reads back from its name");
+        ExpectEqual((Vector2I)second.Get("grid_size"), new Vector2I(2, 3), "a value with parts reads back from its table");
+        ExpectEqual(((string[])second.Get("tags")).Length, 2, "a list of simple values reads back");
+        var target = TypedArrayOf(_itemScript);
+        ExpectEqual(TomlDeserializer.DeserializeInto(text, target), Error.Ok, "DeserializeInto fills a typed array");
+        ExpectEqual(target.Count, 2, "the target holds both records");
     }
 
-    private void TestTables()
+    private void TestNestedAndLists()
     {
-        var toml = new Toml();
-        toml.SetValue("server.limits", "players", 16);
-        Expect(toml.HasTable("server"), "SetValue() creates the parent table");
-        Expect(toml.HasTable("server.limits"), "HasTable() with a dotted path");
-        Expect(toml.HasTableKey("server.limits", "players"), "HasTableKey()");
-        Expect(!toml.HasTableKey("server", "players"), "HasTableKey() of another table");
-        toml.SetValue(@"a\.b", "k", 2);
-        Dictionary data = toml.Data.AsGodotDictionary();
-        ExpectEqual((int)data["a.b"].AsGodotDictionary()["k"], 2, "a\\.b is the one table a.b");
-        toml.SetValue("", "title", "Arena");
-        ExpectEqual((string)data["title"], "Arena", "the empty path is the root table");
-        toml.EraseTableKey("server.limits", "players");
-        Expect(!toml.HasTableKey("server.limits", "players"), "EraseTableKey()");
-        toml.EraseTable("server");
-        Expect(!toml.HasTable("server.limits"), "EraseTable() removes the sub-tables too");
-    }
-
-    private void TestCopy()
-    {
-        var config = GD.Load<Toml>(Server);
-        var mine = new Toml();
-        mine.Parse(config.EncodeToText());
-        mine.SetValue("server.limits", "players", 32);
-        ExpectEqual((int)config.GetValue("server.limits", "players"), 16, "a parsed copy leaves the cached resource unchanged");
-        string path = Root + "server.toml";
-        ExpectEqual(mine.Save(path), Error.Ok, "Save()");
-        var again = new Toml();
-        ExpectEqual(again.Load(path), Error.Ok, "Load()");
-        ExpectEqual((int)again.GetValue("server.limits", "players"), 32, "Load() reads the saved value");
-    }
-
-    private void TestStringify()
-    {
-        var data = new Dictionary
+        var quest = (GodotObject)_questScript.New();
+        quest.Set("id", "first_blood");
+        var reward = (GodotObject)GD.Load<GDScript>("res://scripts/gd/TomlReward.gd").New();
+        reward.Set("gold", 50);
+        quest.Set("reward", reward);
+        var objectives = TypedArrayOf(GD.Load<GDScript>("res://scripts/gd/TomlObjective.gd"));
+        for (var i = 0; i < 2; i++)
         {
-            ["name"] = "Game",
-            ["window"] = new Dictionary { ["width"] = 1280, ["scale"] = 1.5 },
-            ["volume"] = 0.1,
-            ["tags"] = new[] { "a", "b" },
-            ["nothing"] = default,
+            var objective = (GodotObject)GD.Load<GDScript>("res://scripts/gd/TomlObjective.gd").New();
+            objective.Set("text", $"kill {i}");
+            objective.Set("count", i + 1);
+            objectives.Add(objective);
+        }
+        quest.Set("objectives", objectives);
+        var text = TomlSerializer.Serialize(new Godot.Collections.Array { quest }, Named("quests"));
+        Expect(text.Contains("[quests.reward]\ngold = 50"), "a nested object is a [quests.reward] table");
+        Expect(text.Contains("[[quests.objectives]]"), "a list inside an object is [[quests.objectives]] tables");
+        var back = TomlDeserializer.Deserialize(text, TypedArrayOf(_questScript), Named("quests")).AsGodotArray();
+        ExpectEqual(back.Count, 1, "the quest reads back");
+        var read = back[0].AsGodotObject();
+        ExpectEqual((long)read.Get("reward").AsGodotObject().Get("gold"), 50L, "the nested object reads back");
+        ExpectEqual(read.Get("objectives").AsGodotArray().Count, 2, "the list of objects reads back");
+        var inline = new Godot.Collections.Dictionary
+        {
+            ["grid"] = new Godot.Collections.Array
+            {
+                new Godot.Collections.Array { new Godot.Collections.Dictionary { ["x"] = 1 }, new Godot.Collections.Dictionary { ["x"] = 2 } },
+                new Godot.Collections.Array { new Godot.Collections.Dictionary { ["x"] = 3 } },
+            },
         };
-        string text = Toml.Stringify(data);
-        Expect(text.StartsWith("name = \"Game\"\nvolume = 0.1\ntags = [\"a\", \"b\"]\n"), "Stringify(): plain keys first, in order");
-        Expect(!text.Contains("nothing"), "Stringify(): a null key is left out (#402)");
-        Expect(text.Contains("\n[window]\nwidth = 1280\nscale = 1.5\n"), "Stringify(): a nested Dictionary is a table");
-        Dictionary window = Toml.ParseString(text)["window"].AsGodotDictionary();
-        Expect((int)window["width"] == 1280 && (double)window["scale"] == 1.5, "Stringify() reads back");
+        ExpectEqual(TomlSerializer.Serialize(inline), "grid = [[{ x = 1 }, { x = 2 }], [{ x = 3 }]]\n", "a list of lists of records is written inline");
     }
 
-    private static SerializerOptions MetaOptions()
+    private void TestOneObjectAlone()
     {
-        return new SerializerOptions { IncludeMetadata = true };
+        var value = new Godot.Collections.Dictionary { ["name"] = "Ada", ["position"] = new Godot.Collections.Dictionary { ["x"] = 4, ["y"] = 2 } };
+        var alone = TomlSerializer.Serialize(value);
+        ExpectEqual(alone, "name = \"Ada\"\n\n[position]\nx = 4\ny = 2\n", "one record alone is the values at the top");
+        var profile = TomlSerializer.Serialize(value, Named("profile"));
+        ExpectEqual(profile, "[profile]\nname = \"Ada\"\n\n[profile.position]\nx = 4\ny = 2\n", "with a name it is under [profile]");
+        var back = TomlDeserializer.Deserialize(alone, default).AsGodotDictionary();
+        ExpectEqual((string)back["name"], "Ada", "the top table reads as one dictionary");
+        var named = TomlDeserializer.Deserialize(profile, default, Named("profile")).AsGodotDictionary();
+        ExpectEqual((long)named["position"].AsGodotDictionary()["y"], 2L, "the named table reads as one dictionary");
     }
 
-    private void TestSerialize()
+    private void TestEmptyValuesAndNull()
     {
-        Resource settings = MakeSettings();
-        string text = Toml.Serialize(settings, MetaOptions());
-        ExpectEqual(text, SettingsToml, "Serialize() writes the text of the wiki guide");
-        ExpectEqual(text, ResourceTextSerializer.Serialize(settings, ResourceTextSerializer.Format.Toml, MetaOptions()), "Serialize() is ResourceTextSerializer.Serialize(Toml)");
-        var options = new SerializerOptions { EnumsAsNames = false };
-        string numbers = Toml.Serialize(settings, options);
-        Expect(numbers.Contains("quality = 2"), "EnumsAsNames = false writes numbers");
-        options = new SerializerOptions { IncludeMetadata = false };
-        string untyped = Toml.Serialize(settings, options);
-        Expect(!untyped.Contains("$type"), "IncludeMetadata = false leaves out \"$type\"");
-        var profiles = (Array)settings.Get("profiles");
-        profiles.Add(New("player_profile.gd"));
-        string two = Toml.Serialize(settings);
-        ExpectEqual(two.Split("\n[[profiles]]\n").Length - 1, 2, "an array of resources is an array of tables");
+        var value = new Godot.Collections.Dictionary { ["items"] = new Godot.Collections.Array(), ["label"] = "", ["gone"] = default(Variant), ["n"] = 1 };
+        ExpectEqual(TomlSerializer.Serialize(value), "items = []\nlabel = \"\"\nn = 1\n", "an empty list is [], empty text is \"\", null leaves the name out");
+        var withNull = TomlSerializer.TrySerialize(new Godot.Collections.Dictionary { ["list"] = new Godot.Collections.Array { 1, default(Variant) } });
+        ExpectEqual(withNull.GetError(), Error.InvalidData, "a null element of a list fails with InvalidData");
+        ExpectEqual(TomlSerializer.Serialize(new Godot.Collections.Array(), Named("items")), "items = []\n", "an empty list with a name is items = []");
+        ExpectEqual(TomlSerializer.Serialize(new Godot.Collections.Array()), "", "an empty list without a name is an empty text");
     }
 
-    private void TestDeserialize()
+    private void TestReadForms()
     {
-        Resource copy = Toml.Deserialize(SettingsToml);
-        ExpectEqual((int)copy.Get("quality"), High, "Deserialize(): enum by name");
-        ExpectEqual((Vector2I)copy.Get("resolution"), new Vector2I(1920, 1080), "Deserialize(): Vector2i");
-        ExpectEqual((double)copy.Get("audio").As<Resource>().Get("music_volume"), 0.5, "Deserialize(): nested resource");
-        var profiles = (Array)copy.Get("profiles");
-        ExpectEqual((int)profiles[0].As<Resource>().Get("level"), 12, "Deserialize(): array of tables");
-        string handWritten = "title = \"Low\"\nquality = 0\n";
-        Resource low = Toml.Deserialize(handWritten, "GameSettings");
-        ExpectEqual((int)low.Get("quality"), 0, "Deserialize() with a type hint, enum by number");
-        ExpectEqual((Vector2I)low.Get("resolution"), new Vector2I(1280, 720), "missing values keep the defaults");
-        Resource empty = Toml.Deserialize("audio = \"\"\nfullscreen = \"\"\n", "GameSettings");
-        ExpectEqual(empty.Get("audio").VariantType, Variant.Type.Nil, "an empty string sets an object property to null");
-        ExpectEqual((bool)empty.Get("fullscreen"), false, "an empty string keeps the default of a bool property");
-        var options = new SerializerOptions { SortKeys = true };
-        string sorted = Toml.Serialize(MakeSettings(), options);
-        Resource fromSorted = Toml.Deserialize(sorted, "GameSettings", options);
-        ExpectEqual((string)fromSorted.Get("title"), "Space Trader", "SortKeys reads back");
+        var text = "when = 2026-12-11\nclock = 07:32:00\npos = { x = 1, y = 2 }\nbig = 1_000\nhex = 0xFF\nflag = true\n";
+        var data = TomlDeserializer.Deserialize(text, default).AsGodotDictionary();
+        ExpectEqual((string)data["when"], "2026-12-11", "a date reads as text in the form of the file");
+        ExpectEqual((string)data["clock"], "07:32:00", "a time reads as text");
+        ExpectEqual((long)data["pos"].AsGodotDictionary()["x"], 1L, "an inline table reads as a dictionary");
+        ExpectEqual((long)data["big"], 1000L, "an integer with _ reads");
+        ExpectEqual((long)data["hex"], 255L, "a hex integer reads");
+        ExpectEqual((bool)data["flag"], true, "a bool reads");
     }
 
-    private void TestFiles()
+    private void TestNameAndOptions()
     {
-        string path = Root + "settings.toml";
-        ExpectEqual(ResourceSaver.Save(MakeSettings(), path), Error.Ok, "ResourceSaver.Save() to .toml");
-        Resource loaded = ResourceLoader.Load(path, "GameSettings", ResourceLoader.CacheMode.Ignore);
-        ExpectEqual((string)loaded.Get("title"), "Space Trader", "a .toml without a marker loads with the type hint");
-        ExpectEqual(ResourceLoader.GetResourceType(Server), "TOML", "GetResourceType() of a plain .toml");
-        Expect(ClassDB.ClassExists("TOML"), "the toml module is built");
+        var options = TomlOptions.CreateFromProjectSettings();
+        ExpectEqual(options.BlankLine, (bool)ProjectSettings.GetSetting("data_files/toml/blank_line"), "CreateFromProjectSettings reads data_files/toml/blank_line");
+        ExpectEqual(options.Name, "", "the name has no setting");
+        ExpectEqual(TomlSerializer.SerializeToFile(Path, new Godot.Collections.Dictionary { ["a"] = 1 }, Named("first")), Error.Ok, "a named write creates the file");
+        ExpectEqual(TomlSerializer.SerializeToFile(Path, new Godot.Collections.Dictionary { ["b"] = 2 }, Named("second")), Error.Ok, "a second name is appended");
+        ExpectEqual(TomlSerializer.SerializeToFile(Path, new Godot.Collections.Dictionary { ["a"] = 5 }, Named("first")), Error.Ok, "the first name is replaced");
+        ExpectEqual(FileAccess.GetFileAsString(Path), "[first]\na = 5\n\n[second]\nb = 2\n", "the other entry is copied and the named one replaced in place");
+        var second = TomlDeserializer.DeserializeFromFile(Path, default, Named("second")).AsGodotDictionary();
+        ExpectEqual((long)second["b"], 2L, "a named read takes exactly that entry");
+        Cleanup();
+    }
+
+    private void TestErrors()
+    {
+        var missing = TomlDeserializer.TryDeserialize("[[items]]\nid = \"a\"\n", default, Named("quests"));
+        ExpectEqual(missing.GetError(), Error.DoesNotExist, "a name without an entry fails with DoesNotExist");
+        var broken = TomlDeserializer.TryDeserialize("id = 1\nno equal sign\n", default);
+        ExpectEqual(broken.GetError(), Error.ParseError, "a line without an equal sign fails with ParseError");
+        ExpectEqual(broken.GetErrorLine(), 2, "the error has its line");
+        var twice = TomlDeserializer.TryDeserialize("a = 1\na = 2\n", default);
+        ExpectEqual(twice.GetError(), Error.ParseError, "a key twice fails with ParseError");
+        Expect(!TomlDeserializer.TryDeserialize("n = 9223372036854775808\n", default).IsOk(), "an integer outside int64 fails");
+        Expect(!TomlDeserializer.TryDeserializeFromFileInto("user://toml_does_not_exist.toml", new Godot.Collections.Array()).IsOk(), "a missing file fails");
+        Expect(!TomlDeserializer.TryDeserialize("id = \"abc\"\n", _itemScript).IsOk(), "a value that does not convert fails");
+        using (var file = FileAccess.Open(Path, FileAccess.ModeFlags.Write))
+        {
+            file.StoreString("not = = valid\n");
+        }
+        var before = FileAccess.GetFileAsString(Path);
+        ExpectEqual(TomlSerializer.TrySerializeToFile(Path, new Godot.Collections.Dictionary { ["a"] = 1 }, Named("first")).GetError(), Error.InvalidData, "a named write over an invalid file fails with InvalidData");
+        ExpectEqual(FileAccess.GetFileAsString(Path), before, "the old file stays as it was");
+        Cleanup();
+    }
+
+    private void TestFilesAndLayout()
+    {
+        var items = new Godot.Collections.Array { MakeItem(1), MakeItem(2) };
+        ExpectEqual(TomlSerializer.SerializeToFile(Path, items), Error.Ok, "SerializeToFile writes the file");
+        Expect(FileAccess.FileExists(LayoutPath), "typed objects write the layout file next to the data");
+        Expect(FileAccess.GetFileAsString(Path).StartsWith("[[toml_checks]]"), "without a name the list is named after the file");
+        var plain = TomlDeserializer.DeserializeFromFile(Path, default).AsGodotArray();
+        ExpectEqual(plain.Count, 2, "the file reads without a type");
+        var target = TypedArrayOf(_itemScript);
+        var result = TomlDeserializer.TryDeserializeFromFileInto(Path, target);
+        Expect(result.IsOk(), "TryDeserializeFromFileInto returns an ok result");
+        ExpectEqual(target.Count, 2, "and fills the target");
+        Cleanup();
+    }
+
+    private void TestReaderWriter()
+    {
+        var writer = TomlWriter.Open(Path);
+        var records = new Godot.Collections.Array();
+        foreach (var id in new[] { "a", "b", "c" })
+        {
+            records.Add(new Godot.Collections.Dictionary { ["id"] = id });
+        }
+        ExpectEqual(writer.WriteRecords(records), Error.Ok, "WriteRecords writes");
+        ExpectEqual(writer.Close(), Error.Ok, "Close renames the temp file");
+        var reader = TomlReader.Open(Path);
+        Expect(reader.IsOpen(), "the reader is open");
+        ExpectEqual((string)reader.ReadRecord().AsGodotDictionary()["id"], "a", "ReadRecord returns the first record");
+        ExpectEqual(reader.ReadRecords(5).Count, 2, "ReadRecords returns the rest");
+        Expect(reader.IsEof(), "IsEof after the last record");
+        Expect(reader.ReadRecord().VariantType == Variant.Type.Nil, "ReadRecord returns null at the end");
+        Expect(reader.GetResult().IsOk(), "the result is ok");
+        reader.Close();
+        var missing = TomlReader.Open("user://toml_does_not_exist.toml");
+        Expect(!missing.IsOpen(), "open of a missing file returns a reader that is not open");
+        Expect(missing.GetResult().GetError() != Error.Ok, "and its result holds the error");
+        Cleanup();
+    }
+
+    private async Task TestRequests()
+    {
+        var items = new Godot.Collections.Array { MakeItem(3) };
+        var save = TomlSerializer.RequestSerializeToFile(Path, items);
+        await ToSignal(save, LoadRequest.SignalName.Finished);
+        Expect(save.GetResult().IsOk(), "RequestSerializeToFile writes the file");
+        var target = TypedArrayOf(_itemScript);
+        var load = TomlDeserializer.RequestDeserializeFromFileInto(Path, target);
+        await ToSignal(load, LoadRequest.SignalName.Finished);
+        Expect(load.GetResult().IsOk(), "RequestDeserializeFromFileInto reads the file");
+        ExpectEqual(target.Count, 1, "the target is filled on the main thread");
+    }
+
+    private void Cleanup()
+    {
+        foreach (var path in new[] { Path, LayoutPath, Path + ".tmp" })
+        {
+            if (FileAccess.FileExists(path))
+            {
+                DirAccess.RemoveAbsolute(path);
+            }
+        }
     }
 }

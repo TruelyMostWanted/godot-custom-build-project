@@ -1,77 +1,32 @@
 using Godot;
 
-namespace TruelyInteractive.TomlFormat;
+namespace TruelyInteractive.TomlModule;
 
-/// <summary>Minimal example of TOML: the snippets of the wiki guide, in order. Same as scripts/gd/Example.gd.</summary>
-/// <remarks>TomlGameSettings, TomlAudioSettings and TomlPlayerProfile are the GDScript classes of toml/scripts/gd.</remarks>
+/// <summary>Minimal example of TOML: the snippets of the wiki guide, in order. Same as scripts/gd/Example.gd.
+/// Wiki: https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/TOML</summary>
 public partial class Example : Node
 {
-    private const string Scripts = "res://toml/scripts/gd/";
-
     public override void _Ready()
     {
-        // Using the API
-        var config = GD.Load<Toml>("res://toml/resources/server.toml");
-        GD.Print(config.GetValue("server", "port"));
-        GD.Print(config.GetValue("server.limits", "players"));
-        foreach (var map in config.Data.AsGodotDictionary()["maps"].AsGodotArray())
-            GD.Print(map.AsGodotDictionary()["name"], ": ", map.AsGodotDictionary()["rounds"], " rounds");
-
-        var mine = new Toml();
-        mine.Parse(config.EncodeToText());
-        mine.SetValue("server.limits", "players", 32);
-        mine.Save("user://server.toml");
-
-        // Start a server from its file
-        StartServer();
-
-        // Save your own resource as TOML
-        Resource settings = MakeSettings();
-        ResourceSaver.Save(settings, "user://settings.toml");
-        var loaded = GD.Load<Resource>("user://settings.toml");
-        string text = Toml.Serialize(settings);
-        GD.Print(loaded.Get("title"));
+        // A list of records
+        var first = new Godot.Collections.Dictionary { ["id"] = "first_blood", ["tags"] = new Godot.Collections.Array { "melee", "metal" }, ["reward"] = new Godot.Collections.Dictionary { ["gold"] = 50 } };
+        var quests = new Godot.Collections.Array { first, new Godot.Collections.Dictionary { ["id"] = "survivor" } };
+        var text = TomlSerializer.Serialize(quests);
         GD.Print(text);
+        // One record alone, a value with parts
+        GD.Print(TomlSerializer.Serialize(new Godot.Collections.Dictionary { ["name"] = "Ada", ["position"] = new Godot.Collections.Dictionary { ["x"] = 4, ["y"] = 2 } }));
+        // Read back
+        var records = TomlDeserializer.Deserialize(text, default).AsGodotArray();
+        GD.Print(records[0].AsGodotDictionary()["reward"]);
+        // A name, and a file
+        var options = new TomlOptions();
+        options.Name = "quests";
+        TomlSerializer.SerializeToFile("user://quests.toml", quests, options);
+        var result = TomlDeserializer.TryDeserialize(FileAccess.GetFileAsString("user://quests.toml"), default, options);
+        if (!result.IsOk())
+        {
+            GD.Print(result.GetErrorMessage(), " at line ", result.GetErrorLine());
+        }
         GetTree().Quit();
-    }
-
-    private void StartServer()
-    {
-        var config = new Toml();
-        if (config.Load(OS.GetExecutablePath().GetBaseDir().PathJoin("server.toml")) != Error.Ok)
-            config.Parse(FileAccess.GetFileAsString("res://toml/resources/server.toml"));
-
-        var peer = new ENetMultiplayerPeer();
-        int port = (int)config.GetValue("server", "port", 8080);
-        int players = (int)config.GetValue("server.limits", "players", 16);
-        peer.CreateServer(port, players);
-        Multiplayer.MultiplayerPeer = peer;
-        Engine.PhysicsTicksPerSecond = (int)(double)config.GetValue("server.limits", "tick_rate", 30.0);
-        GD.Print("Server on port ", port, " for ", players, " players at ", Engine.PhysicsTicksPerSecond, " ticks");
-        peer.Close();
-        Multiplayer.MultiplayerPeer = null;
-    }
-
-    /// <summary>The TomlGameSettings of the guide's file.</summary>
-    private static Resource MakeSettings()
-    {
-        Resource settings = New("game_settings.gd");
-        settings.Set("title", "Space Trader");
-        settings.Set("quality", 2);
-        settings.Set("resolution", new Vector2I(1920, 1080));
-        settings.Set("fullscreen", true);
-        settings.Set("audio", New("audio_settings.gd"));
-        Resource ann = New("player_profile.gd");
-        ann.Set("name", "Ann");
-        ann.Set("level", 12);
-        var profiles = settings.Get("profiles").AsGodotArray();
-        profiles.Add(ann);
-        return settings;
-    }
-
-    private static Resource New(string script)
-    {
-        var gdScript = GD.Load<GDScript>(Scripts + script);
-        return (Resource)gdScript.New();
     }
 }
