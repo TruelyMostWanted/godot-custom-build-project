@@ -47,8 +47,6 @@ func _test_summaries() -> void:
 	expect_equal(enemies.data.size(), 2, "JSON: Dictionary, 2 keys")
 	var server := load("res://resources/server.toml") as TOML
 	expect_equal(server.data.size(), 3, "TOML: Dictionary, 3 keys")
-	var yaml := load("res://resources/enemies.yaml") as YAML
-	expect_equal(yaml.data.size(), 2, "YAML: Dictionary, 2 keys")
 
 
 func _test_parse_status() -> void:
@@ -74,8 +72,6 @@ func _test_schema_status() -> void:
 
 
 func _test_tree_types() -> void:
-	var yaml := load("res://resources/enemies.yaml") as YAML
-	expect_equal(typeof(yaml.get_value("enemies/0/hp")), TYPE_INT, "YAML: hp is an int")
 	var settings := load("res://resources/settings.ini") as INI
 	expect_equal(typeof(settings.get_value("video", "width")), TYPE_INT, "INI: width is an int")
 	expect_equal(typeof(settings.get_value("video", "vsync")), TYPE_BOOL, "INI: vsync is a bool")
@@ -88,7 +84,7 @@ func _test_tree_types() -> void:
 
 
 func _test_stored_properties() -> void:
-	for format_class: String in ["CSV", "JSON", "YAML", "TOML", "INI", "XML"]:
+	for format_class: String in ["CSV", "JSON", "TOML", "INI", "XML"]:
 		var instance: Object = ClassDB.instantiate(format_class)
 		expect(_stored(instance).has("data"), "%s.data is stored and in the editor (Raw Properties)" % format_class)
 	expect(_stored(CSV.new()).has("header"), "CSV.header is stored and in the editor")
@@ -101,7 +97,6 @@ func _test_stored_properties() -> void:
 
 const INI_TEXT := "version=2\n\n[player]\nname=\"knight\"\nhp=100\n\n[audio]\nvolume=0.8\n"
 const XML_TEXT := "<units version=\"1\"><unit id=\"knight\" hp=\"100\"/><unit id=\"archer\" hp=\"80\"/></units>\n"
-const YAML_TEXT := "name: knight\n---\nname: archer\n---\n- 1\n- 2\n"
 const TOML_TEXT := "title = \"Game\"\n\n[server]\nport = 8080\n\n[[unit]]\nname = \"knight\"\n\n[[unit]]\nname = \"archer\"\n"
 const CSV_TEXT := "name,hp\nknight,100\narcher,80\n"
 
@@ -109,7 +104,6 @@ const CSV_TEXT := "name,hp\nknight,100\narcher,80\n"
 func _test_per_format() -> void:
 	_test_ini()
 	_test_xml()
-	_test_yaml()
 	_test_toml()
 	_test_csv()
 	_test_text_document()
@@ -133,15 +127,6 @@ func _test_xml() -> void:
 	expect(root["name"] == "units", "XML: root element units")
 	expect(root["children"].size() == 2, "XML: 2 child nodes")
 	expect(root["children"][1]["attributes"]["id"] == "archer", "XML: attribute id of the second unit")
-
-
-func _test_yaml() -> void:
-	var yaml := YAML.new()
-	expect(yaml.parse(YAML_TEXT) == OK, "YAML parses")
-	expect(yaml.get_document_count() == 3, "YAML: 3 documents")
-	expect(yaml.data["name"] == "knight", "YAML: data is the first document")
-	expect(yaml.get_document(1)["name"] == "archer", "YAML: second document")
-	expect(yaml.get_document(2).size() == 2, "YAML: third document has 2 items")
 
 
 func _test_toml() -> void:
@@ -169,7 +154,6 @@ func _test_text_document() -> void:
 		"INI": INI_TEXT,
 		"XML": XML_TEXT,
 		"TOML": TOML_TEXT,
-		"YAML": YAML_TEXT,
 	}
 	for cls in texts:
 		var format = ClassDB.instantiate(cls)
@@ -183,7 +167,6 @@ func _test_text_document() -> void:
 		"INI": "[broken\n",
 		"XML": "<a>",
 		"TOML": "[a\n",
-		"YAML": "a: [1,\n",
 	}
 	for cls in broken:
 		var format = ClassDB.instantiate(cls)

@@ -1,80 +1,35 @@
 using Godot;
 
-namespace TruelyInteractive.YamlFormat;
+namespace TruelyInteractive.YamlModule;
 
-/// <summary>Minimal example of YAML: the snippets of the wiki guide, in order. Same as scripts/gd/Example.gd.</summary>
-/// <remarks>YamlGameSettings, YamlAudioSettings and YamlPlayerProfile are the GDScript classes of yaml/scripts/gd.</remarks>
+/// <summary>Minimal example of YAML: the snippets of the wiki guide, in order. Same as scripts/gd/Example.gd.
+/// Wiki: https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/YAML</summary>
 public partial class Example : Node
 {
-    private const string Scripts = "res://yaml/scripts/gd/";
-    private static readonly Yaml Stats = GD.Load<Yaml>("res://yaml/resources/enemies.yaml");
-
-    [Export] public string EnemyName { get; set; } = "Slime";
-    public int Hp { get; private set; }
-    public float Speed { get; private set; }
-
     public override void _Ready()
     {
-        // Using the API
-        var enemies = GD.Load<Yaml>("res://yaml/resources/enemies.yaml");
-        GD.Print(enemies.GetValue("enemies/0/name"));
-        GD.Print(enemies.GetValue("enemies/1/flying", false));
-
-        var mine = new Yaml();
-        mine.Parse(enemies.EncodeToText());
-        mine.SetValue("enemies/2", new Godot.Collections.Dictionary { { "name", "Ghost" }, { "hp", 20 } });
-        mine.Save("user://enemies.yaml");
-
-        // Enemy stats from the file: the guide's Enemy is a CharacterBody2D, here this node reads the stats.
-        EnemyName = "Bat";
-        ReadStats();
-        GD.Print(EnemyName, ": ", Hp, " hp, speed ", Speed);
-
-        // Save your own resource as YAML
-        Resource settings = MakeSettings();
-        ResourceSaver.Save(settings, "user://settings.yaml");
-        var loaded = GD.Load<Resource>("user://settings.yaml");
-        string text = Yaml.Serialize(settings);
-        GD.Print(loaded.Get("title"));
+        // A list of records, block style, no type marker
+        var kills = new Godot.Collections.Dictionary { ["id"] = "kills", ["value"] = 3 };
+        var other = new Godot.Collections.Dictionary { ["id"] = "no", ["tags"] = new Godot.Collections.Array { "melee", "metal" }, ["note"] = default(Variant) };
+        var statistics = new Godot.Collections.Array { kills, other };
+        var text = YamlSerializer.Serialize(statistics);
         GD.Print(text);
-        GetTree().Quit();
-    }
-
-    private void ReadStats()
-    {
-        foreach (var entry in Stats.Data.AsGodotDictionary()["enemies"].AsGodotArray())
+        // Read back: a quoted "no" is text, 3 is an int
+        var records = YamlDeserializer.Deserialize(text, default).AsGodotArray();
+        GD.Print(records[0].AsGodotDictionary()["value"], " ", records[1].AsGodotDictionary()["id"]);
+        // A name puts the list under items:, a file call writes and reads a file
+        var options = new YamlOptions();
+        options.Name = "items";
+        YamlSerializer.SerializeToFile("user://statistics.yaml", statistics, options);
+        var result = YamlDeserializer.TryDeserializeFromFile("user://statistics.yaml", default, options);
+        if (!result.IsOk())
         {
-            var stats = entry.AsGodotDictionary();
-            if ((string)stats["name"] == EnemyName)
-            {
-                Hp = (int)stats["hp"];
-                Speed = (float)stats["speed"];
-                return;
-            }
+            GD.Print(result.GetErrorMessage(), " at line ", result.GetErrorLine());
         }
-        GD.PushError($"No stats for {EnemyName} in enemies.yaml");
-    }
-
-    /// <summary>The YamlGameSettings of the guide's file.</summary>
-    private static Resource MakeSettings()
-    {
-        Resource settings = New("game_settings.gd");
-        settings.Set("title", "Space Trader");
-        settings.Set("quality", 2);
-        settings.Set("resolution", new Vector2I(1920, 1080));
-        settings.Set("fullscreen", true);
-        settings.Set("audio", New("audio_settings.gd"));
-        Resource ann = New("player_profile.gd");
-        ann.Set("name", "Ann");
-        ann.Set("level", 12);
-        var profiles = settings.Get("profiles").AsGodotArray();
-        profiles.Add(ann);
-        return settings;
-    }
-
-    private static Resource New(string script)
-    {
-        var gdScript = GD.Load<GDScript>(Scripts + script);
-        return (Resource)gdScript.New();
+        // Anchors and aliases are read, the value is copied; the first document is used
+        var reader = YamlReader.Open("user://statistics.yaml", options);
+        GD.Print(reader.ReadRecords(10).Count);
+        reader.Close();
+        GetTree().Quit();
     }
 }
