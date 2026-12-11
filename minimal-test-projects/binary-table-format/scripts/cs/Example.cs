@@ -32,12 +32,6 @@ public partial class Example : Node
         DataTable loadedColumns = DataTable.LoadTable("user://items_columns.gdtable");
         GD.Print("Columns layout rows: ", loadedColumns.GetRowCount());
 
-        // Raw layout: no header, the schema is needed to read the bytes.
-        var rawOptions = new SerializerOptions { BinaryLayout = SerializerOptions.TableLayout.Raw };
-        byte[] rawBytes = items.ToBytes(DataTable.Format.Binary, rawOptions);
-        DataTable fromRaw = DataTable.CreateFromBytes(rawBytes, DataTable.Format.Binary, items.Schema, rawOptions);
-        GD.Print("Raw bytes: ", rawBytes.Length, " rows: ", fromRaw.GetRowCount());
-
         // Stream the rows of a file one by one.
         var reader = new DataTableReader();
         reader.Open("user://items.gdtable");
