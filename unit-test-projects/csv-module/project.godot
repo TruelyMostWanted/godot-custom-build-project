@@ -10,10 +10,10 @@ config_version=5
 
 [application]
 
-config/name="csv"
-config/description="Unit tests of the guide csv, in GDScript and C#."
+config/name="csv-module"
+config/description="Unit tests of the guide csv-module, in GDScript and C#."
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 
 [dotnet]
 
-project/assembly_name="CsvTests"
+project/assembly_name="CsvModuleTests"
