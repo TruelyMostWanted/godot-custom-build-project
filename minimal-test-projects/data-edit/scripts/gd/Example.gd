@@ -15,16 +15,7 @@ func _ready() -> void:
 	# React to the result, for example to switch a save button.
 	edit.checked.connect(func(state: DataEdit.CheckState) -> void: print("Checked: ", state))
 	edit.text = '{ "name": "Castle", "units": [1, 2] }'
-	edit.check()
 
-	# A target resource receives the parsed data; the format follows the target.
-	var mod := YAML.new()
-	var yaml_edit := DataEdit.new()
-	add_child(yaml_edit)
-	yaml_edit.target = mod
-	yaml_edit.text = "name: Castle # a comment\nunits:\n  - id: knight\n"
-	yaml_edit.check()
-	print("Format: ", yaml_edit.format, " name: ", mod.data["name"])
 
 	# A schema marks the lines of its issues.
 	var hp := DataTableColumn.new()

@@ -107,7 +107,7 @@ public partial class Test : FeatureTest
         Write(path, "- 1\n---\n- 2\n");
         var reader = YamlReader.Open(path);
         ExpectEqual(reader.ReadRecords(10).Count, 1, "only the first document is read");
-        ExpectEqual(reader.GetResult().GetWarnings().Count, 1, "the reader says that more documents follow");
+        ExpectEqual(reader.GetResult().GetWarnings().Length, 1, "the reader says that more documents follow");
         reader.Close();
         var all = YamlReader.Open(path);
         ExpectEqual(all.ReadDocuments().Count, 2, "ReadDocuments gives every document");

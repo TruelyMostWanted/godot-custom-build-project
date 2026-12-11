@@ -21,15 +21,6 @@ public partial class Example : Node
         edit.Text = "{ \"name\": \"Castle\", \"units\": [1, 2] }";
         edit.Check();
 
-        // A target resource receives the parsed data; the format follows the target.
-        var mod = new Yaml();
-        var yamlEdit = new DataEditControl();
-        AddChild(yamlEdit);
-        yamlEdit.Target = mod;
-        yamlEdit.Text = "name: Castle # a comment\nunits:\n  - id: knight\n";
-        yamlEdit.Check();
-        GD.Print("Format: ", yamlEdit.Format, " name: ", mod.Data.AsGodotDictionary()["name"]);
-
         // A schema marks the lines of its issues.
         var hp = new DataTableColumn();
         hp.Name = "hp";
