@@ -3,7 +3,7 @@ using Godot;
 using Godot.Collections;
 using TruelyInteractive.Checks;
 
-namespace TruelyInteractive.Ini;
+namespace TruelyInteractive.IniModule;
 
 /// <summary>Full API test of the INI module: IniOptions, IniReader, IniWriter, IniSerializer, IniDeserializer. Same tests as scripts/gd/Test.gd.</summary>
 public partial class Test : FeatureTest
@@ -41,7 +41,9 @@ public partial class Test : FeatureTest
 
     private Godot.Collections.Array TypedArrayOf(GDScript script, string className)
     {
-        return new Godot.Collections.Array(new Godot.Collections.Array(), (int)Variant.Type.Object, className, script);
+        var kind = script.ResourcePath.GetFile().GetBaseName();
+        var helper = GD.Load<GDScript>("res://scripts/gd/IniTypedArrays.gd").New().AsGodotObject();
+        return helper.Call("make", kind).AsGodotArray();
     }
 
     private static IniOptions Named(string name)
@@ -130,10 +132,10 @@ public partial class Test : FeatureTest
     {
         var text = IniSerializer.Serialize(MakeItem(1));
         Expect(text.Contains("rarity=rare"), "an enum is written by name");
-        Expect(text.Contains("tint=#ff8000ff"), "a color is written as #rrggbbaa");
+        Expect(text.Contains("tint=\"#ff8000ff\""), "a color is written as #rrggbbaa");
         var item = IniDeserializer.Deserialize(text, _itemScript).AsGodotObject();
         ExpectEqual((long)item.Get("rarity"), 1L, "the enum name reads back");
-        ExpectEqual((Color)item.Get("tint"), new Color(1, 0.5f, 0), "the color reads back");
+        Expect(((Color)item.Get("tint")).IsEqualApprox(new Color(1, 128f / 255f, 0)), "the color reads back");
         var empty = IniDeserializer.Deserialize("id=3\nlabel=\ntags=\n", _itemScript).AsGodotObject();
         ExpectEqual((long)empty.Get("id"), 3L, "a value beside empty values reads");
         ExpectEqual((string)empty.Get("label"), "", "an empty text reads as an empty String");

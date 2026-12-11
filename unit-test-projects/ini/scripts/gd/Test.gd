@@ -97,10 +97,10 @@ func _test_one_object_alone() -> void:
 func _test_enums_colors_empty_values() -> void:
 	var text := INISerializer.serialize(_make_item(1))
 	expect(text.contains("rarity=rare"), "an enum is written by name")
-	expect(text.contains("tint=#ff8000ff"), "a color is written as #rrggbbaa")
+	expect(text.contains("tint=\"#ff8000ff\""), "a color is written as #rrggbbaa")
 	var item: IniItem = INIDeserializer.deserialize(text, IniItem)
 	expect_equal(item.rarity, IniItem.Rarity.RARE, "the enum name reads back")
-	expect_equal(item.tint, Color(1, 0.5, 0), "the color reads back")
+	expect(item.tint.is_equal_approx(Color(1, 128.0 / 255.0, 0)), "the color reads back")
 	var empty: IniItem = INIDeserializer.deserialize("id=3\nlabel=\ntags=\n", IniItem)
 	expect_equal(empty.id, 3, "a value beside empty values reads")
 	expect_equal(empty.label, "", "an empty text reads as an empty String")

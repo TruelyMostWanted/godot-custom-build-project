@@ -1,6 +1,6 @@
 using Godot;
 
-namespace TruelyInteractive.Ini;
+namespace TruelyInteractive.IniModule;
 
 /// <summary>Minimal example of INI: the snippets of the wiki guide, in order. Same as scripts/gd/Example.gd.</summary>
 public partial class Example : Node
