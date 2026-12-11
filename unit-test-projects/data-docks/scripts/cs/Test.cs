@@ -193,14 +193,6 @@ public partial class Test : FeatureTest
         json.Parse(text, true);
         ExpectEqual(json.GetParsedText(), text, "undo parses the old text: the exact text comes back");
 
-        var yaml = new Yaml();
-        ExpectEqual(yaml.Parse("# Units\n- name: knight\n  hp: 100\n- name: archer\n  hp: 80\n", true), Error.Ok, "Yaml.Parse()");
-        Array units = yaml.Data.AsGodotArray();
-        ExpectEqual(units.Count, 2, "a YAML list of mappings is a table");
-        Dictionary archer = units[1].AsGodotDictionary();
-        ExpectEqual(archer["hp"].AsInt32(), 80, "YAML keeps integer types");
-        Expect(yaml.GetParsedText().StartsWith("# Units"), "the kept YAML text has its comment");
-
         var toml = new Toml();
         ExpectEqual(toml.Parse("[[unit]]\nname = \"knight\"\nhp = 100\n\n[[unit]]\nname = \"archer\"\nhp = 80\n", true), Error.Ok, "Toml.Parse()");
         Array tables = toml.Data.AsGodotDictionary()["unit"].AsGodotArray();

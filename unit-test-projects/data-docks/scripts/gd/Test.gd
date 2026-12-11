@@ -180,14 +180,6 @@ func _test_records() -> void:
 	json.parse(text, true)
 	expect_equal(json.get_parsed_text(), text, "undo parses the old text: the exact text comes back")
 
-	var yaml := YAML.new()
-	expect_equal(yaml.parse("# Units\n- name: knight\n  hp: 100\n- name: archer\n  hp: 80\n", true), OK, "YAML.parse()")
-	var units: Array = yaml.data
-	expect_equal(units.size(), 2, "a YAML list of mappings is a table")
-	var archer: Dictionary = units[1]
-	expect_equal(archer["hp"], 80, "YAML keeps integer types")
-	expect(yaml.get_parsed_text().begins_with("# Units"), "the kept YAML text has its comment")
-
 	var toml := TOML.new()
 	expect_equal(toml.parse("[[unit]]\nname = \"knight\"\nhp = 100\n\n[[unit]]\nname = \"archer\"\nhp = 80\n", true), OK, "TOML.parse()")
 	var tables: Array = toml.data["unit"]

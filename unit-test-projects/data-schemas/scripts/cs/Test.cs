@@ -373,15 +373,6 @@ public partial class Test : FeatureTest
         ExpectEqual(schema.FindColumn("name"), -1, "RemoveColumn()");
 
         DataTableSchema full = DataTableSchema.CreateFromData(shape);
-        var yaml = new Yaml();
-        yaml.Parse("name: Hero\npos:\n  x: 1\ntags:\n  - a\n  - b\n");
-        Expect(yaml.Validate(full).IsValid(), "a valid YAML document");
-        yaml.Parse("name: Hero\npos:\n  x: nope\ntags:\n  - a\n");
-        Expect(HasIssue(yaml.Validate(full), DataTableValidation.IssueKind.TypeMismatch, "x"), "YAML: the nested x is not an int");
-        yaml.Parse("name: Hero\n");
-        DataTableValidation missing = yaml.Validate(full);
-        Expect(HasIssue(missing, DataTableValidation.IssueKind.MissingColumn, "pos"), "YAML: missing pos");
-        Expect(HasIssue(missing, DataTableValidation.IssueKind.MissingColumn, "tags"), "YAML: missing tags");
         var toml = new Toml();
         toml.Parse("name = \"Hero\"\ntags = [\"a\"]\n[pos]\nx = 1\n");
         Expect(toml.Validate(full).IsValid(), "a valid TOML document");

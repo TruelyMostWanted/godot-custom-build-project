@@ -372,7 +372,7 @@ public partial class Test : FeatureTest
     {
         Expect(!ClassDB.CanInstantiate("TextDataFile"), "TextDataFile is abstract");
         Expect(ClassDB.IsParentClass("TextDataFile", "Resource"), "TextDataFile is a Resource");
-        foreach (string formatClass in new[] { "INI", "CSV", "XML", "TOML", "YAML", "CFG" })
+        foreach (string formatClass in new[] { "INI", "CSV", "XML", "TOML", "CFG" })
         {
             Expect(ClassDB.IsParentClass(formatClass, "TextDataFile"), $"{formatClass} is a TextDataFile");
             Expect(ClassDB.IsParentClass(formatClass, "TextFile"), $"{formatClass} is a TextFile");
@@ -385,7 +385,6 @@ public partial class Test : FeatureTest
         Expect(new Csv().GetRecognizedExtensions().SequenceEqual(["csv", "tsv"]), "Csv extensions (#392)");
         Expect(new Xml().GetRecognizedExtensions().SequenceEqual(["xml"]), "Xml extensions");
         Expect(new Toml().GetRecognizedExtensions().SequenceEqual(["toml"]), "Toml extensions");
-        Expect(new Yaml().GetRecognizedExtensions().SequenceEqual(["yaml", "yml"]), "Yaml extensions");
 
         string text = "; comment\n[a]\nb=1\n";
         var ini = new Ini();

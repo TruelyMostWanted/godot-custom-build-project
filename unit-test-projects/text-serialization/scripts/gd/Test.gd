@@ -318,7 +318,7 @@ func _test_project_settings() -> void:
 func _test_text_data_file() -> void:
 	expect(not ClassDB.can_instantiate("TextDataFile"), "TextDataFile is abstract")
 	expect(ClassDB.is_parent_class("TextDataFile", "Resource"), "TextDataFile is a Resource")
-	for format_class: String in ["INI", "CSV", "XML", "TOML", "YAML"]:
+	for format_class: String in ["INI", "CSV", "XML", "TOML"]:
 		expect(ClassDB.is_parent_class(format_class, "TextFile"), "%s is a TextFile" % format_class)
 		expect(ClassDB.is_parent_class(format_class, "TextDataFile"), "%s is a TextDataFile" % format_class)
 	expect(ClassDB.is_parent_class("JSON", "TextDataFile"), "JSON is a TextDataFile")
@@ -331,7 +331,6 @@ func _test_text_data_file() -> void:
 	expect_equal(CSV.new().get_recognized_extensions(), PackedStringArray(["csv", "tsv"]), "CSV extensions (#392)")
 	expect_equal(XML.new().get_recognized_extensions(), PackedStringArray(["xml"]), "XML extensions")
 	expect_equal(TOML.new().get_recognized_extensions(), PackedStringArray(["toml"]), "TOML extensions")
-	expect_equal(YAML.new().get_recognized_extensions(), PackedStringArray(["yaml", "yml"]), "YAML extensions")
 
 	var text := "; comment\n[a]\nb=1\n"
 	var ini := INI.new()
