@@ -9,6 +9,9 @@ namespace TruelyInteractive.Sqlite;
 public partial class Test : FeatureTest
 {
     private const string DbPath = "user://sqlite_test.db";
+    private const string TableDb = "user://sqlite_table_checks.db";
+    private GDScript _itemScript;
+    private GDScript _objectiveScript;
     private const string ShippedDb = "res://resources/items.db";
     private const string MissingDb = "user://sqlite_test_missing.db";
     private const string NewResDb = "res://resources/new.db";
@@ -23,7 +26,7 @@ public partial class Test : FeatureTest
 
     private readonly SQLiteDatabase _db = new();
 
-    protected override Task RunTests()
+    protected override async Task RunTests()
     {
         RemoveDb();
         TestOpenAndClose();
@@ -40,7 +43,14 @@ public partial class Test : FeatureTest
         TestSaveFormats();
         TestSaveExtensions();
         RemoveDb();
-        return Task.CompletedTask;
+        _itemScript = GD.Load<GDScript>("res://scripts/gd/SqliteItem.gd");
+        _objectiveScript = GD.Load<GDScript>("res://scripts/gd/SqliteObjective.gd");
+        TestOptions();
+        TestTableRoundTrip();
+        TestTableErrors();
+        TestOldTableAndLayout();
+        await TestTableRequests();
+        RemoveTableDb();
     }
 
     private static void RemoveDb()
@@ -324,5 +334,216 @@ public partial class Test : FeatureTest
         }
         Expect(!extensions.Contains("tres"), "SQLiteDatabase offers no .tres");
         Expect(!extensions.Contains("res"), "SQLiteDatabase offers no .res");
+    }
+
+    private void RemoveTableDb()
+    {
+        foreach (var suffix in new[] { "", "-journal", "-wal", "-shm" })
+        {
+            DirAccess.RemoveAbsolute(TableDb + suffix);
+        }
+    }
+
+    private Godot.Collections.Array TypedArrayOf(GDScript script)
+    {
+        var kind = script.ResourcePath.GetFile().GetBaseName();
+        var helper = GD.Load<GDScript>("res://scripts/gd/SqliteTypedArrays.gd").New().AsGodotObject();
+        return helper.Call("make", kind).AsGodotArray();
+    }
+
+    private Godot.Collections.Array Items()
+    {
+        var items = TypedArrayOf(_itemScript);
+        foreach (var (id, price, kind) in new[] { ("sword", 120, 1), ("shield", 80, 0), ("bow", 60, 0) })
+        {
+            var item = (GodotObject)_itemScript.New();
+            item.Set("id", id);
+            item.Set("price", price);
+            item.Set("kind", kind);
+            item.Set("tags", new string[] { "melee", "metal" });
+            item.Set("data", new byte[] { 0, 1, 254, 255 });
+            if (id == "sword")
+            {
+                var objectives = item.Get("objectives").AsGodotArray();
+                for (int i = 0; i < 2; i++)
+                {
+                    var objective = (GodotObject)_objectiveScript.New();
+                    objective.Set("label", "sword-" + i);
+                    objective.Set("done", i == 0);
+                    objectives.Add(objective);
+                }
+            }
+            items.Add(item);
+        }
+        return items;
+    }
+
+    private static SQLiteOptions Keyed(string key)
+    {
+        var options = new SQLiteOptions();
+        options.Key = key;
+        return options;
+    }
+
+    private SQLiteDatabase OpenTableDb()
+    {
+        RemoveTableDb();
+        var db = new SQLiteDatabase();
+        ExpectEqual(db.Open(TableDb), Error.Ok, "the table database opens");
+        return db;
+    }
+
+    private static string Declared(SQLiteDatabase db, string table, string columnName)
+    {
+        foreach (SQLiteColumn column in db.GetColumns(table))
+        {
+            if (column.Name == columnName)
+            {
+                return column.DeclaredType;
+            }
+        }
+        return "<missing>";
+    }
+
+    private void TestOptions()
+    {
+        var options = new SQLiteOptions();
+        ExpectEqual(options.Key, "", "SQLiteOptions.Key is empty by default");
+        ExpectEqual(options.BuildOnWorker, false, "SQLiteOptions.BuildOnWorker is false by default");
+        options.Key = "id";
+        options.BuildOnWorker = true;
+        ExpectEqual(options.Key, "id", "SQLiteOptions.Key is set");
+        ExpectEqual(options.BuildOnWorker, true, "SQLiteOptions.BuildOnWorker is set");
+        var mapping = new DataMapperOptions();
+        options.Mapping = mapping;
+        Expect(options.Mapping == mapping, "SQLiteOptions.Mapping is set");
+        Expect(SQLiteOptions.CreateFromProjectSettings() != null, "CreateFromProjectSettings returns SQLiteOptions");
+        var saved = "user://sqlite_options_check.tres";
+        ExpectEqual(ResourceSaver.Save(options, saved), Error.Ok, "SQLiteOptions saves as a .tres");
+        var loaded = GD.Load<SQLiteOptions>(saved);
+        ExpectEqual(loaded.Key, "id", "SQLiteOptions.Key survives a .tres");
+        DirAccess.RemoveAbsolute(saved);
+    }
+
+    private void TestTableRoundTrip()
+    {
+        var db = OpenTableDb();
+        ExpectEqual(SQLiteSerializer.SerializeToTable(db, "items", Items(), Keyed("id")), Error.Ok, "SerializeToTable writes a typed array");
+        ExpectEqual(db.GetRowCount("items"), 3L, "one row per item");
+        ExpectEqual(db.GetRowCount("items.objectives"), 2L, "a list of objects is the inner table items.objectives");
+        ExpectEqual(Declared(db, "items", "id"), "TEXT", "the key is TEXT");
+        ExpectEqual(Declared(db, "items", "price"), "INTEGER", "an int is INTEGER");
+        ExpectEqual(Declared(db, "items", "ratio"), "REAL", "a float is REAL");
+        ExpectEqual(Declared(db, "items", "data"), "BLOB", "bytes are BLOB");
+        Expect(Declared(db, "items", "grid_size.x").StartsWith("INTEGER"), "a value with parts is one column per part");
+        Expect(Declared(db, "items", "tags").StartsWith("TEXT"), "a list of text is TEXT");
+        foreach (string table in db.GetTableNames())
+        {
+            foreach (SQLiteColumn column in db.GetColumns(table))
+            {
+                Expect(!column.Name.StartsWith("$"), "no type marker column in " + table);
+            }
+        }
+        var target = TypedArrayOf(_itemScript);
+        ExpectEqual(SQLiteDeserializer.DeserializeTableInto(db, "items", target, Keyed("id")), Error.Ok, "DeserializeTableInto fills a typed array");
+        ExpectEqual(target.Count, 3, "three items are read");
+        var sword = (GodotObject)target[0];
+        ExpectEqual((string)sword.Get("id"), "sword", "the order is the insertion order");
+        ExpectEqual((long)sword.Get("price"), 120L, "an int reads back");
+        ExpectEqual((double)sword.Get("ratio"), 0.5, "a float reads back");
+        ExpectEqual((bool)sword.Get("active"), true, "a bool reads back");
+        ExpectEqual((long)sword.Get("kind"), 1L, "an enum reads back");
+        ExpectEqual((string)((GodotObject)target[1]).Get("id"), "shield", "the second item");
+        ExpectEqual(((Color)sword.Get("tint")).ToHtml(), new Color(1, 0, 0).ToHtml(), "a color reads back");
+        ExpectEqual((Vector2I)sword.Get("grid_size"), new Vector2I(2, 1), "a value with parts reads back");
+        ExpectEqual(((string[])sword.Get("tags")).Length, 2, "a list of text reads back");
+        ExpectEqual(((byte[])sword.Get("data")).Length, 4, "bytes read back");
+        var objectives = sword.Get("objectives").AsGodotArray();
+        ExpectEqual(objectives.Count, 2, "the inner list reads back");
+        ExpectEqual((string)((GodotObject)objectives[1]).Get("label"), "sword-1", "an inner element reads back");
+        ExpectEqual((bool)((GodotObject)objectives[0]).Get("done"), true, "an inner bool reads back");
+        ExpectEqual(((GodotObject)target[1]).Get("objectives").AsGodotArray().Count, 0, "an item without an inner list reads an empty list");
+        var typed = SQLiteDeserializer.DeserializeTable(db, "items", TypedArrayOf(_itemScript), Keyed("id")).AsGodotArray();
+        ExpectEqual(typed.Count, 3, "DeserializeTable with a type reads an array");
+        var plain = SQLiteDeserializer.DeserializeTable(db, "items", default, Keyed("id")).AsGodotArray();
+        Expect(plain[0].VariantType == Variant.Type.Dictionary, "DeserializeTable without a type reads dictionaries");
+        ExpectEqual(SQLiteSerializer.SerializeToTable(db, "plain", Items()), Error.Ok, "SerializeToTable without a key");
+        var plainTarget = TypedArrayOf(_itemScript);
+        ExpectEqual(SQLiteDeserializer.DeserializeTableInto(db, "plain", plainTarget), Error.Ok, "a table without a key reads back");
+        ExpectEqual(((GodotObject)plainTarget[0]).Get("objectives").AsGodotArray().Count, 2, "the hidden row number links the inner rows");
+        var one = (GodotObject)Items()[0];
+        ExpectEqual(SQLiteSerializer.SerializeToTable(db, "one", one, Keyed("id")), Error.Ok, "one object alone is a one-row table");
+        var oneBack = SQLiteDeserializer.DeserializeTable(db, "one", _itemScript, Keyed("id")).AsGodotObject();
+        ExpectEqual((string)oneBack.Get("id"), "sword", "one object reads back");
+        ExpectEqual(SQLiteSerializer.SerializeToTable(db, "empty", TypedArrayOf(_itemScript), Keyed("id")), Error.Ok, "an empty list creates the table");
+        Expect(db.HasTable("empty"), "the empty table exists");
+        Expect(SQLiteSerializer.TrySerializeToTable(db, "tried", Items(), Keyed("id")).IsOk(), "TrySerializeToTable returns an ok result");
+        var triedTarget = TypedArrayOf(_itemScript);
+        Expect(SQLiteDeserializer.TryDeserializeTableInto(db, "tried", triedTarget, Keyed("id")).IsOk(), "TryDeserializeTableInto returns an ok result");
+        var tried = SQLiteDeserializer.TryDeserializeTable(db, "tried", TypedArrayOf(_itemScript), Keyed("id"));
+        Expect(tried.IsOk(), "TryDeserializeTable returns an ok result");
+        ExpectEqual(tried.GetValue().AsGodotArray().Count, 3, "the result holds the items");
+        ExpectEqual(SQLiteSerializer.SerializeToTable(db, "items", Items(), Keyed("id")), Error.Ok, "writing an existing table replaces it");
+        ExpectEqual(db.GetRowCount("items"), 3L, "a replaced table has no duplicate rows");
+        db.BeginTransaction();
+        ExpectEqual(SQLiteSerializer.SerializeToTable(db, "inner", Items(), Keyed("id")), Error.Ok, "a write inside a transaction of the caller");
+        Expect(db.IsInTransaction(), "the transaction of the caller stays open");
+        db.Rollback();
+        Expect(!db.HasTable("inner"), "a rolled back write leaves no table");
+        db.Close();
+    }
+
+    private void TestTableErrors()
+    {
+        var db = OpenTableDb();
+        ExpectEqual(SQLiteSerializer.TrySerializeToTable(null, "items", Items()).GetError(), Error.Unconfigured, "no database is ERR_UNCONFIGURED");
+        ExpectEqual(SQLiteSerializer.TrySerializeToTable(db, "", Items()).GetError(), Error.InvalidParameter, "an empty table name is refused");
+        ExpectEqual(SQLiteSerializer.TrySerializeToTable(db, "a.b", Items()).GetError(), Error.InvalidParameter, "a dot in the table name is refused");
+        ExpectEqual(SQLiteSerializer.TrySerializeToTable(db, "sqlite_items", Items()).GetError(), Error.InvalidParameter, "a name with the sqlite_ prefix is refused");
+        var target = TypedArrayOf(_itemScript);
+        ExpectEqual(SQLiteDeserializer.TryDeserializeTableInto(db, "missing", target).GetError(), Error.FileNotFound, "a missing table is ERR_FILE_NOT_FOUND");
+        ExpectEqual(SQLiteSerializer.SerializeToTable(db, "items", Items(), Keyed("id")), Error.Ok, "a keyed table is written");
+        var path = db.GetDatabasePath();
+        db.Close();
+        ExpectEqual(db.Open(path, SQLiteDatabase.OpenMode.ReadOnly), Error.Ok, "the database opens read-only");
+        ExpectEqual(SQLiteSerializer.TrySerializeToTable(db, "items", Items()).GetError(), Error.FileCantWrite, "a read-only database is ERR_FILE_CANT_WRITE");
+        db.Close();
+    }
+
+    private void TestOldTableAndLayout()
+    {
+        var db = OpenTableDb();
+        db.Execute("CREATE TABLE \"old\" (\"label\" TEXT PRIMARY KEY, \"done\" BOOLEAN) WITHOUT ROWID;");
+        db.Execute("INSERT INTO \"old\" VALUES ('b', 1), ('a', 0);");
+        var plain = SQLiteDeserializer.DeserializeTable(db, "old", default).AsGodotArray();
+        ExpectEqual(plain.Count, 2, "a 0.3.2 table reads two rows");
+        ExpectEqual((string)plain[0].AsGodotDictionary()["label"], "a", "a WITHOUT ROWID table is read in key order");
+        Expect(plain[1].AsGodotDictionary()["done"].VariantType == Variant.Type.Bool, "a BOOLEAN column reads as bool");
+        var target = TypedArrayOf(_objectiveScript);
+        ExpectEqual(SQLiteDeserializer.DeserializeTableInto(db, "old", target), Error.Ok, "a 0.3.2 table fills a typed array");
+        ExpectEqual((string)((GodotObject)target[1]).Get("label"), "b", "the typed element has the label");
+        ExpectEqual((bool)((GodotObject)target[1]).Get("done"), true, "the typed element has the bool");
+        SQLiteSerializer.SerializeToTable(db, "items", Items(), Keyed("id"));
+        var layout = db.GetTableLayout("items");
+        Expect(layout != null, "GetTableLayout returns a DataLayout");
+        Expect(layout.Columns.Count >= 8, "the layout has the columns of the table");
+        db.Close();
+    }
+
+    private async Task TestTableRequests()
+    {
+        var db = OpenTableDb();
+        var save = SQLiteSerializer.RequestSerializeToTable(db, "items", Items(), Keyed("id"));
+        ExpectEqual(db.Execute("SELECT 1;"), Error.Busy, "a held database is busy");
+        await ToSignal(save, LoadRequest.SignalName.Finished);
+        Expect(save.GetResult().IsOk(), "RequestSerializeToTable writes the table");
+        ExpectEqual(db.Execute("SELECT 1;"), Error.Ok, "the database is free after the request");
+        ExpectEqual(db.GetRowCount("items"), 3L, "the table has three rows");
+        var target = TypedArrayOf(_itemScript);
+        var load = SQLiteDeserializer.RequestDeserializeTableInto(db, "items", target, Keyed("id"));
+        await ToSignal(load, LoadRequest.SignalName.Finished);
+        Expect(load.GetResult().IsOk(), "RequestDeserializeTableInto reads the table");
+        ExpectEqual(target.Count, 3, "the target is filled on the main thread");
+        db.Close();
     }
 }

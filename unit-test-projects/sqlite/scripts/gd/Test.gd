@@ -2,6 +2,7 @@ extends FeatureTest
 ## Full API test of SQLite (SQLiteDatabase, SQLiteStatement, SQLiteColumn). Same tests as scripts/cs/Test.cs.
 
 const DB_PATH := "user://sqlite_test.db"
+const TABLE_DB := "user://sqlite_table_checks.db"
 const SHIPPED_DB := "res://resources/items.db"
 const MISSING_DB := "user://sqlite_test_missing.db"
 const NEW_RES_DB := "res://resources/new.db"
@@ -33,6 +34,12 @@ func _run_tests() -> void:
 	_test_save_formats()
 	_remove_db()
 	_test_save_extensions()
+	_test_options()
+	_test_table_round_trip()
+	_test_table_errors()
+	_test_old_table_and_layout()
+	await _test_table_requests()
+	_remove_table_db()
 
 
 func _remove_db() -> void:
@@ -288,3 +295,183 @@ func _test_save_extensions() -> void:
 		expect(extension in extensions, "SQLiteDatabase offers .%s" % extension)
 	expect(not "tres" in extensions, "SQLiteDatabase offers no .tres")
 	expect(not "res" in extensions, "SQLiteDatabase offers no .res")
+
+
+func _remove_table_db() -> void:
+	for suffix: String in ["", "-journal", "-wal", "-shm"]:
+		DirAccess.remove_absolute(TABLE_DB + suffix)
+
+
+func _items() -> Array[SqliteItem]:
+	var items: Array[SqliteItem] = []
+	for entry: Array in [["sword", 120, 1], ["shield", 80, 0], ["bow", 60, 0]]:
+		var item := SqliteItem.new()
+		item.id = entry[0]
+		item.price = entry[1]
+		item.kind = entry[2]
+		item.tags = PackedStringArray(["melee", "metal"])
+		item.data = PackedByteArray([0, 1, 254, 255])
+		if item.id == "sword":
+			for i in 2:
+				var objective := SqliteObjective.new()
+				objective.label = "sword-%d" % i
+				objective.done = i == 0
+				item.objectives.append(objective)
+		items.append(item)
+	return items
+
+
+func _item_type() -> Array[SqliteItem]:
+	var proto: Array[SqliteItem] = []
+	return proto
+
+
+func _keyed(key: String) -> SQLiteOptions:
+	var options := SQLiteOptions.new()
+	options.key = key
+	return options
+
+
+func _open_table_db() -> SQLiteDatabase:
+	_remove_table_db()
+	var db := SQLiteDatabase.new()
+	expect_equal(db.open(TABLE_DB), OK, "the table database opens")
+	return db
+
+
+func _declared(db: SQLiteDatabase, table: String, column_name: String) -> String:
+	for column: SQLiteColumn in db.get_columns(table):
+		if column.name == column_name:
+			return column.declared_type
+	return "<missing>"
+
+
+func _test_options() -> void:
+	var options := SQLiteOptions.new()
+	expect_equal(options.key, "", "SQLiteOptions.key is empty by default")
+	expect_equal(options.build_on_worker, false, "SQLiteOptions.build_on_worker is false by default")
+	options.key = "id"
+	options.build_on_worker = true
+	expect_equal(options.key, "id", "SQLiteOptions.key is set")
+	expect_equal(options.build_on_worker, true, "SQLiteOptions.build_on_worker is set")
+	var mapping := DataMapperOptions.new()
+	options.mapping = mapping
+	expect(options.mapping == mapping, "SQLiteOptions.mapping is set")
+	expect(SQLiteOptions.create_from_project_settings() is SQLiteOptions, "create_from_project_settings returns SQLiteOptions")
+	var saved := "user://sqlite_options_check.tres"
+	expect_equal(ResourceSaver.save(options, saved), OK, "SQLiteOptions saves as a .tres")
+	var loaded: SQLiteOptions = load(saved)
+	expect_equal(loaded.key, "id", "SQLiteOptions.key survives a .tres")
+	DirAccess.remove_absolute(saved)
+
+
+func _test_table_round_trip() -> void:
+	var db := _open_table_db()
+	expect_equal(SQLiteSerializer.serialize_to_table(db, "items", _items(), _keyed("id")), OK, "serialize_to_table writes a typed array")
+	expect_equal(db.get_row_count("items"), 3, "one row per item")
+	expect_equal(db.get_row_count("items.objectives"), 2, "a list of objects is the inner table items.objectives")
+	expect_equal(_declared(db, "items", "id"), "TEXT", "the key is TEXT")
+	expect_equal(_declared(db, "items", "price"), "INTEGER", "an int is INTEGER")
+	expect_equal(_declared(db, "items", "ratio"), "REAL", "a float is REAL")
+	expect_equal(_declared(db, "items", "data"), "BLOB", "bytes are BLOB")
+	expect(_declared(db, "items", "grid_size.x").begins_with("INTEGER"), "a value with parts is one column per part")
+	expect(_declared(db, "items", "tags").begins_with("TEXT"), "a list of text is TEXT")
+	for table: String in db.get_table_names():
+		for column: SQLiteColumn in db.get_columns(table):
+			expect(not column.name.begins_with("$"), "no type marker column in %s" % table)
+	var target: Array[SqliteItem] = []
+	expect_equal(SQLiteDeserializer.deserialize_table_into(db, "items", target, _keyed("id")), OK, "deserialize_table_into fills a typed array")
+	expect_equal(target.size(), 3, "three items are read")
+	expect_equal(target[0].id, "sword", "the order is the insertion order")
+	expect_equal(target[0].price, 120, "an int reads back")
+	expect_equal(target[0].ratio, 0.5, "a float reads back")
+	expect_equal(target[0].active, true, "a bool reads back")
+	expect_equal(target[0].kind, SqliteItem.Kind.RARE, "an enum reads back")
+	expect_equal(target[1].id, "shield", "the second item")
+	expect_equal(target[0].tint.to_html(), Color(1, 0, 0).to_html(), "a color reads back")
+	expect_equal(target[0].grid_size, Vector2i(2, 1), "a value with parts reads back")
+	expect_equal(target[0].tags, PackedStringArray(["melee", "metal"]), "a list of text reads back")
+	expect_equal(target[0].data, PackedByteArray([0, 1, 254, 255]), "bytes read back")
+	expect_equal(target[0].objectives.size(), 2, "the inner list reads back")
+	expect_equal(target[0].objectives[1].label, "sword-1", "an inner element reads back")
+	expect_equal(target[0].objectives[0].done, true, "an inner bool reads back")
+	expect_equal(target[1].objectives.size(), 0, "an item without an inner list reads an empty list")
+	var typed: Variant = SQLiteDeserializer.deserialize_table(db, "items", _item_type(), _keyed("id"))
+	expect(typed is Array, "deserialize_table with a type reads an array")
+	var plain: Variant = SQLiteDeserializer.deserialize_table(db, "items", null, _keyed("id"))
+	expect(plain is Array and plain[0] is Dictionary, "deserialize_table without a type reads dictionaries")
+	expect_equal(SQLiteSerializer.serialize_to_table(db, "plain", _items()), OK, "serialize_to_table without a key")
+	var plain_target: Array[SqliteItem] = []
+	expect_equal(SQLiteDeserializer.deserialize_table_into(db, "plain", plain_target), OK, "a table without a key reads back")
+	expect_equal(plain_target[0].objectives.size(), 2, "the hidden row number links the inner rows")
+	var one := _items()[0]
+	expect_equal(SQLiteSerializer.serialize_to_table(db, "one", one, _keyed("id")), OK, "one object alone is a one-row table")
+	expect_equal(SQLiteDeserializer.deserialize_table(db, "one", SqliteItem, _keyed("id")).id, "sword", "one object reads back")
+	var empty: Array[SqliteItem] = []
+	expect_equal(SQLiteSerializer.serialize_to_table(db, "empty", empty, _keyed("id")), OK, "an empty list creates the table")
+	expect(db.has_table("empty"), "the empty table exists")
+	expect(SQLiteSerializer.try_serialize_to_table(db, "tried", _items(), _keyed("id")).is_ok(), "try_serialize_to_table returns an ok result")
+	var tried_target: Array[SqliteItem] = []
+	expect(SQLiteDeserializer.try_deserialize_table_into(db, "tried", tried_target, _keyed("id")).is_ok(), "try_deserialize_table_into returns an ok result")
+	var tried := SQLiteDeserializer.try_deserialize_table(db, "tried", _item_type(), _keyed("id"))
+	expect(tried.is_ok(), "try_deserialize_table returns an ok result")
+	expect_equal(tried.get_value().size(), 3, "the result holds the items")
+	expect_equal(SQLiteSerializer.serialize_to_table(db, "items", _items(), _keyed("id")), OK, "writing an existing table replaces it")
+	expect_equal(db.get_row_count("items"), 3, "a replaced table has no duplicate rows")
+	db.begin_transaction()
+	expect_equal(SQLiteSerializer.serialize_to_table(db, "inner", _items(), _keyed("id")), OK, "a write inside a transaction of the caller")
+	expect(db.is_in_transaction(), "the transaction of the caller stays open")
+	db.rollback()
+	expect(not db.has_table("inner"), "a rolled back write leaves no table")
+	db.close()
+
+
+func _test_table_errors() -> void:
+	var db := _open_table_db()
+	expect_equal(SQLiteSerializer.try_serialize_to_table(null, "items", _items()).get_error(), ERR_UNCONFIGURED, "no database is ERR_UNCONFIGURED")
+	expect_equal(SQLiteSerializer.try_serialize_to_table(db, "", _items()).get_error(), ERR_INVALID_PARAMETER, "an empty table name is refused")
+	expect_equal(SQLiteSerializer.try_serialize_to_table(db, "a.b", _items()).get_error(), ERR_INVALID_PARAMETER, "a dot in the table name is refused")
+	expect_equal(SQLiteSerializer.try_serialize_to_table(db, "sqlite_items", _items()).get_error(), ERR_INVALID_PARAMETER, "a name with the sqlite_ prefix is refused")
+	var target: Array[SqliteItem] = []
+	expect_equal(SQLiteDeserializer.try_deserialize_table_into(db, "missing", target).get_error(), ERR_FILE_NOT_FOUND, "a missing table is ERR_FILE_NOT_FOUND")
+	expect_equal(SQLiteSerializer.serialize_to_table(db, "items", _items(), _keyed("id")), OK, "a keyed table is written")
+	var path := db.get_database_path()
+	db.close()
+	expect_equal(db.open(path, SQLiteDatabase.OPEN_MODE_READ_ONLY), OK, "the database opens read-only")
+	expect_equal(SQLiteSerializer.try_serialize_to_table(db, "items", _items()).get_error(), ERR_FILE_CANT_WRITE, "a read-only database is ERR_FILE_CANT_WRITE")
+	db.close()
+
+
+func _test_old_table_and_layout() -> void:
+	var db := _open_table_db()
+	db.execute("CREATE TABLE \"old\" (\"label\" TEXT PRIMARY KEY, \"done\" BOOLEAN) WITHOUT ROWID;")
+	db.execute("INSERT INTO \"old\" VALUES ('b', 1), ('a', 0);")
+	var plain: Array = SQLiteDeserializer.deserialize_table(db, "old", null)
+	expect_equal(plain.size(), 2, "a 0.3.2 table reads two rows")
+	expect_equal(plain[0].label, "a", "a WITHOUT ROWID table is read in key order")
+	expect_equal(typeof(plain[1].done), TYPE_BOOL, "a BOOLEAN column reads as bool")
+	var target: Array[SqliteObjective] = []
+	expect_equal(SQLiteDeserializer.deserialize_table_into(db, "old", target), OK, "a 0.3.2 table fills a typed array")
+	expect_equal(target[1].label, "b", "the typed element has the label")
+	expect_equal(target[1].done, true, "the typed element has the bool")
+	SQLiteSerializer.serialize_to_table(db, "items", _items(), _keyed("id"))
+	var layout := db.get_table_layout("items")
+	expect(layout != null, "get_table_layout returns a DataLayout")
+	expect(layout.columns.size() >= 8, "the layout has the columns of the table")
+	db.close()
+
+
+func _test_table_requests() -> void:
+	var db := _open_table_db()
+	var save := SQLiteSerializer.request_serialize_to_table(db, "items", _items(), _keyed("id"))
+	expect_equal(db.execute("SELECT 1;"), ERR_BUSY, "a held database is busy")
+	await save.finished
+	expect(save.get_result().is_ok(), "request_serialize_to_table writes the table")
+	expect_equal(db.execute("SELECT 1;"), OK, "the database is free after the request")
+	expect_equal(db.get_row_count("items"), 3, "the table has three rows")
+	var target: Array[SqliteItem] = []
+	var load_request := SQLiteDeserializer.request_deserialize_table_into(db, "items", target, _keyed("id"))
+	await load_request.finished
+	expect(load_request.get_result().is_ok(), "request_deserialize_table_into reads the table")
+	expect_equal(target.size(), 3, "the target is filled on the main thread")
+	db.close()
