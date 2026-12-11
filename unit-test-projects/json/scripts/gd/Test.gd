@@ -105,7 +105,7 @@ func _test_round_trip() -> void:
 	expect_equal(back.size(), 2, "both records come back")
 	expect_equal(back[0].id, 1, "the id")
 	expect_equal(back[0].rarity, JsItem.Rarity.RARE, "the enum")
-	expect_equal(back[0].tint, Color(1, 0.5, 0), "the color")
+	expect(back[0].tint.is_equal_approx(Color(1, 128.0 / 255.0, 0)), "the color, stored as 8-bit hex")
 	expect_equal(back[0].tags, PackedStringArray(["melee", "metal"]), "the packed array")
 	expect_equal(back[0].child.id, 10, "the nested object")
 	expect_equal(back[1].label, "bow", "the second record")

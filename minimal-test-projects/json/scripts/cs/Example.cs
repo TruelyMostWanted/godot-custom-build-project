@@ -1,6 +1,6 @@
 using Godot;
 
-namespace TruelyInteractive.Json;
+namespace TruelyInteractive.JsonModule;
 
 /// <summary>Minimal example of Json: the snippets of the wiki guide, in order.</summary>
 public partial class Example : Node

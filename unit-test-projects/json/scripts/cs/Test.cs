@@ -2,7 +2,7 @@ using System.Threading.Tasks;
 using Godot;
 using TruelyInteractive.Checks;
 
-namespace TruelyInteractive.Json;
+namespace TruelyInteractive.JsonModule;
 
 /// <summary>Full API test of Json: JSONOptions, JSONReader, JSONWriter, JSONSerializer, JSONDeserializer, JSONFormatter, JSONEdit. Same tests as scripts/gd/Test.gd.</summary>
 public partial class Test : FeatureTest
@@ -122,7 +122,7 @@ public partial class Test : FeatureTest
         var first = (GodotObject)list[0];
         ExpectEqual((long)first.Get("id"), 1L, "the id");
         ExpectEqual((long)first.Get("rarity"), 1L, "the enum");
-        ExpectEqual((Color)first.Get("tint"), new Color(1, 0.5f, 0), "the color");
+        Expect(((Color)first.Get("tint")).IsEqualApprox(new Color(1, 128f / 255f, 0)), "the color, stored as 8-bit hex");
         ExpectEqual(((string[])first.Get("tags")).Length, 2, "the packed array");
         ExpectEqual((long)((GodotObject)first.Get("child")).Get("id"), 10L, "the nested object");
         var second = (GodotObject)list[1];
