@@ -2,5 +2,5 @@
 
 [ext_resource type="Script" path="res://xml/scripts/gd/Example.gd" id="1"]
 
-[node name="ExampleGd" type="Node2D"]
+[node name="ExampleGd" type="Node"]
 script = ExtResource("1")
