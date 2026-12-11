@@ -1,6 +1,6 @@
 extends Node
-## Minimal example of Json: the snippets of the wiki guide, in order.
-## Wiki: https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/Json
+## Minimal example of JSON: the snippets of the wiki guide, in order.
+## Wiki: https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/JSON
 
 const PATH := "user://statistics.json"
 

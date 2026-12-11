@@ -2,7 +2,8 @@ using Godot;
 
 namespace TruelyInteractive.JsonModule;
 
-/// <summary>Minimal example of Json: the snippets of the wiki guide, in order.</summary>
+/// <summary>Minimal example of JSON: the snippets of the wiki guide, in order. Same as scripts/gd/Example.gd.
+/// Wiki: https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/JSON</summary>
 public partial class Example : Node
 {
     private const string Path = "user://statistics.json";
