@@ -197,11 +197,11 @@ func _test_requests() -> void:
 	var items: Array[IniItem] = [_make_item(3)]
 	var save := INISerializer.request_serialize_to_file(PATH, items)
 	await save.finished
-	expect(save.get_meta("result").is_ok(), "request_serialize_to_file writes the file")
+	expect(save.get_result().is_ok(), "request_serialize_to_file writes the file")
 	var target: Array[IniItem] = []
 	var load_request := INIDeserializer.request_deserialize_from_file_into(PATH, target)
 	await load_request.finished
-	expect(load_request.get_meta("result").is_ok(), "request_deserialize_from_file_into reads the file")
+	expect(load_request.get_result().is_ok(), "request_deserialize_from_file_into reads the file")
 	expect_equal(target.size(), 1, "the target is filled on the main thread")
 
 

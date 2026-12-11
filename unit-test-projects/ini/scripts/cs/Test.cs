@@ -227,11 +227,11 @@ public partial class Test : FeatureTest
         var items = new Godot.Collections.Array { MakeItem(3) };
         var save = IniSerializer.RequestSerializeToFile(Path, items);
         await ToSignal(save, LoadRequest.SignalName.Finished);
-        Expect(((DataResult)save.GetMeta("result").AsGodotObject()).IsOk(), "RequestSerializeToFile writes the file");
+        Expect(save.GetResult().IsOk(), "RequestSerializeToFile writes the file");
         var target = TypedArrayOf(_itemScript, "Resource");
         var load = IniDeserializer.RequestDeserializeFromFileInto(Path, target);
         await ToSignal(load, LoadRequest.SignalName.Finished);
-        Expect(((DataResult)load.GetMeta("result").AsGodotObject()).IsOk(), "RequestDeserializeFromFileInto reads the file");
+        Expect(load.GetResult().IsOk(), "RequestDeserializeFromFileInto reads the file");
         ExpectEqual(target.Count, 1, "the target is filled on the main thread");
     }
 
