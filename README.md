@@ -154,6 +154,6 @@ One folder per wiki guide, in `minimal-test-projects/` and in `unit-test-project
 | `webm-video/` | [WebM-Video](https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/WebM-Video) | #196, #201 |
 | `window-settings/` | [Window-Settings](https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/Window-Settings) | #20 |
 | `world-space-progress-bars/` | [World-Space-Progress-Bars](https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/World-Space-Progress-Bars) | #285 |
-| `xml/` | [XML](https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/XML) | #68, #73, #268 |
+| `xml/` | [XML](https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/XML) | #68, #73, #268, #850, #851 |
 | `xr-settings/` | [XR-Settings](https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/XR-Settings) | #30 |
 | `yaml/` | [YAML](https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/YAML) | #155 |

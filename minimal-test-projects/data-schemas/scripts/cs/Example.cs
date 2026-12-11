@@ -98,7 +98,7 @@ public partial class Example : Node
         schema.ExtraColumns = DataTableSchema.ExtraColumnPolicy.Allow;
         schema.GetColumn("enemies").ElementSchema.ExtraColumns = DataTableSchema.ExtraColumnPolicy.Allow;
         var options = new DataTableValidationOptions();
-        DataTableValidation result = GD.Load<Yaml>("res://data-schemas/resources/enemies.yaml").Validate(schema, options);
+        DataTableValidation result = schema.Validate(YamlDeserializer.DeserializeFromFile("res://data-schemas/resources/enemies.yaml"), options);
         GD.Print("enemies.yaml valid: ", result.IsValid());
     }
 
