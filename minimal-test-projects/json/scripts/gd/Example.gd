@@ -1,46 +1,27 @@
 extends Node
-## Minimal example of JSON: the snippets of the wiki guide, in order.
-## Wiki: https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/JSON
-## In the editor: double-click enemies.json for live errors, select it once for the data tree (no code).
+## Minimal example of Json: the snippets of the wiki guide, in order.
+## Wiki: https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/Json
+
+const PATH := "user://statistics.json"
 
 
 func _ready() -> void:
-	# Using the API
-	var file := load("res://json/resources/enemies.json") as JSON
-	for enemy: Dictionary in file.data["enemies"]:
-		print(enemy["name"], " ", int(enemy["hp"]))
+	# A list of records, written without a type marker.
+	var text := '[\n\t{ "id": "kills", "value": 3 },\n\t{ "id": "deaths", "value": 1 }\n]\n'
+	var file := FileAccess.open(PATH, FileAccess.WRITE)
+	file.store_string(text)
+	file.close()
 
-	var json := JSON.new()
-	if json.parse('{"name": ') != OK:
-		print(json.get_error_line(), ": ", json.get_error_message())
+	# Read the records one by one.
+	var reader := JSONReader.open(PATH)
+	while not reader.is_eof():
+		var record: Dictionary = reader.read_record()
+		print(record.id, ": ", record.value, " (", type_string(typeof(record.value)), ")")
+	reader.close()
 
-	# Load enemies from a web service: the body of a request, here the shipped file.
-	var body: PackedByteArray = FileAccess.get_file_as_bytes("res://json/resources/enemies.json")
-	_on_request_completed(HTTPRequest.RESULT_SUCCESS, 200, PackedStringArray(), body)
+	# Check without printing an error.
+	var result := JSONDeserializer.try_deserialize("[1, // comment\n2]")
+	print("Comment refused: ", result.get_error() == ERR_PARSE_ERROR, " at line ", result.get_error_line())
 
-	# Save your own resource as JSON
-	var sword := JsonItem.new()
-	sword.name = "Sword"
-	ResourceSaver.save(sword, "user://sword.json")
-	var loaded := load("user://sword.json") as JsonItem
-	var text := JSON.serialize(sword)
-	var copy := JSON.deserialize(text, &"JsonItem") as JsonItem
-	print(loaded.name, " ", copy.name)
-	print(text)
+	DirAccess.remove_absolute(PATH)
 	get_tree().quit()
-
-
-func _on_request_completed(_result: int, code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	var data: Variant = JSON.parse_string(body.get_string_from_utf8())
-	if code != 200 or data == null:
-		return
-	var schema := load("res://json/resources/enemies_schema.tres") as DataTableSchema
-	var check := schema.validate(data)
-	if not check.is_valid():
-		push_warning(check.get_issue_message(0))
-		return
-	spawn_enemies(data["enemies"])
-
-
-func spawn_enemies(enemies: Array) -> void:
-	print("Spawned ", enemies.size(), " enemies")
