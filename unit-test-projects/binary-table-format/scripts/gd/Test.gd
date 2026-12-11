@@ -1,5 +1,5 @@
 extends FeatureTest
-## Full API test of the binary table format (.gdtable): FORMAT_BINARY, SerializerOptions.binary_layout, the header, the RAW layout and DataTableReader. Same tests as scripts/cs/Test.cs.
+## Full API test of the binary table format (.gdtable): FORMAT_BINARY, SerializerOptions.binary_layout, the header and DataTableReader. Same tests as scripts/cs/Test.cs.
 
 
 func _run_tests() -> void:
@@ -7,7 +7,6 @@ func _run_tests() -> void:
 	_test_header()
 	_test_version()
 	_test_streamed_rows()
-	_test_raw()
 	_test_options()
 	_test_reader()
 	_test_reader_errors()
@@ -80,22 +79,6 @@ func _test_streamed_rows() -> void:
 	DirAccess.remove_absolute(path)
 
 
-func _test_raw() -> void:
-	var table := DataTable.new()
-	table.add_column(&"Id", TYPE_INT)
-	table.add_column(&"Name", TYPE_STRING)
-	table.add_row({"Id": 7, "Name": "ab"})
-	var options := SerializerOptions.new()
-	options.binary_layout = SerializerOptions.TABLE_LAYOUT_RAW
-	var bytes := table.to_bytes(DataTable.FORMAT_BINARY, options)
-	expect_equal(Array(bytes), [1, 0, 0, 0, 7, 0, 0, 0, 2, 0, 0, 0, 97, 98], "raw bytes of Id=7, Name=ab")
-	var from_raw := DataTable.create_from_bytes(bytes, DataTable.FORMAT_BINARY, table.schema, options)
-	expect_equal(from_raw.get_cell(0, 0), 7, "raw read with schema: Id")
-	expect_equal(from_raw.get_cell(0, 1), "ab", "raw read with schema: Name")
-	# Expected error: a raw file needs a schema.
-	expect(DataTable.create_from_bytes(bytes, DataTable.FORMAT_BINARY, null, options) == null, "raw read without schema gives null")
-
-
 func _test_options() -> void:
 	var options := SerializerOptions.new()
 	expect_equal(options.binary_layout, SerializerOptions.TABLE_LAYOUT_ROWS, "default binary layout is rows")
@@ -103,8 +86,7 @@ func _test_options() -> void:
 	expect_equal(options.binary_layout, SerializerOptions.TABLE_LAYOUT_COLUMNS, "binary layout is set to columns")
 	expect_equal(SerializerOptions.TABLE_LAYOUT_ROWS, 0, "enum: rows is 0")
 	expect_equal(SerializerOptions.TABLE_LAYOUT_COLUMNS, 1, "enum: columns is 1")
-	expect_equal(SerializerOptions.TABLE_LAYOUT_RAW, 2, "enum: raw is 2")
-	expect(SerializerOptions.TABLE_LAYOUT_MAX > SerializerOptions.TABLE_LAYOUT_RAW, "enum: max is above raw")
+	expect(SerializerOptions.TABLE_LAYOUT_MAX > SerializerOptions.TABLE_LAYOUT_COLUMNS, "enum: max is above columns")
 	expect_equal(DataTable.FORMAT_BINARY, 6, "format binary value is 6")
 
 

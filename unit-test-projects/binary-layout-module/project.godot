@@ -10,10 +10,10 @@ config_version=5
 
 [application]
 
-config/name="binary-layout"
-config/description="Unit tests of the guide binary-layout, in GDScript and C#."
+config/name="binary-layout-module"
+config/description="Unit tests of the guide binary-layout-module, in GDScript and C#."
 config/features=PackedStringArray("4.8", "C#", "Forward Plus")
 
 [dotnet]
 
-project/assembly_name="BinaryLayoutTests"
+project/assembly_name="BinaryLayoutModuleTests"

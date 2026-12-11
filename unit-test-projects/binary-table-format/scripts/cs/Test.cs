@@ -15,7 +15,6 @@ public partial class Test : FeatureTest
         TestHeader();
         TestVersion();
         TestStreamedRows();
-        TestRaw();
         TestOptions();
         TestReader();
         TestReaderErrors();
@@ -91,22 +90,6 @@ public partial class Test : FeatureTest
         DirAccess.RemoveAbsolute(path);
     }
 
-    private void TestRaw()
-    {
-        var table = new DataTable();
-        table.AddColumn("Id", Variant.Type.Int);
-        table.AddColumn("Name", Variant.Type.String);
-        table.AddRow(new Dictionary { { "Id", 7 }, { "Name", "ab" } });
-        var options = new SerializerOptions { BinaryLayout = SerializerOptions.TableLayout.Raw };
-        byte[] bytes = table.ToBytes(DataTable.Format.Binary, options);
-        Expect(System.Linq.Enumerable.SequenceEqual(bytes, new byte[] { 1, 0, 0, 0, 7, 0, 0, 0, 2, 0, 0, 0, 97, 98 }), "raw bytes of Id=7, Name=ab");
-        DataTable fromRaw = DataTable.CreateFromBytes(bytes, DataTable.Format.Binary, table.Schema, options);
-        ExpectEqual(fromRaw.GetCell(0, 0).AsInt32(), 7, "raw read with schema: Id");
-        ExpectEqual(fromRaw.GetCell(0, 1).AsString(), "ab", "raw read with schema: Name");
-        // Expected error: a raw file needs a schema.
-        Expect(DataTable.CreateFromBytes(bytes, DataTable.Format.Binary, null, options) == null, "raw read without schema gives null");
-    }
-
     private void TestOptions()
     {
         var options = new SerializerOptions();
@@ -115,8 +98,7 @@ public partial class Test : FeatureTest
         ExpectEqual(options.BinaryLayout, SerializerOptions.TableLayout.Columns, "binary layout is set to columns");
         ExpectEqual((int)SerializerOptions.TableLayout.Rows, 0, "enum: rows is 0");
         ExpectEqual((int)SerializerOptions.TableLayout.Columns, 1, "enum: columns is 1");
-        ExpectEqual((int)SerializerOptions.TableLayout.Raw, 2, "enum: raw is 2");
-        Expect((int)SerializerOptions.TableLayout.Max > (int)SerializerOptions.TableLayout.Raw, "enum: max is above raw");
+        Expect((int)SerializerOptions.TableLayout.Max > (int)SerializerOptions.TableLayout.Columns, "enum: max is above columns");
         ExpectEqual((int)DataTable.Format.Binary, 6, "format binary value is 6");
     }
 
