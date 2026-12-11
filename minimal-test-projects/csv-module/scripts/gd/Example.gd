@@ -1,6 +1,6 @@
 extends Node
-## Minimal example of Csv Module: the snippets of the wiki guide, in order.
-## Wiki: https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/Csv-Module
+## Minimal example of CSV: the snippets of the wiki guide, in order.
+## Wiki: https://github.com/TruelyMostWanted/truelymostwanted-godot-engine/wiki/CSV
 
 
 func _ready() -> void:
